@@ -1,0 +1,32 @@
+# Bubble Gardens: a wild generative modular-style synth for the M-VAVE FM-1 (tools/build.py)
+# Build: ./build.sh (from the repository's root; it runs base/tools/build.py app)
+name = "BUBBLE-GARDENS"
+title = "Bubble Gardens"
+id_prefix = "FM-1_80"          # package identity: dev FM-1_8000, releases FM-1_80XXYYZZ (The Outside Inside 77, After Images 78, Expectation Reality 79)
+usb_manufacturer = "Bubble Gardens"
+usb_product = "Bubble Gardens FM-1"
+o2 = ["dsp/engine.c", "dsp/patch.c", "dsp/seq.c", "dsp/dsp_init.c"]   # the sound engine, at -O2
+words = "words.tsv"
+gen = ["tools/gen_font_dejavu.py {gen}/felucca_font.h"]   # the screen's font: DejaVu Sans (app/fonts), as its siblings'
+usb_audio_channels = 2         # one stereo pair: the voice, recorded on a computer
+usb_audio_out = false          # the computer's audio never played through the FM-1 (its ring's RAM kept)
+cpu2 = true                    # the second core: the output's effects, a block behind the voice
+cpu2_fallback = true           # if it fails, carry on with one core instead of restarting
+cpu2_stack = 8192
+ble = true                     # Bluetooth MIDI (BLUETOOTH, ARP four times; off until turned on): Expectation Reality, an iPad, a Mac
+ble_stack = "own"              # Henri David's stack (Optimist's): no JieLi library, no task
+ble_central = 3                # HOST: it connects to a device itself (Expectation Reality), no pairing
+ble_midi_time = true           # each message at the time it was sent (a clock followed over Bluetooth, unbunched)
+ble_diag = false               # the link layer's diagnostics left out (RAM and code)
+audio_ahead = true             # a block rendered ahead: one busy moment rides through instead of dropping (5.8 ms
+                               # more latency: a followed clock allows for it, app.c LATE_BLOCKS)
+# the site and firmware.json
+tagline = "a wild modular synth: four oscillators tangled, one button, endless mutants"
+licence = "MPL-2.0"
+credits = "Built on fm1-base by Charles Vestal and felucca-bsp by Leo Kuroshita. A partner to Expectation Reality."
+author = "TheGrizard"
+repo = "https://github.com/TheGrizard/Bubble-Gardens"
+install = "https://github.com/TheGrizard/Bubble-Gardens/releases/latest"
+screenshot = "docs/screen.png"
+description = "Bubble Gardens is a wild generative modular-style synth: four oscillators (twelve types, analogue and FM to strings and crushed bits) cross-modulating through up to six audio-rate cables (FM, PM, ring, sync, the filter), one filter and one envelope, six random and sample-and-hold LFOs, and two polymetric sequencers patched at random. REC re-patches the whole instrument; held, new sequencers; SEL held, a new instrument. Made to play with Expectation Reality: it follows its clock, ducks under its kick and answers its snare. Drive, lo-fi, compression; MIDI over USB or Bluetooth."
+tags = ["synth", "generative", "experimental", "fm"]

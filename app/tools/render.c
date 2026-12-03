@@ -1,0 +1,179 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Bubble Gardens on the desktop: the sound engine to a WAV, without the screen (Expectation Reality's render, made
+ * over for the patch).
+ *   render SEED SECONDS OUT.wav           the patch REC would deal from SEED, in PERS's personality (0..4)
+ *   render default SECONDS OUT.wav        the patch the FM-1 starts with
+ *   render types OUT.wav                  each source type alone, a few notes each (for their balance: TGAIN)
+ *   render bench SECONDS                  the cost: the busiest patches, timed
+ * Settings from the environment: PERS, MOOD ACT EVO DRIFT LINK TANGLE FLOW CHAOS (0..100), BPM, KEY, SCALE,
+ * ROLL=patterns|instrument|cables (REC's kinds, from SEED2), KICKS=FILE (Expectation Reality's hits: its render's
+ * hit log, "tick part" a line: its kicks and snares heard, as over MIDI), CLEAN=1. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <math.h>
+#if defined(__has_include) && __has_include(<valgrind/callgrind.h>)
+#include <valgrind/callgrind.h>
+#else
+#define CALLGRIND_DUMP_STATS_AT(s) ((void)0)
+#endif
+#include "../dsp/engine.h"
+
+static Engine eng;
+static Patch pt;
+
+static void w32(FILE *f, uint32_t v) { fputc(v & 255, f); fputc(v >> 8 & 255, f); fputc(v >> 16 & 255, f); fputc(v >> 24 & 255, f); }
+static void w16(FILE *f, uint32_t v) { fputc(v & 255, f); fputc(v >> 8 & 255, f); }
+typedef struct { FILE *f; long frames; float peak; double ss; int jumps; float last[2]; long nans, quiet, quiet_max; } Wav;
+static int wav_open(Wav *w, const char *path) { memset(w, 0, sizeof *w); w->f = fopen(path, "wb"); if (!w->f) return 0; for (int i = 0; i < 44; i++) fputc(0, w->f); return 1; }
+static float lim_g = 1.0f;
+static void wav_put(Wav *w, float l, float r)
+{
+    float in[2] = { l, r };
+    float pk = fm_maxf(fm_fabsf(l), fm_fabsf(r));   /* (the app's limiter: -1 dBFS) */
+    if (pk * lim_g > 0.891f) lim_g = 0.891f / pk; else lim_g += (1.0f - lim_g) * 0.00028f;
+    for (int c = 0; c < 2; c++) {
+        if (!(in[c] == in[c]) || in[c] > 1e30f || in[c] < -1e30f) { w->nans++; in[c] = 0; }
+        float a = fm_fabsf(in[c]); if (a > w->peak) w->peak = a;
+        w->ss += (double)(in[c] * in[c]);
+        if (fm_fabsf(in[c] - w->last[c]) > 0.6f) w->jumps++;
+        w->last[c] = in[c];
+        w16(w->f, (uint32_t)(int16_t)(clampf(in[c] * lim_g, -1.0f, 1.0f) * 32000.0f));
+    }
+    if (fm_fabsf(l) + fm_fabsf(r) < 1e-5f) { if (++w->quiet > w->quiet_max) w->quiet_max = w->quiet; } else w->quiet = 0;
+    w->frames++;
+}
+static void wav_close(Wav *w, const char *name)
+{
+    fseek(w->f, 0, SEEK_SET);
+    fwrite("RIFF", 1, 4, w->f); w32(w->f, 36 + (uint32_t)w->frames * 4); fwrite("WAVEfmt ", 1, 8, w->f);
+    w32(w->f, 16); w16(w->f, 1); w16(w->f, 2); w32(w->f, 44100); w32(w->f, 44100 * 4); w16(w->f, 4); w16(w->f, 16);
+    fwrite("data", 1, 4, w->f); w32(w->f, (uint32_t)w->frames * 4);
+    fclose(w->f);
+    fprintf(stderr, "%s: %.1f s, peak %.2f, rms %.3f, jumps %d, nans %ld, longest silence %.1f s\n", name, (double)w->frames / 44100.0, (double)w->peak,
+            w->frames ? sqrt(w->ss / (double)(w->frames * 2)) : 0.0, w->jumps, w->nans, (double)w->quiet_max / 44100.0);
+}
+
+static int env_i(const char *k, int def) { const char *v = getenv(k); return v ? atoi(v) : def; }
+static void apply_env(Patch *p)
+{
+    p->mood = (uint8_t)env_i("MOOD", p->mood); p->activity = (uint8_t)env_i("ACT", p->activity);
+    p->evolve = (uint8_t)env_i("EVO", p->evolve); p->drift = (uint8_t)env_i("DRIFT", p->drift);
+    p->link = (uint8_t)env_i("LINK", p->link); p->tangle = (uint8_t)env_i("TANGLE", p->tangle);
+    p->flow = (uint8_t)env_i("FLOW", p->flow); p->chaos = (uint8_t)env_i("CHAOS", p->chaos);
+    if (getenv("BPM")) p->tempo = (uint8_t)(atoi(getenv("BPM")) - 40);
+    if (getenv("KEY")) p->key = (uint8_t)(atoi(getenv("KEY")) % 12);
+    if (getenv("SCALE")) p->scale = (uint8_t)(atoi(getenv("SCALE")) % NUM_SCALES);
+}
+
+static void describe(const Patch *p)
+{
+    char nm[40]; patch_name(p->seed, nm);
+    static const char *const NOTE[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+    fprintf(stderr, "%s (%s), %d BPM, %s %s\n", nm, PERS_NAME[p->pers % NUM_PERS], p->tempo + 40, NOTE[p->key % 12], SCALES[p->scale % NUM_SCALES].name);
+    for (int s = 0; s < NSRC; s++) {
+        const SrcP *q = &p->s[s];
+        fprintf(stderr, "  %s %-6s shape %3d drive %3d oct %+d %s lvl %d%s\n", SRC_NAME[s], TYPE_NAME[q->type], q->shape, q->drive, q->octave, RATIO_NAME[q->ratio], q->level, q->level ? "" : " (hidden)");
+    }
+    fprintf(stderr, "  voice: %s a%d d%d squelch %d  low-pass %d reso %d high-pass %d  out: DRIVE %d LO-FI %d COMP %d\n", VCA_NAME[p->vca], p->attack, p->decay, p->squelch, p->lp, p->reso, p->hp, p->drive, p->lofi, p->comp);
+    for (int i = 0; i < NCAB; i++) if (p->c[i].on) { char d[16]; dst_text(p->c[i].to, d); fprintf(stderr, "  cable %s -> %s %d\n", SRC_NAME[p->c[i].from], d, p->c[i].amt); }
+    for (int i = 0; i < NLFO; i++) { char d[16]; dst_text(p->l[i].to, d); fprintf(stderr, "  LFO %d %s %s -> %s %d\n", i + 1, LSHAPE_NAME[p->l[i].shape], LRATE_NAME[p->l[i].rate], d, p->l[i].depth); }
+    for (int q = 0; q < NSEQ; q++) { const SeqP *s = &p->q[q]; char d[16]; dst_text(s->lane_to, d);
+        fprintf(stderr, "  SEQ %d -> %s+%s %s len %d %s dens %d %s range %d root %d lane -> %s %d\n", q + 1, SRC_NAME[s->to[0]], SRC_NAME[s->to[1]], GEN_NAME[s->gen], s->len, RATE_NAME[s->rate], s->density,
+                VOICING_NAME[s->voicing], s->range, s->root, d, s->lane_amt); }
+}
+
+static uint32_t kick_t[4096]; static uint8_t kick_p[4096]; static int nkick, kick_at;
+static void load_kicks(const char *f)
+{
+    FILE *k = fopen(f, "r"); if (!k) return;
+    unsigned t; int part;
+    while (nkick < 4096 && fscanf(k, "%u %d", &t, &part) == 2) if (part <= 1) { kick_t[nkick] = t; kick_p[nkick++] = (uint8_t)part; }
+    fclose(k);
+}
+
+static void run(Wav *w, double seconds)
+{
+    static float L[BLKN], R[BLKN];
+    long blocks = (long)(seconds * 44100.0 / BLKN);
+    for (long b = 0; b < blocks; b++) {
+        while (kick_at < nkick && kick_t[kick_at] <= eng.tick + 24u) { engine_hear(&eng, kick_p[kick_at] ? 38 : 36, 110); kick_at++; }
+        engine_block_begin(&eng, ENGINE_SUB);
+        engine_block_patch(&eng);
+        engine_block_mix(&eng, L, R);
+        engine_block_end(&eng);
+        if (w) for (int i = 0; i < BLKN; i++) wav_put(w, L[i], R[i]);
+    }
+}
+
+static void start(void)
+{
+    engine_init(&eng, &pt);
+    eng.playing = 1; eng.sync_req = 1; eng.midi = 0;
+    eng.clean = env_i("CLEAN", 0);
+}
+
+int main(int argc, char **argv)
+{
+    dsp_init();
+    if (argc < 2) { fprintf(stderr, "render SEED|default|types|bench ...\n"); return 1; }
+    if (getenv("KICKS")) load_kicks(getenv("KICKS"));
+    Wav w;
+    if (!strcmp(argv[1], "types")) {             /* each type alone: A only, a simple pattern, every other source silent */
+        if (argc < 3 || !wav_open(&w, argv[2])) return 1;
+        extern int engine_raw; engine_raw = 1;
+        for (int t = 0; t < NUM_TYPES; t++) {
+            patch_default(&pt); pt.tempo = 80; pt.activity = 50;
+            for (int i = 0; i < NCAB; i++) pt.c[i].on = 0;
+            for (int i = 0; i < NLFO; i++) pt.l[i].depth = 0;
+            for (int s = 0; s < NSRC; s++) pt.s[s].level = 0;
+            SrcP *a = &pt.s[0]; a->type = (uint8_t)t; a->level = 80; a->shape = 50; a->drive = 0; a->octave = 0; a->ratio = 0; a->glide = 0;
+            pt.lp = 100; pt.reso = 0; pt.hp = 0; pt.squelch = 0; pt.vca = V_ENV; pt.attack = 2; pt.decay = 45; pt.drive = 0; pt.lofi = 0; pt.comp = 0;
+            pt.q[0].to[0] = 0; pt.q[0].to[1] = 1; pt.q[1].to[0] = 2; pt.q[1].to[1] = 3; pt.drift = 0;
+            pt.q[0].gen = G_ARP; pt.q[0].len = 8; pt.q[0].rate = R_8; pt.q[0].voicing = VO_UNISON; pt.q[0].lane_amt = 0;
+            pt.q[1].lane_amt = 0;
+            start(); eng.mute[1] = eng.mute[2] = eng.mute[3] = 1;   /* (A's notes alone open the envelope) */
+            double ss0 = w.ss; long f0 = w.frames;
+            run(&w, 3.0);
+            fprintf(stderr, "  %-7s rms %.3f\n", TYPE_NAME[t], sqrt((w.ss - ss0) / (double)((w.frames - f0) * 2)));
+        }
+        wav_close(&w, argv[2]);
+        return 0;
+    }
+    if (!strcmp(argv[1], "bench")) {            /* the cost: rolls at their busiest (six cables, CHAOS, every ghost) */
+        double secs = argc > 2 ? atof(argv[2]) : 10.0;
+        patch_default(&pt); pt.pers = PERS_FERAL;
+        clock_t t0 = clock(); double total = 0;
+        for (int k = 0; k < 8; k++) {
+            patch_roll(&pt, 1000u + (uint32_t)k * 7919u, 1);
+            pt.activity = 100; pt.chaos = 60; pt.tangle = 100; pt.flow = 100; pt.drift = 100;
+            start(); run(0, secs / 8.0); total += secs / 8.0;
+        }
+        double cpu = (double)(clock() - t0) / CLOCKS_PER_SEC;
+        fprintf(stderr, "bench: %.1f s of sound in %.2f s (%.1f%% of real time on this computer)\n", total, cpu, 100.0 * cpu / total);
+        return 0;
+    }
+    if (argc < 4 || !wav_open(&w, argv[3])) return 1;
+    patch_default(&pt);
+    if (strcmp(argv[1], "default")) {
+        uint32_t seed = (uint32_t)strtoul(argv[1], 0, 0);
+        pt.pers = (uint8_t)(env_i("PERS", 0) % NUM_PERS);
+        patch_roll(&pt, seed, 1);
+        pt.tempo = (uint8_t)(PERS_TEMPO[pt.pers] - 40);
+        if (getenv("ROLL")) {
+            uint32_t s2 = (uint32_t)env_i("SEED2", 7);
+            if (!strcmp(getenv("ROLL"), "patterns")) patch_roll_patterns(&pt, s2);
+            else if (!strcmp(getenv("ROLL"), "instrument")) patch_roll_instrument(&pt, s2);
+            else patch_roll_cables(&pt, s2);
+        }
+    }
+    apply_env(&pt);
+    if (getenv("SOLO")) for (int s = 0; s < NSRC; s++) if (s != atoi(getenv("SOLO"))) pt.s[s].level = 0;   /* (one source heard) */
+    describe(&pt);
+    start();
+    run(&w, atof(argv[2]));
+    wav_close(&w, argv[3]);
+    fprintf(stderr, "  notes: A %d B %d C %d D %d; EVOLVE's rewrites %u\n", eng.events[0], eng.events[1], eng.events[2], eng.events[3], eng.mutated);
+    return 0;
+}

@@ -1,0 +1,51 @@
+# Bubble Gardens
+
+**A wild, generative, modular-style synth for the M-VAVE FM-1, made to play with
+[Expectation Reality](https://github.com/TheGrizard/Expectation-Reality).** One voice built like a small modular: four
+oscillators cross-modulating through cables, one filter, one envelope, six random LFOs and two polymetric sequencers.
+Press REC and it re-patches itself: new oscillators, new wiring, new sequences. Every roll is a different instrument
+playing a different piece, from strange-but-gentle to tangled and alien, always in key.
+
+Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), built on
+[fm1-base](https://github.com/charlesvestal/fm1-base). The third of its FM-1 firmwares, after
+[After Images](https://github.com/TheGrizard/After-Images) and Expectation Reality.
+
+![Bubble Gardens on the FM-1's screen: a matrix of coloured lines, circles and squares](docs/screen.png)
+
+**[Install it in your browser](https://TheGrizard.github.io/Bubble-Gardens/install/)** ·
+**[User guide](https://TheGrizard.github.io/Bubble-Gardens/manual/)** ·
+[Try it in the emulator](https://TheGrizard.github.io/Bubble-Gardens/emu/) ·
+[Releases](https://github.com/TheGrizard/Bubble-Gardens/releases)
+
+## What makes it different
+
+- **A patch, not four voices.** Four oscillators (ANALOG with PWM, SINE, FOLD, FM, SYNC, NOISE, STRING, PING, SUB,
+  BUBBLE, VOICE, BITS) run all the time, feeding each other through up to six audio-rate cables: FM, PM, timbre,
+  ring modulation, sync, the filter's cutoffs, feedback loops. Their mix goes through one low-pass and high-pass
+  filter and one envelope: one voice, mutant FM.
+- **REC re-patches it.** Tapped: everything new. Held: new sequencers on the same instrument. SEL held: a new
+  instrument playing the same sequences. HOME held: the cables and LFOs rewired.
+- **Polymetric sequencers.** Two, each patched to two oscillators at random, on lengths that never match: After
+  Images' eleven types (Euclid, Turing, Markov, Lorenz, bouncing balls, orbits, Life, chimes, phase, drunk, melody)
+  and six wilder ones (acid, arpeggio, probability, ratchet, glitch, mutant), each with a modulation lane.
+- **A mod matrix.** The cables and six LFOs (mostly sample-and-hold and random wander, tied to the tempo or free up to
+  110 Hz) on one page, the patch drawn as cables above it.
+- **DRIFT and TANGLE.** DRIFT comes loose: pitches wobbling, cables tangling and untangling by themselves. TANGLE
+  sets how hard the cables bite. MOOD, ACTIVITY and EVOLVE as on its siblings.
+- **Made for Expectation Reality.** It lives in the middle the drums leave open, ducks under its kick and answers its
+  snare, sends the key's root for its FOLLOW, shares its tempos and personalities (FIZZ, BLOOM, SPORES, SWAMP with
+  BRAINDANCE, FLOORS, CLOUDS, IMPLODE; and FERAL), and locks to its clock over USB, TRS or Bluetooth.
+- **Played and steered by hand.** The white keys play the voice in the scale; the black keys throw random shapes, notes
+  and cutoffs; drive, lo-fi and compression on the output.
+- **A mutating matrix on the screen.** Coloured lines forming circles and squares, overlapping, splitting into smaller
+  ones with every note, morphing into other shapes.
+
+## Building
+
+    git clone --recursive https://github.com/TheGrizard/Bubble-Gardens
+    ./build.sh --host            # the host simulator
+    ./tests/run_tests.sh         # its checks (fail on any warning in the app's code)
+    make -C app/tools            # the desktop renderer: app/tools/render SEED SECONDS OUT.wav (PERS=0..4)
+
+The firmware itself is built on GitHub when a release is published (.github/workflows/release.yml), attested, and the
+install site made from it (site.yml).

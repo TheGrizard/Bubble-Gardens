@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: MPL-2.0
+# REC and its kinds: tapped, a new patch at the next two-bar line (a new instrument and new sequencers); held, new
+# sequencers on the same instrument; SEL held + REC, a new instrument playing the same sequences; HOME held + REC, the
+# cables rewired. HOME held + OCT- / OCT+ back and forward through what REC replaced. The tempo stays yours
+wav rec.wav
+wait 3000
+expect hist 0
+expect tempo 100
+tap REC
+wait 300
+expect pend 1
+expect hist 1
+wait 6000
+expect pend 0
+shot rec.png
+expect tempo 100
+# the two sequencers on lengths of their own (polymeters)
+expect seqlen0 >2
+# held: new sequencers, the instrument kept
+press REC
+wait 1200
+release REC
+wait 6000
+expect hist 2
+# SEL held + REC: a new instrument, the sequences kept
+press SEL
+tap REC
+release SEL
+wait 6000
+expect hist 3
+# HOME held + REC: rewired
+press HOME
+tap REC
+release HOME
+wait 6000
+expect hist 4
+expect cables >0
+press HOME
+tap OCT-
+release HOME
+wait 6000
+expect playing 1
+expect events0 >0
+expect tempo 100

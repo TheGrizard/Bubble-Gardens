@@ -1,0 +1,412 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Bubble Gardens: the patch (patch.h): its names and tables, and REC's dealing, personality by personality. */
+#include "patch.h"
+
+const char *const SRC_NAME[NSRC] = { "A", "B", "C", "D" };
+const char *const TYPE_NAME[NUM_TYPES] = { "ANALOG", "SINE", "FOLD", "FM", "SYNC", "NOISE", "STRING", "PING", "SUB", "BUBBLE", "VOICE", "BITS" };
+const char *const TYPE_SHORT[NUM_TYPES] = { "ANLG", "SINE", "FOLD", "FM", "SYNC", "NOIS", "STRG", "PING", "SUB", "BUBL", "VOX", "BITS" };
+const char *const KIND_NAME[NKINDS] = { "FM", "PM", "SHAPE", "RING", "SYNC" };
+const char *const VCA_NAME[NUM_VCA] = { "ENV", "GATE", "DRONE" };
+const char *const RATIO_NAME[NUM_RATIOS] = { "1:1", "2:1", "3:1", "4:1", "1:2", "3:2", "4:3", "5:4", "7:4", "1.41", "2.76", "3.53" };
+const float RATIO_MUL[NUM_RATIOS] = { 1.0f, 2.0f, 3.0f, 4.0f, 0.5f, 1.5f, 1.33333f, 1.25f, 1.75f, 1.41421f, 2.76f, 3.53f };
+const char *const VOICING_NAME[NUM_VOICINGS] = { "UNISON", "HOCKET", "HARMONY", "DRONE", "CANON", "SPLIT" };
+const char *const LSHAPE_NAME[NUM_LSHAPES] = { "SINE", "TRIANGLE", "RAMP", "SAW", "SQUARE", "RANDOM", "SMOOTH" };
+const char *const LRATE_NAME[NUM_LRATES] = { "4 BARS", "2 BARS", "1 BAR", "1/2", "1/4", "1/8", "1/16", "1/4T", "1/8T", "1/16T",
+                                             "0.05 HZ", "0.1 HZ", "0.25 HZ", "0.6 HZ", "1.5 HZ", "4 HZ", "9 HZ", "20 HZ", "45 HZ", "110 HZ" };
+const float LRATE_VAL[NUM_LRATES] = { 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 0.666667f, 0.333333f, 0.166667f,
+                                      0.05f, 0.1f, 0.25f, 0.6f, 1.5f, 4.0f, 9.0f, 20.0f, 45.0f, 110.0f };
+const char *const PERS_NAME[NUM_PERS] = { "FIZZ", "BLOOM", "SPORES", "SWAMP", "FERAL" };
+const uint8_t PERS_TEMPO[NUM_PERS] = { 140, 130, 65, 85, 112 };   /* (Expectation Reality's: BRAINDANCE, FLOORS, CLOUDS, IMPLODE) */
+const char *const LOWCUT_NAME[NUM_LOWCUTS] = { "OFF", "60 HZ", "90 HZ", "120 HZ", "160 HZ", "220 HZ" };
+const float LOWCUT_HZ[NUM_LOWCUTS] = { 20.0f, 60.0f, 90.0f, 120.0f, 160.0f, 220.0f };
+
+static int clampi(int x, int lo, int hi) { return x < lo ? lo : x > hi ? hi : x; }
+
+void dst_text(int dst, char *out)
+{
+    const char *a = "", *b;
+    if (dst < DST_LP) { a = SRC_NAME[dst / NKINDS]; b = KIND_NAME[dst % NKINDS]; }
+    else if (dst == DST_LP) b = "LOW-PASS";
+    else if (dst == DST_HP) b = "HIGH-PASS";
+    else if (dst == DST_RESO) b = "RESONANCE";
+    else if (dst < DST_LEVEL) { a = SRC_NAME[(dst - DST_PAN) % NSRC]; b = "PAN"; }
+    else { a = SRC_NAME[(dst - DST_LEVEL) % NSRC]; b = "LEVEL"; }
+    int n = 0;
+    while (*a) out[n++] = *a++;
+    if (n) out[n++] = ' ';
+    while (*b) out[n++] = *b++;
+    out[n] = 0;
+}
+
+/* ------------------------------------------------------------------ the personalities' dealing */
+typedef struct {
+    uint8_t types[NUM_TYPES];            /* the heard sources' types, by weight */
+    uint8_t mtypes[NUM_TYPES];           /* a hidden modulator's */
+    uint8_t gens[NUM_GENS];
+    uint8_t rates[NUM_RATES];
+    uint8_t cab_lo, cab_hi;              /* cables */
+    uint8_t kinds[6];                    /* a cable's kind: FM, PM, SHAPE, the FILTER's cutoffs, RING, SYNC */
+    uint8_t lrates[NUM_LRATES];
+    uint8_t lshapes[NUM_LSHAPES];
+    uint8_t dec_lo, dec_hi, att_hi;
+    uint8_t vca[NUM_VCA];
+    uint8_t voicing[NUM_VOICINGS];
+    uint8_t scales[NUM_SCALES];
+    uint8_t sdrv_lo, sdrv_hi, swing_lo, swing_hi;   /* the sources' DRIVE; SWING */
+    uint8_t mods;                        /* the chance (%) a pair's second source is a hidden modulator */
+    uint8_t len_lo, len_hi, odd;         /* lengths; odd: the chance (%) of an odd one (polymeters) */
+    uint8_t reso_hi, squelch_hi;
+    int8_t root2;                        /* the second pair's root, degrees above the first's (plus a scale's octave) */
+    uint8_t fx[8];                       /* the output's: DRIVE, LO-FI, COMP (each lo, hi); two spare */
+} Prof;
+
+/*                         types: ANLG SINE FOLD FM SYNC NOIS STRG PING SUB BUBL VOX BITS */
+static const Prof PROF[NUM_PERS] = {
+    {   /* FIZZ, beside BRAINDANCE: chirps, blips and glitches, quick and tangled */
+        { 3, 4, 3, 7, 4, 1, 2, 3, 1, 2, 2, 3 }, { 2, 4, 1, 3, 1, 1, 0, 0, 2, 0, 0, 1 },
+        /* gens: EUC TUR MRK LOR BNC ORB LIF CHM PHS DRK MEL ACD ARP PRB RAT GLT MUT */
+        { 2, 4, 1, 2, 2, 1, 3, 0, 1, 1, 0, 1, 1, 3, 4, 5, 3 },
+        /* rates: 1/4 1/4T 1/8 3/16 1/8T 1/16 1/16T 1/32 */
+        { 0, 0, 1, 2, 1, 5, 2, 2 },
+        3, 6, { 4, 4, 3, 2, 3, 2 },
+        /* lrates: tied 4B 2B 1B 1/2 1/4 1/8 1/16 1/4T 1/8T 1/16T; free .05 .1 .25 .6 1.5 4 9 20 45 110 */
+        { 0, 0, 1, 1, 2, 2, 3, 1, 1, 2, 0, 0, 0, 1, 1, 2, 2, 2, 2, 2 },
+        { 1, 0, 0, 1, 1, 6, 5 },
+        15, 50, 10, { 7, 3, 1 }, { 5, 2, 3, 1, 2, 1 },
+        /* scales: MIN DOR PHR MAJ LYD MINP MAJP WHL HARM HIRA SUS HEX */
+        { 2, 2, 3, 0, 1, 2, 0, 2, 1, 1, 0, 1 },
+        10, 45, 0, 14, 45, 5, 16, 55, 80, 75, 7,
+        { 20, 50, 0, 40, 30, 60, 40, 60 } },
+    {   /* BLOOM, beside FLOORS: acid squelch and filter pings, hypnotic lines on odd lengths */
+        { 6, 2, 4, 5, 3, 1, 1, 3, 3, 1, 2, 1 }, { 3, 4, 1, 2, 1, 1, 0, 0, 2, 0, 0, 1 },
+        { 5, 4, 0, 0, 0, 0, 1, 0, 2, 0, 0, 6, 4, 1, 1, 0, 2 },
+        { 0, 0, 2, 3, 0, 7, 1, 1 },
+        3, 5, { 3, 3, 4, 4, 2, 2 },
+        { 3, 3, 3, 2, 2, 1, 1, 0, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0 },
+        { 2, 1, 1, 1, 1, 4, 5 },
+        20, 55, 6, { 5, 5, 1 }, { 5, 1, 3, 2, 2, 1 },
+        { 4, 3, 3, 0, 0, 2, 0, 0, 1, 0, 0, 1 },
+        15, 50, 0, 6, 40, 5, 16, 70, 85, 95, 7,
+        { 25, 55, 0, 15, 40, 70, 35, 55 } },
+    {   /* SPORES, beside CLOUDS: slow bubbling, drones and chimes, gentle cables and long rings */
+        { 2, 5, 4, 4, 1, 1, 3, 3, 2, 2, 3, 0 }, { 1, 5, 2, 2, 0, 1, 0, 0, 2, 0, 0, 0 },
+        { 1, 0, 0, 3, 5, 4, 0, 5, 3, 2, 2, 0, 1, 0, 0, 0, 1 },
+        { 2, 1, 4, 1, 2, 2, 0, 0 },
+        2, 4, { 3, 4, 3, 2, 3, 1 },
+        { 2, 2, 2, 1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 2, 1, 0, 0, 0, 0, 0 },
+        { 2, 1, 0, 0, 0, 3, 7 },
+        45, 92, 45, { 5, 2, 3 }, { 4, 1, 4, 3, 2, 0 },
+        { 0, 2, 0, 2, 3, 1, 3, 0, 0, 2, 3, 0 },
+        0, 20, 0, 10, 35, 6, 24, 40, 40, 50, 9,
+        { 5, 25, 0, 20, 20, 45, 30, 50 } },
+    {   /* SWAMP, beside IMPLODE: gurgling, wobbling, warm and swung */
+        { 4, 3, 2, 6, 1, 1, 2, 2, 3, 2, 4, 2 }, { 2, 4, 1, 2, 0, 1, 0, 0, 2, 0, 0, 1 },
+        { 2, 2, 4, 0, 0, 0, 0, 0, 0, 3, 4, 0, 1, 1, 0, 0, 4 },
+        { 1, 0, 4, 1, 2, 4, 0, 0 },
+        3, 5, { 3, 4, 4, 3, 2, 1 },
+        { 0, 1, 2, 2, 2, 1, 0, 1, 0, 0, 0, 0, 1, 2, 2, 2, 1, 0, 0, 0 },
+        { 1, 1, 0, 0, 1, 4, 7 },
+        30, 70, 15, { 5, 4, 1 }, { 5, 1, 4, 1, 2, 0 },
+        { 3, 4, 0, 0, 0, 3, 0, 0, 2, 0, 0, 2 },
+        10, 40, 20, 55, 40, 8, 16, 20, 60, 70, 7,
+        { 20, 45, 15, 50, 30, 60, 30, 50 } },
+    {   /* FERAL: anything goes: any source, any sequencer, deep tangles and audio-rate LFOs */
+        { 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2 }, { 2, 2, 2, 2, 2, 2, 0, 1, 2, 1, 1, 2 },
+        { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
+        { 1, 1, 2, 2, 2, 3, 2, 2 },
+        4, 6, { 4, 4, 3, 2, 3, 2 },
+        { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
+        { 1, 1, 1, 1, 1, 4, 4 },
+        10, 90, 40, { 4, 3, 2 }, { 3, 1, 2, 1, 1, 1 },
+        { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
+        0, 70, 0, 30, 50, 3, 32, 50, 90, 90, 7,
+        { 10, 70, 0, 60, 20, 80, 25, 70 } },
+};
+
+static int pick(Rng *r, const uint8_t *w, int n)
+{
+    int sum = 0; for (int i = 0; i < n; i++) sum += w[i];
+    if (sum <= 0) return rng_int(r, n);
+    int x = rng_int(r, sum);
+    for (int i = 0; i < n; i++) { if (x < w[i]) return i; x -= w[i]; }
+    return n - 1;
+}
+static int rr(Rng *r, int lo, int hi) { return lo + rng_int(r, hi - lo + 1); }
+
+static const Prof *prof_of(const Patch *p) { return &PROF[p->pers % NUM_PERS]; }
+
+/* is source s heard (its level up) or a hidden modulator (level 0: it only ever reaches the others through cables) */
+static int hidden(const Patch *p, int s) { return p->s[s].level == 0; }
+
+static int pitch_kind(Rng *r) { return rng_chance(r, 0.5f) ? K_FM : K_PM; }   /* (into a pitch: FM or PM, half and half) */
+
+/* a cable's destination into oscillator `to`, by the personality's weights: its FM, PM, SHAPE, RING or SYNC, or the
+ * voice's filter (the low-pass mostly). Noise never sets a pitch or a level: it would wash the notes away */
+static int pick_dst(Rng *r, const Prof *pf, int to, int from_noise)
+{
+    for (int g = 0; g < 10; g++) {
+        int k = pick(r, pf->kinds, 6);
+        if (k == 3) return rng_chance(r, 0.75f) ? DST_LP : DST_HP;
+        int kind = k < 3 ? k : k - 1;
+        if (from_noise && (kind <= K_PM || kind == K_RING)) continue;
+        return to * NKINDS + kind;
+    }
+    return DST_LP;
+}
+
+static int cable_exists(const Patch *p, int n, int from, int to)
+{
+    for (int i = 0; i < n; i++) if (p->c[i].on && p->c[i].from == from && p->c[i].to == to) return 1;
+    return 0;
+}
+static void add_cable(Patch *p, int *n, int from, int dst, int amt)
+{
+    if (*n >= NCAB || cable_exists(p, *n, from, dst)) return;
+    Cable *c = &p->c[(*n)++]; c->on = 1; c->from = (uint8_t)from; c->to = (uint8_t)dst; c->amt = (uint8_t)amt;
+}
+
+/* the cables. Every roll an interacting instrument, not four oscillators side by side: each hidden modulator into
+ * another's pitch; a chain of FM or PM through the others (one into the next, now and then back again: a loop, cross-
+ * modulation); then the rest at random, from any oscillator into any input, itself included (feedback, held gentler) */
+static void deal_cables(Patch *p, Rng *r)
+{
+    const Prof *pf = prof_of(p);
+    memset(p->c, 0, sizeof p->c);
+    int want = rr(r, pf->cab_lo, pf->cab_hi), n = 0;
+    for (int s = 0; s < NSRC; s++) {
+        if (!hidden(p, s)) continue;
+        int to = (s + 1 + rng_int(r, 3)) % NSRC;
+        int dst = p->s[s].type == T_NOISE ? (rng_chance(r, 0.5f) ? DST_LP : to * NKINDS + K_SHAPE) : to * NKINDS + (rng_chance(r, 0.8f) ? pitch_kind(r) : K_RING);
+        add_cable(p, &n, s, dst, rr(r, 40, 85));
+    }
+    {   /* the chain: a random order of the four, each into the next's pitch */
+        int ord[NSRC] = { 0, 1, 2, 3 };
+        for (int i = NSRC - 1; i > 0; i--) { int j = rng_int(r, i + 1), t = ord[i]; ord[i] = ord[j]; ord[j] = t; }
+        int links = 1 + rng_int(r, 3);
+        for (int i = 0; i < links && n < want; i++) {
+            int a = ord[i], b = ord[i + 1];
+            if (p->s[a].type == T_NOISE) continue;
+            add_cable(p, &n, a, b * NKINDS + (rng_chance(r, 0.8f) ? pitch_kind(r) : K_RING), rr(r, 25, 75));
+            if (rng_chance(r, 0.35f) && p->s[b].type != T_NOISE && n < want) add_cable(p, &n, b, a * NKINDS + pitch_kind(r), rr(r, 15, 55));
+        }
+    }
+    int guard = 0;
+    while (n < want && guard++ < 40) {
+        int from = rng_int(r, NSRC), to = rng_int(r, NSRC), dst = pick_dst(r, pf, to, p->s[from].type == T_NOISE);
+        if (dst < DST_LP && hidden(p, to) && dst % NKINDS == K_RING) continue;   /* (a hidden one's level: pointless) */
+        add_cable(p, &n, from, dst, from == to && dst < DST_LP ? rr(r, 15, 50) : rr(r, 20, 80));
+    }
+}
+
+/* the LFOs: six, mostly sample-and-hold and wandering random, each to a place of its own: the oscillators' timbres
+ * and pitches, the filter, the pans and levels, now and then a ring or a sync */
+static void deal_lfos(Patch *p, Rng *r, int shapes_too)
+{
+    const Prof *pf = prof_of(p);
+    static const uint8_t W[10] = { 2, 1, 6, 2, 1, 6, 2, 2, 3, 2 };   /* FM PM SHAPE RING SYNC  LOW-PASS HIGH-PASS RESO  PAN LEVEL */
+    for (int i = 0; i < NLFO; i++) {
+        LfoP *l = &p->l[i];
+        if (shapes_too) { l->shape = (uint8_t)pick(r, pf->lshapes, NUM_LSHAPES); l->rate = (uint8_t)pick(r, pf->lrates, NUM_LRATES); }
+        int to = DST_LP;
+        for (int g = 0; g < 16; g++) {
+            int s = rng_int(r, NSRC), k = pick(r, W, 10);
+            if (hidden(p, s) && k >= 8) continue;
+            to = k < NKINDS ? s * NKINDS + k : k == 5 ? DST_LP : k == 6 ? DST_HP : k == 7 ? DST_RESO : k == 8 ? DST_PAN + s : DST_LEVEL + s;
+            int taken = 0; for (int j = 0; j < i; j++) taken |= p->l[j].to == to;
+            if (!taken) break;
+        }
+        l->to = (uint8_t)to;
+        l->depth = (uint8_t)rr(r, 20, 75);
+    }
+}
+
+static void deal_source(Patch *p, Rng *r, int s, int as_mod)
+{
+    const Prof *pf = prof_of(p);
+    SrcP *q = &p->s[s];
+    q->type = (uint8_t)pick(r, as_mod ? pf->mtypes : pf->types, NUM_TYPES);
+    q->shape = (uint8_t)rr(r, 10, 90);
+    q->drive = (uint8_t)(rng_chance(r, 0.6f) ? rr(r, pf->sdrv_lo, pf->sdrv_hi) : 0);
+    q->var = (uint8_t)rng_int(r, 8);
+    { int o = rng_int(r, 100); q->octave = (int8_t)(o < 70 ? 0 : o < 85 ? -1 : 1); }
+    q->glide = (uint8_t)(rng_chance(r, 0.08f) ? rr(r, 3, 15) : 0);   /* (a slide is rare and short) */
+    q->spare0 = q->spare1 = q->spare2 = 0;
+    if (as_mod) {
+        q->level = 0;
+        q->ratio = (uint8_t)(rng_chance(r, 0.6f) ? rng_int(r, 5) : 5 + rng_int(r, NUM_RATIOS - 5));
+        q->drive = 0;
+    } else {
+        q->level = (uint8_t)rr(r, 58, 84);
+        q->ratio = (uint8_t)(rng_chance(r, 0.75f) ? 0 : rng_chance(r, 0.6f) ? 1 + 3 * rng_int(r, 2) : 5);   /* (in key: 1:1, an
+                                                  * octave either way, now and then a fifth) */
+        if (q->ratio == 3) q->ratio = 4;
+    }
+    static const int8_t PAN_C[NSRC] = { -20, 18, 22, -16 };
+    q->pan = (uint8_t)clampi(50 + PAN_C[s] + rr(r, -14, 14), 8, 92);
+}
+
+/* the voice: one filter and one envelope for all four */
+static void deal_voice(Patch *p, Rng *r)
+{
+    const Prof *pf = prof_of(p);
+    p->vca = (uint8_t)pick(r, pf->vca, NUM_VCA);
+    p->attack = (uint8_t)rr(r, 0, pf->att_hi);
+    p->decay = (uint8_t)rr(r, pf->dec_lo, pf->dec_hi);
+    p->squelch = (uint8_t)(rng_chance(r, 0.75f) ? rr(r, 10, pf->squelch_hi) : 0);
+    p->lp = (uint8_t)rr(r, 28, 70);                  /* (mostly closed a good way: dark, not glassy) */
+    p->reso = (uint8_t)rr(r, 5, pf->reso_hi * 8 / 10);
+    p->hp = (uint8_t)(rng_chance(r, 0.6f) ? 0 : rr(r, 5, 35));
+}
+
+static void deal_instrument(Patch *p, Rng *r)
+{
+    const Prof *pf = prof_of(p);
+    int nmod = 0;
+    for (int s = 0; s < NSRC; s++) {
+        int m = nmod < 1 && rng_chance(r, (float)pf->mods * 0.005f);   /* (one hidden modulator at most: mostly all four heard, layered) */
+        nmod += m;
+        deal_source(p, r, s, m);
+    }
+    deal_voice(p, r);
+    deal_cables(p, r);
+    deal_lfos(p, r, 1);
+}
+
+static void deal_patterns(Patch *p, Rng *r)
+{
+    const Prof *pf = prof_of(p);
+    int sn = SCALES[p->scale % NUM_SCALES].n;
+    int ord[NSRC] = { 0, 1, 2, 3 };               /* the oscillators shared out at random, two each */
+    for (int i = NSRC - 1; i > 0; i--) { int j = rng_int(r, i + 1), t = ord[i]; ord[i] = ord[j]; ord[j] = t; }
+    for (int i = 0; i < NSEQ; i++) {
+        SeqP *q = &p->q[i];
+        q->to[0] = (uint8_t)ord[2 * i]; q->to[1] = (uint8_t)ord[2 * i + 1]; q->spare0 = q->spare1 = 0;
+        q->gen = (uint8_t)pick(r, pf->gens, NUM_GENS);
+        if (i == 1 && q->gen == p->q[0].gen && rng_chance(r, 0.6f)) q->gen = (uint8_t)pick(r, pf->gens, NUM_GENS);
+        int len = rr(r, pf->len_lo, pf->len_hi);
+        if (rng_chance(r, (float)pf->odd * 0.01f)) len |= 1; else if (rng_chance(r, 0.6f)) len = len <= 10 ? 8 : len <= 20 ? 16 : 32;
+        if (p->pers == PERS_BLOOM && i == 0) len = rng_chance(r, 0.7f) ? 16 : 8;   /* (BLOOM: the first holds the bar, the second
+                                                  * loops on an odd length against it, as FLOORS' perc) */
+        q->len = (uint8_t)clampi(len, MINLEN, MAXLEN);
+        if (i == 1) {                            /* polymeters: the second never the first's length, nor a multiple of it */
+            int a = p->q[0].len, guard = 0;
+            while ((q->len == a || q->len % a == 0 || a % q->len == 0) && guard++ < 20) q->len = (uint8_t)clampi(rr(r, pf->len_lo, pf->len_hi) | 1, MINLEN, MAXLEN);
+            if (q->len == a) q->len = (uint8_t)(a < MAXLEN ? a + 1 : a - 1);
+        }
+        q->density = (uint8_t)rr(r, 30, 75);
+        q->rate = (uint8_t)pick(r, pf->rates, NUM_RATES);
+        q->voicing = (uint8_t)pick(r, pf->voicing, NUM_VOICINGS);
+        q->range = (uint8_t)clampi(rr(r, sn, sn + sn / 2 + 3), 3, 14);
+        q->interval = (uint8_t)(q->voicing == VO_CANON ? rr(r, 1, 3) : 2 + 2 * rng_int(r, 2) + (rng_chance(r, 0.2f) ? 1 : 0));   /* (a third, a
+                                                  * fifth, now and then a fourth or sixth; CANON: its delay in steps) */
+        q->root = (uint8_t)(i == 0 ? 0 : rr(r, 2, 4) + (pf->root2 > 8 ? sn / 2 : 0));   /* (the second pair close above the
+                                                  * first, a third to a fifth: the two layered, not apart) */
+        (void)sn;
+        static const uint8_t LW[8] = { 1, 1, 6, 1, 0, 6, 2, 1 };   /* FM PM SHAPE RING SYNC  LOW-PASS  PAN LEVEL */
+        int s = q->to[rng_int(r, 2)], k = pick(r, LW, 8);
+        q->lane_to = (uint8_t)(k < NKINDS ? s * NKINDS + k : k == 5 ? DST_LP : k == 6 ? DST_PAN + s : DST_LEVEL + s);
+        q->lane_amt = (uint8_t)(rng_chance(r, 0.8f) ? rr(r, 20, 70) : 0);
+        q->muts = 0;
+    }
+    p->pseed = rng_u32(r) | 1u;
+}
+
+static void deal_fx(Patch *p, Rng *r)
+{
+    const Prof *pf = prof_of(p);
+    p->drive = (uint8_t)rr(r, pf->fx[0], pf->fx[1]);
+    p->lofi = (uint8_t)(rng_chance(r, 0.6f) ? rr(r, pf->fx[2], pf->fx[3]) : 0);
+    p->comp = (uint8_t)rr(r, pf->fx[4], pf->fx[5]);
+    p->swing = (uint8_t)rr(r, pf->swing_lo, pf->swing_hi);
+}
+
+static void deal_key(Patch *p, Rng *r)
+{
+    p->scale = (uint8_t)pick(r, prof_of(p)->scales, NUM_SCALES);
+    p->key = (uint8_t)rng_int(r, 12);
+}
+
+void patch_roll(Patch *p, uint32_t seed, int all)
+{
+    Rng r; rng_seed(&r, seed);
+    p->seed = seed;
+    if (all) deal_key(p, &r);
+    deal_instrument(p, &r);
+    deal_patterns(p, &r);
+    deal_fx(p, &r);
+}
+
+void patch_roll_patterns(Patch *p, uint32_t seed)
+{
+    Rng r; rng_seed(&r, seed ^ 0x5EEDu);
+    deal_patterns(p, &r);
+    p->swing = (uint8_t)rr(&r, prof_of(p)->swing_lo, prof_of(p)->swing_hi);
+}
+
+void patch_roll_instrument(Patch *p, uint32_t seed)
+{
+    Rng r; rng_seed(&r, seed ^ 0x1257u);
+    p->seed = seed;
+    deal_instrument(p, &r);
+}
+
+void patch_roll_cables(Patch *p, uint32_t seed)
+{
+    Rng r; rng_seed(&r, seed ^ 0xCAB1Eu);
+    deal_cables(p, &r);
+    deal_lfos(p, &r, 0);
+}
+
+void patch_type_changed(Patch *p, int src) { p->s[src].var = (uint8_t)((p->seed >> (src * 3)) & 7u); }
+
+int patch_ncables(const Patch *p) { int n = 0; for (int i = 0; i < NCAB; i++) n += p->c[i].on != 0; return n; }
+
+void patch_default(Patch *p)
+{
+    memset(p, 0, sizeof *p);
+    p->mood = 40; p->activity = 50; p->evolve = 20; p->drift = 40;
+    p->link = 50; p->tangle = 60; p->flow = 50; p->chaos = 10;
+    p->tempo = 100 - 40; p->pers = PERS_FIZZ; p->lowcut = 3; p->width = 70;
+    patch_roll(p, 0xB0BB1E5u, 1);
+    p->key = 9; p->scale = 0;                /* (A minor: Expectation Reality's own first key) */
+}
+
+int patch_ok(const Patch *p)
+{
+    if (p->mood > 100 || p->activity > 100 || p->evolve > 100 || p->drift > 100) return 0;
+    if (p->link > 100 || p->tangle > 100 || p->flow > 100 || p->chaos > 100) return 0;
+    if (p->key > 11 || p->scale >= NUM_SCALES || p->swing > 100 || p->tempo > 160) return 0;
+    if (p->pers >= NUM_PERS || p->drive > 100 || p->lofi > 100 || p->comp > 100 || p->lowcut >= NUM_LOWCUTS || p->width > 100) return 0;
+    if (p->vca >= NUM_VCA || p->attack > 100 || p->decay > 100 || p->squelch > 100 || p->lp > 100 || p->reso > 100 || p->hp > 100) return 0;
+    for (int s = 0; s < NSRC; s++) {
+        const SrcP *q = &p->s[s];
+        if (q->type >= NUM_TYPES || q->shape > 100 || q->drive > 100 || q->octave < -2 || q->octave > 2 || q->ratio >= NUM_RATIOS) return 0;
+        if (q->glide > 100 || q->pan > 100 || q->level > 100) return 0;
+    }
+    for (int i = 0; i < NCAB; i++) if (p->c[i].on > 1 || p->c[i].from >= NSRC || p->c[i].to >= NDST || p->c[i].amt > 100) return 0;
+    for (int i = 0; i < NLFO; i++) if (p->l[i].shape >= NUM_LSHAPES || p->l[i].rate >= NUM_LRATES || p->l[i].to >= NLDST || p->l[i].depth > 100) return 0;
+    for (int i = 0; i < NSEQ; i++) {
+        const SeqP *q = &p->q[i];
+        if (q->gen >= NUM_GENS || q->len < MINLEN || q->len > MAXLEN || q->density > 100 || q->rate >= NUM_RATES) return 0;
+        if (q->voicing >= NUM_VOICINGS || q->range < 3 || q->range > 14 || q->lane_to >= NLDST || q->lane_amt > 100) return 0;
+        if (q->to[0] >= NSRC || q->to[1] >= NSRC) return 0;
+    }
+    return 1;
+}
+
+void patch_name(uint32_t seed, char *out)
+{
+    static const char *const A[24] = { "VELVET", "COPPER", "GLASS", "HOLLOW", "MOSSY", "FIZZING", "MOLTEN", "FERAL",
+        "SUNKEN", "NEON", "TANGLED", "BRINY", "AMBER", "SPECTRAL", "RUSTED", "ACID", "LUNAR", "WOOLLY", "FERROUS",
+        "TIDAL", "SOLAR", "MURKY", "ELECTRIC", "PALE" };
+    static const char *const B[24] = { "SPORE", "FERN", "LILY", "BLOOM", "ORCHID", "MOSS", "CORAL", "VINE", "POLLEN",
+        "BULB", "LICHEN", "KELP", "THISTLE", "SEED", "NETTLE", "ROOT", "TENDRIL", "CACTUS", "PETAL", "FUNGUS", "MARSH",
+        "GOURD", "ALGAE", "BRAMBLE" };
+    uint32_t h = seed * 2654435761u; h ^= h >> 15;
+    const char *a = A[h % 24u], *b = B[(h >> 8) % 24u];
+    int n = 0;
+    while (*a) out[n++] = *a++;
+    out[n++] = ' ';
+    while (*b) out[n++] = *b++;
+    out[n] = 0;
+}

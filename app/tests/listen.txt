@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: MPL-2.0
+# Expectation Reality heard (LISTEN, on its OUT CH, 10): its kick and snare counted; notes on other channels ignored;
+# NOTES OUT: the key's root each bar on the first channel (its FOLLOW), the sequencers' notes on the next two
+wait 2500
+midi 99 24 64
+midi 89 24 00
+midi 99 26 64
+wait 200
+expect heard 2
+expect kicks 1
+midi 90 24 64
+wait 200
+expect heard 2
+wait 4000
+expect_out USB 90 2D 5A

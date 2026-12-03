@@ -1,0 +1,1497 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Bubble Gardens: a wild generative modular-style synth for the M-VAVE FM-1, made to play with Expectation Reality.
+ * One voice built like a small modular: four oscillators modulating each other through cables, one filter, one
+ * envelope, the output's effects; six LFOs; two polymetric sequencers each patched to two of the oscillators; REC
+ * re-patches it. Part of fm1-base's unity build (device/unity.c, host/plat_host.c): gfx.c and announce.c are in scope.
+ * Expectation Reality's app (After Images' before it), its pages, its saving and its clock, made over for the patch.
+ *
+ * Controls
+ *   K1-K4              at HOME the oscillators' levels; HOME held + K1-K4 their octaves; on the other pages, their
+ *                      four settings
+ *   HOME EDIT SEQ ENV FX LFO GLO ARP   the pages: HOME, OSCILLATOR, SEQUENCER 1, ENVELOPE, EFFECTS, MATRIX, MACROS,
+ *                      MIDI; pressed again EDIT: TUNING; SEQ: SEQ 1 PLAYS, SEQUENCER 2, SEQ 2 PLAYS, LANES; ENV: FILTER;
+ *                      LFO: LFOS, MOTION; GLO: PERSONALITY, VISUALS, SCALE; ARP: CHANNELS, USB AUDIO, BLUETOOTH
+ *   HOME tapped at HOME   the processor's load, and whether saving works
+ *   SELECT, SEL        the oscillator the OSCILLATOR and TUNING pages show (on MATRIX, the slot)
+ *   PRESET             the chosen oscillator's type;   ALGORITHM   your saved patches
+ *   REC                a new patch; held: new sequencers on the same instrument; SEL held + REC: a new instrument
+ *                      playing the same sequences; HOME held + REC: the cables and LFOs rewired
+ *   SAVE               keep the patch; PLAY start / stop; HOME held + OCT- / OCT+  back and forward through the patches
+ *                      REC replaced; OCT- / OCT+ the keys' octave
+ *   white keys         the voice played in the scale (HOME held: the bottom four mute A, B, C, D)
+ *   black keys         randomisers: a new value at each note while held (A's shape, note, cutoff; B's ...) */
+#include "fastmath.h"
+#include "dsp/engine.h"
+#include "btdev.h"
+
+static Engine eng PLAT_POOL;
+
+/* ------------------------------------------------------------------ settings */
+#define SET_MAGIC 0x42474731u            /* "BGG1" */
+#define SET_VER 1                        /* the settings' version: each update that adds to them moves this on, and
+                                          * settings_load brings an older one's forward (nothing saved is ever lost) */
+#define NSAVED 16
+typedef struct {
+    uint32_t magic;
+    uint8_t ver, slot, nsaved, playing;  /* slot: the saved patch playing (255: none) */
+    uint8_t sync, midi_on, listen, cc_in; /* CLOCK INT / IN / OUT; NOTES OUT; LISTEN (Expectation Reality heard); CC IN */
+    uint8_t listen_ch, out_ch, palette, style;   /* LISTEN CH (Expectation Reality's OUT CH: 10); OUT CH (the first of
+                                          * three); the screen's palette and STYLE */
+    uint8_t usb_full, usb_lvl, bright, bt_on;   /* USB AUDIO's CONTROL (bit 0: FIXED) and OUTPUT (bit 1: CLEAN), GAIN;
+                                          * VISUALS' BRIGHT; BT MIDI (bits 0-1: OFF, FIND ME, HOST; bit 2 CLOCK THRU) */
+    uint8_t speed, spare0, spare1, spare2;   /* VISUALS' SPEED */
+    Patch cur;
+    Patch saved[NSAVED];
+} settings_t;
+
+static settings_t set;
+static uint8_t save_over;
+static uint32_t xr_seen, xr_saves, save_end;
+#define NPAL 16
+static uint8_t set_dirty;
+static int store_ok = 1;
+static uint32_t autosave_at;
+#define AUTOSAVE_MS 8000u
+enum { SYNC_INT, SYNC_IN, SYNC_OUT, NSYNC };
+static const char *const SYNC_NAME[NSYNC + 1] = { "INT", "IN", "OUT", "THRU" };
+#define CLK_IN (set.sync == SYNC_IN)
+#define CLK_OUT (set.sync == SYNC_OUT)
+#define CLK_THRU (set.sync == SYNC_IN && (set.bt_on >> 2 & 1u))
+#define BT_MODE (set.bt_on & 3u)
+
+static void settings_defaults(void)
+{
+    memset(&set, 0, sizeof set);
+    set.magic = SET_MAGIC; set.ver = SET_VER; set.slot = 255;
+    set.midi_on = 1; set.listen = 1; set.cc_in = 1; set.sync = SYNC_INT;
+    set.listen_ch = 9; set.out_ch = 0; set.palette = 9; set.style = 0;
+    set.usb_full = 0; set.usb_lvl = 80; set.bright = 80; set.speed = 50;
+    patch_default(&set.cur);
+}
+
+static int settings_ok(void)
+{
+    if (set.magic != SET_MAGIC || set.ver < 1 || set.ver > SET_VER || set.nsaved > NSAVED || (set.slot != 255 && set.slot >= set.nsaved)) return 0;
+    if (set.sync >= NSYNC || set.midi_on > 1 || set.listen > 1 || set.cc_in > 1 || set.listen_ch > 15 || set.out_ch > 13) return 0;
+    if (set.palette >= NPAL || set.style > 1 || set.usb_full > 3 || set.usb_lvl > 100 || set.bright > 100 || set.speed > 100) return 0;
+    if (!patch_ok(&set.cur)) return 0;
+    for (int i = 0; i < set.nsaved; i++) if (!patch_ok(&set.saved[i])) return 0;
+    return 1;
+}
+
+/* the settings kept: this version's own, or (in later versions) an older one brought forward, case by case, never
+ * dropping one; or nothing usable (another firmware's, a first start): the defaults */
+static void settings_load(void)
+{
+    static uint8_t raw[sizeof(settings_t)];
+    int n = plat_store_load(OBJ_SETTINGS, raw, sizeof raw);
+    uint32_t magic = n >= 4 ? *(const uint32_t *)raw : 0;
+    int ver = n >= 5 ? raw[4] : 0;
+    if (magic == SET_MAGIC && ver == SET_VER && n == (int)sizeof set) memcpy(&set, raw, sizeof set);
+    else n = -1;
+    if (set.bt_on > 7u || (set.bt_on & 3u) > 2u) set.bt_on = 0;
+    if (n < 0 || !settings_ok()) {
+        settings_defaults();
+        store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
+    }
+    {   /* power-on: an oscillator turned right down was a mute of the moment (unless it was dealt hidden) */
+        for (int s = 0; s < NSRC; s++) if (set.cur.s[s].level > 0 && set.cur.s[s].level < 10) set.cur.s[s].level = 60;
+    }
+    set.playing = 1;
+}
+
+/* ------------------------------------------------------------------ history: the patches REC replaced */
+#define NHIST 12
+static Patch hist[NHIST];
+static int hist_n, hist_at;
+static void hist_push(void)
+{
+    if (hist_at < hist_n) hist_n = hist_at;
+    if (hist_n == NHIST) { for (int i = 1; i < NHIST; i++) hist[i - 1] = hist[i]; hist_n--; }
+    hist[hist_n++] = set.cur;
+    hist_at = hist_n;
+}
+
+/* ------------------------------------------------------------------ sound */
+#define OUT_GAIN 1.0f
+#define LIM_CEIL 0.891f                  /* the output's ceiling: -1 dBFS */
+static float lim_g = 1.0f;
+static volatile int muted;
+static float gain_now;
+static volatile float out_lvl;
+static volatile int save_hold;
+static int two_cores;
+
+static inline float soft(float x)
+{
+    float a = fm_fabsf(x);
+    if (a < 0.944f) return x;
+    float y = 0.944f + 0.056f * fm_tanhf((a - 0.944f) / 0.056f);
+    return x < 0 ? -y : y;
+}
+
+/* the sound comes out later than it's made: a block for the effects (a block behind the voice, on the second core),
+ * and another with fm1.toml's audio_ahead. A followed clock allows for both, so the garden lands on the leader's beat */
+#if defined(FM1B_AUDIO_AHEAD) && FM1B_AUDIO_AHEAD
+#define LATE_BLOCKS 2.0f
+#else
+#define LATE_BLOCKS 1.0f
+#endif
+#define LATE_BEATS(bpm) (LATE_BLOCKS * (float)BLKN / SR * (bpm) / 60.0f)
+#if defined(FM1B_BLE) && FM1B_BLE
+#define MIDI_TO (TO_USB | TO_BLE)
+#else
+#define MIDI_TO TO_USB
+#endif
+static void midi_send(uint32_t pkt) { plat_midi_send(pkt, MIDI_TO); }
+static void cc_set(uint8_t *v, uint32_t x) { *v = (uint8_t)(x * 100u / 127u); }
+
+/* MIDI in: the clock followed (locked to the leader's beat and bar, start and stop obeyed), Expectation Reality's
+ * notes heard (LISTEN CH: its kick dips the garden, its snare rolls the next note), CCs: 20-23 the macros, 24-27 the
+ * effects and the low-pass, 28-31 MOTION. Expectation Reality's own, made over */
+static volatile float ext_bpm; static volatile uint32_t ext_at, ext_last;
+static uint32_t clk_n;
+static int shown_bpm(void) { return eng.ext_bpm > 20.0f ? (int)(eng.ext_bpm + 0.5f) : 40 + set.cur.tempo; }
+
+static void midi_in(void)
+{
+    uint32_t pkt; int port;
+    while (plat_midi_in(&pkt, &port)) {
+        uint32_t st = (pkt >> 8) & 0xFFu, d1 = (pkt >> 16) & 0x7Fu, d2 = pkt >> 24 & 0x7Fu, ch = st & 15u, ty = st & 0xF0u;
+        if (CLK_THRU && (st == 0xF8u || st == 0xFAu || st == 0xFBu || st == 0xFCu || st == 0xF2u)) {
+            uint32_t to = MIDI_TO & ~plat_midi_in_from();
+            if (to) plat_midi_send(pkt & ~0xF0u, to);
+        }
+        if (st == 0xF8u) {
+            static uint32_t count, bt[9]; static int bn, odd;
+            uint32_t now = plat_ms(), age = 0;
+            if (port == PORT_BLE) {               /* (Bluetooth: when it was sent, not when the radio brought it) */
+                age = (plat_ticks24() - plat_midi_in_t24()) / (PLAT_TICKS_PER_US * 1000u);
+                if (age > 60u) age = 0;
+                now -= age;
+            }
+            if ((int32_t)(now - ext_last) > 500) { count = 0; bn = 0; }
+            ext_last = now;
+            if (count++ % 24u == 0) {
+                if (bn == 9) { for (int i = 0; i < 8; i++) bt[i] = bt[i + 1]; bn = 8; }
+                bt[bn++] = now;
+                if (CLK_IN && bn >= 2) {
+                    uint32_t one = bt[bn - 1] - bt[bn - 2], all = bt[bn - 1] - bt[0];
+                    float b1 = one ? 60000.0f / (float)one : 0.0f, b = 60000.0f * (float)(bn - 1) / (float)(all ? all : 1u);
+                    if (ext_bpm > 0 && b1 > 0 && fm_fabsf(b1 - ext_bpm) > 0.04f * ext_bpm && bn > 2) {
+                        if (++odd >= 2) { bt[0] = bt[bn - 2]; bt[1] = bt[bn - 1]; bn = 2; b = b1; odd = 0; }
+                    } else odd = 0;
+                    if (b >= 20.0f && b <= 300.0f) ext_bpm = b;
+                }
+            }
+            if (CLK_IN && set.playing && ++clk_n % 24u == 0) {
+                float err = (float)(clk_n / 24u) + (float)age * eng.bpm * (1.0f / 60000.0f) - eng.beat;
+                err += LATE_BEATS(eng.bpm);
+                err -= 4.0f * fm_floorf(err * 0.25f + 0.5f);
+                eng.beat_adj = err;
+            }
+            if (CLK_IN) ext_at = now;
+        } else if ((st == 0xFAu || st == 0xFBu) && CLK_IN) {
+            eng.playing = set.playing = 1;
+            if (st == 0xFAu) { eng.sync_req = 1; clk_n = 0; }
+            else clk_n = (uint32_t)(eng.beat + 0.5f) * 24u;
+        }
+        else if (st == 0xFCu && CLK_IN) { eng.playing = set.playing = 0; engine_all_off(&eng); }
+        else if (ty == 0x90u || ty == 0x80u) {
+            if (set.listen && ch == set.listen_ch) engine_hear(&eng, (int)d1, ty == 0x90u ? (int)d2 : 0);
+        } else if (ty == 0xB0u && set.cc_in) {
+            uint8_t *g[12] = { &set.cur.mood, &set.cur.activity, &set.cur.evolve, &set.cur.drift, &set.cur.drive, &set.cur.lofi,
+                               &set.cur.comp, &set.cur.lp, &set.cur.link, &set.cur.tangle, &set.cur.flow, &set.cur.chaos };
+            if (d1 >= 20u && d1 < 32u) cc_set(g[d1 - 20u], d2);
+        }
+    }
+    if (ext_bpm > 0 && plat_ms() - ext_at > 1000u) ext_bpm = 0;
+    eng.ext_bpm = CLK_IN ? ext_bpm : 0.0f;
+}
+
+static float *mixL, *mixR;
+static void mix_job(uint32_t mask) { (void)mask; engine_block_mix(&eng, mixL, mixR); }
+static volatile uint32_t c2_late;
+
+static volatile int vol_ready, audio_in;
+void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
+{
+    static float L[BLKN], R[BLKN];
+    float mq = (float)master_q12 < 6.0f ? 0.0f : ((float)master_q12 - 6.0f) / (4096.0f - 6.0f);
+    float g = muted || save_hold ? 0.0f : mq * OUT_GAIN;
+    static uint32_t since_boot, since_ok;   /* (power-on: silent until the volume knob has really been read, then faded in) */
+    if (since_ok < (uint32_t)(0.3f * SR)) {
+        if (since_boot < (uint32_t)(0.8f * SR)) since_boot += n; else if (vol_ready) since_ok += n;
+        g *= clamp01((float)since_ok / (0.3f * SR));
+    } else audio_in = 1;
+    if (set.usb_full & 1) { float u = (float)set.usb_lvl * 0.01f; g *= u * u; }
+    int nsub = (int)(n / BLK);
+    if (nsub > ENGINE_SUB) nsub = ENGINE_SUB;
+    midi_in();
+    eng.midi_on = set.midi_on; eng.midi_ch = set.out_ch; eng.midi_clock = CLK_OUT;
+    {   static int was_out = -1; int out = CLK_OUT;
+        if (was_out >= 0 && out != was_out && set.playing) { if (out) eng.sync_req = 1; plat_midi_send(0x0Fu | (out ? 0xFAu : 0xFCu) << 8, MIDI_TO); }
+        was_out = out;
+    }
+    engine_block_begin(&eng, nsub);
+    /* the voice on this core; the effects on the last block's voice on the second, at the same time */
+    mixL = L; mixR = R;
+    int sent = two_cores && plat_cpu2_on() && plat_cpu2_run(mix_job, 1u);
+    engine_block_patch(&eng);
+    if (sent && plat_cpu2_wait() != 0) { c2_late++; mix_job(1u); }
+    if (!sent) mix_job(1u);
+    engine_block_end(&eng);
+    uint32_t frames = n < (uint32_t)(nsub * BLK) ? n : (uint32_t)(nsub * BLK);
+    for (uint32_t i = 0; i < frames; i++) {
+        gain_now += (g - gain_now) * 0.002f;
+        out_lvl += (fm_fabsf(L[i]) + fm_fabsf(R[i]) - out_lvl) * 0.0005f;
+        /* the limiter: both sides together held under -1 dBFS (a soft one: a peak turned down at once, let back up
+         * over ~80 ms), so neither the speaker, the line out nor a recorder is ever driven past full scale */
+        float l = L[i] * gain_now, r = R[i] * gain_now, pk = fm_maxf(fm_fabsf(l), fm_fabsf(r));
+        if (pk * lim_g > LIM_CEIL) lim_g = LIM_CEIL / pk; else lim_g += (1.0f - lim_g) * 0.00028f;
+        lr[2 * i] = (int32_t)(soft(l * lim_g) * 8388000.0f);
+        lr[2 * i + 1] = (int32_t)(soft(r * lim_g) * 8388000.0f);
+    }
+}
+
+void app_panic(void) { muted = 1; gain_now = 0; }
+
+void app_init(void)
+{
+    dsp_init();
+    settings_load();
+    set.cur.tempo = 100 - 40;                    /* (100 BPM at every power-on, as Expectation Reality's) */
+    save_end = plat_ms() | 1u;
+    engine_init(&eng, &set.cur);
+    eng.clock = plat_ticks24;
+    eng.midi = midi_send;
+    eng.playing = set.playing;
+    two_cores = plat_cpu2_set(1) == 0;
+}
+
+/* ------------------------------------------------------------------ text */
+static void text_cat(char *d, const char *s) { while (*d) d++; while (*s) *d++ = *s++; *d = 0; }
+static int strlen_(const char *s) { int n = 0; while (s[n]) n++; return n; }
+static void int_text(int32_t v, char *b)
+{
+    char t[12]; int n = 0; uint32_t u = (uint32_t)(v < 0 ? -v : v);
+    do t[n++] = (char)('0' + u % 10u); while ((u /= 10u) && n < 11);
+    if (v < 0) *b++ = '-';
+    while (n) *b++ = t[--n];
+    *b = 0;
+}
+static const char *const NOTE_NAME[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+
+/* ------------------------------------------------------------------ the pages */
+enum { PG_HOME, PG_OSC, PG_TUNE, PG_SEQ1, PG_PLAY1, PG_SEQ2, PG_PLAY2, PG_LANES, PG_ENV, PG_FILTER, PG_FX, PG_MATRIX,
+       PG_LFOS, PG_MOTION, PG_MACROS, PG_PERS, PG_VISUALS, PG_SCALE, PG_MIDI, PG_CHAN, PG_USB, PG_BT, NPAGES };
+static const char *const PAGE_NAME[NPAGES] = { "HOME", "OSCILLATOR", "TUNING", "SEQUENCER 1", "SEQ 1 PLAYS", "SEQUENCER 2",
+    "SEQ 2 PLAYS", "LANES", "ENVELOPE", "FILTER", "EFFECTS", "MATRIX", "LFOS", "MOTION", "MACROS", "PERSONALITY", "VISUALS",
+    "SCALE", "MIDI", "CHANNELS", "USB AUDIO", "BLUETOOTH" };
+static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_ENV, B_ENV, B_FX, B_LFO,
+    B_LFO, B_LFO, B_GLO, B_GLO, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_ARP };
+enum { K_NONE, K_PCT, K_TYPE, K_RATIO, K_OCT, K_PAN, K_GEN, K_LEN, K_RATE, K_VOICING, K_RANGE, K_LDST, K_OSCS, K_VCA,
+       K_LOWCUT, K_SLOT, K_FROM, K_TO, K_AMT, K_LFO, K_LSHAPE, K_LRATE, K_PERS, K_STYLE, K_KEY, K_SCALE, K_TEMPO, K_ONOFF,
+       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_BT, K_BTDEV, K_BTLINK };   /* (K_BT on: Bluetooth's) */
+/* where: 0 the patch, 1 the chosen oscillator, 2 the settings, 3 sequencer 1, 4 sequencer 2, 5 the matrix's slot,
+ * 6 the chosen LFO */
+typedef struct { const char *name; uint8_t kind, where; uint16_t off; } Knob;
+#define PO(f) (uint16_t)__builtin_offsetof(Patch, f)
+#define SO_(f) (uint16_t)__builtin_offsetof(SrcP, f)
+#define QO(f) (uint16_t)__builtin_offsetof(SeqP, f)
+#define LO(f) (uint16_t)__builtin_offsetof(LfoP, f)
+#define SO(f) (uint16_t)__builtin_offsetof(settings_t, f)
+static const Knob PAGES[NPAGES][4] = {
+    { { "A", K_PCT, 1, SO_(level) }, { "B", K_PCT, 1, SO_(level) }, { "C", K_PCT, 1, SO_(level) }, { "D", K_PCT, 1, SO_(level) } },
+    { { "TYPE", K_TYPE, 1, SO_(type) }, { "SHAPE", K_PCT, 1, SO_(shape) }, { "RATIO", K_RATIO, 1, SO_(ratio) }, { "DRIVE", K_PCT, 1, SO_(drive) } },
+    { { "OCTAVE", K_OCT, 1, SO_(octave) }, { "GLIDE", K_PCT, 1, SO_(glide) }, { "PAN", K_PAN, 1, SO_(pan) }, { "LEVEL", K_PCT, 1, SO_(level) } },
+    { { "TYPE", K_GEN, 3, QO(gen) }, { "LENGTH", K_LEN, 3, QO(len) }, { "RATE", K_RATE, 3, QO(rate) }, { "DENSITY", K_PCT, 3, QO(density) } },
+    { { "PLAYS", K_OSCS, 3, QO(to) }, { "VOICING", K_VOICING, 3, QO(voicing) }, { "RANGE", K_RANGE, 3, QO(range) }, { "ROOT", K_RANGE, 3, QO(root) } },
+    { { "TYPE", K_GEN, 4, QO(gen) }, { "LENGTH", K_LEN, 4, QO(len) }, { "RATE", K_RATE, 4, QO(rate) }, { "DENSITY", K_PCT, 4, QO(density) } },
+    { { "PLAYS", K_OSCS, 4, QO(to) }, { "VOICING", K_VOICING, 4, QO(voicing) }, { "RANGE", K_RANGE, 4, QO(range) }, { "ROOT", K_RANGE, 4, QO(root) } },
+    { { "LANE 1 TO", K_LDST, 3, QO(lane_to) }, { "LANE 1", K_PCT, 3, QO(lane_amt) }, { "LANE 2 TO", K_LDST, 4, QO(lane_to) }, { "LANE 2", K_PCT, 4, QO(lane_amt) } },
+    { { "VCA", K_VCA, 0, PO(vca) }, { "ATTACK", K_PCT, 0, PO(attack) }, { "DECAY", K_PCT, 0, PO(decay) }, { "SQUELCH", K_PCT, 0, PO(squelch) } },
+    { { "LOW PASS", K_PCT, 0, PO(lp) }, { "RESO", K_PCT, 0, PO(reso) }, { "HIGH PASS", K_HP, 0, PO(hp) }, { "LOW CUT", K_LOWCUT, 0, PO(lowcut) } },
+    { { "DRIVE", K_PCT, 0, PO(drive) }, { "LO-FI", K_PCT, 0, PO(lofi) }, { "COMP", K_PCT, 0, PO(comp) }, { "WIDTH", K_PCT, 0, PO(width) } },
+    { { "SLOT", K_SLOT, 5, 0 }, { "FROM", K_FROM, 5, 0 }, { "TO", K_TO, 5, 0 }, { "AMOUNT", K_AMT, 5, 0 } },
+    { { "LFO", K_LFO, 6, 0 }, { "SHAPE", K_LSHAPE, 6, LO(shape) }, { "RATE", K_LRATE, 6, LO(rate) }, { "", K_NONE, 6, 0 } },
+    { { "LINK", K_PCT, 0, PO(link) }, { "TANGLE", K_PCT, 0, PO(tangle) }, { "FLOW", K_PCT, 0, PO(flow) }, { "CHAOS", K_PCT, 0, PO(chaos) } },
+    { { "MOOD", K_PCT, 0, PO(mood) }, { "ACTIVITY", K_PCT, 0, PO(activity) }, { "EVOLVE", K_PCT, 0, PO(evolve) }, { "DRIFT", K_PCT, 0, PO(drift) } },
+    { { "PERSONALITY", K_PERS, 0, PO(pers) }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 } },
+    { { "STYLE", K_STYLE, 2, SO(style) }, { "SPEED", K_PCT, 2, SO(speed) }, { "BRIGHT", K_PCT, 2, SO(bright) }, { "", K_NONE, 2, 0 } },
+    { { "KEY", K_KEY, 0, PO(key) }, { "SCALE", K_SCALE, 0, PO(scale) }, { "SWING", K_PCT, 0, PO(swing) }, { "TEMPO", K_TEMPO, 0, PO(tempo) } },
+    { { "CLOCK", K_CLOCK, 2, SO(sync) }, { "NOTES OUT", K_ONOFF, 2, SO(midi_on) }, { "LISTEN", K_ONOFF, 2, SO(listen) }, { "CC IN", K_ONOFF, 2, SO(cc_in) } },
+    { { "LISTEN CH", K_LCH, 2, SO(listen_ch) }, { "OUT CH", K_CH, 2, SO(out_ch) }, { "", K_NONE, 2, 0 }, { "", K_NONE, 2, 0 } },
+    { { "OUTPUT", K_ROUTE, 2, SO(usb_full) }, { "", K_NONE, 2, 0 }, { "CONTROL", K_REC, 2, SO(usb_full) }, { "GAIN", K_ULVL, 2, SO(usb_lvl) } },
+    { { "BT MIDI", K_BT, 2, SO(bt_on) }, { "DEVICE", K_BTDEV, 2, 0 }, { "", K_NONE, 2, 0 }, { "CONNECT", K_BTLINK, 2, 0 } },
+};
+static int page_has_osc(int pg) { return pg == PG_OSC || pg == PG_TUNE; }
+
+#define C_TXT RGB(232, 232, 232)
+#define C_SUB RGB(150, 150, 160)
+#define C_RULE RGB(40, 40, 48)
+#define C_WELL RGB(30, 30, 36)
+#define C_RED RGB(255, 90, 78)
+/* each oscillator its colour: Expectation Reality's palettes (After Images' nine, ACID, ULTRAVIOLET, the neon five), A
+ * B C D in its KICK SNARE PERC HATS order, REC dealing them from a shuffled deck */
+static const uint16_t LPAL[NPAL][NSRC] = {
+    { RGB(255, 72, 64), RGB(70, 140, 255), RGB(70, 230, 110), RGB(240, 240, 240) },
+    { RGB(225, 45, 75), RGB(150, 85, 255), RGB(255, 150, 50), RGB(255, 235, 165) },
+    { RGB(45, 95, 235), RGB(255, 110, 90), RGB(60, 230, 210), RGB(255, 225, 240) },
+    { RGB(150, 70, 255), RGB(255, 60, 170), RGB(60, 215, 255), RGB(205, 255, 90) },
+    { RGB(225, 45, 30), RGB(40, 190, 180), RGB(255, 180, 45), RGB(255, 240, 205) },
+    { RGB(95, 180, 50), RGB(185, 70, 175), RGB(245, 205, 60), RGB(215, 255, 235) },
+    { RGB(90, 135, 215), RGB(215, 100, 55), RGB(150, 205, 115), RGB(245, 245, 245) },
+    { RGB(30, 175, 95), RGB(235, 60, 125), RGB(95, 180, 255), RGB(250, 250, 165) },
+    { RGB(215, 120, 20), RGB(100, 85, 230), RGB(205, 230, 60), RGB(255, 222, 205) },
+    { RGB(215, 255, 0), RGB(255, 0, 168), RGB(0, 229, 255), RGB(255, 255, 255) },      /* acid */
+    { RGB(138, 43, 255), RGB(255, 0, 247), RGB(0, 240, 255), RGB(244, 232, 255) },     /* ultraviolet */
+    { RGB(255, 32, 64), RGB(0, 255, 159), RGB(61, 92, 255), RGB(255, 242, 0) },
+    { RGB(57, 255, 20), RGB(255, 0, 230), RGB(0, 200, 255), RGB(255, 230, 0) },
+    { RGB(255, 46, 151), RGB(0, 245, 212), RGB(255, 159, 28), RGB(181, 255, 58) },
+    { RGB(255, 94, 0), RGB(0, 225, 255), RGB(200, 0, 255), RGB(228, 255, 26) },
+    { RGB(255, 0, 85), RGB(0, 255, 102), RGB(123, 97, 255), RGB(255, 222, 0) },
+};
+static uint16_t OSC_C[NSRC] = { RGB(215, 255, 0), RGB(255, 0, 168), RGB(0, 229, 255), RGB(255, 255, 255) };
+static void palette_apply(void) { for (int s = 0; s < NSRC; s++) OSC_C[s] = LPAL[set.palette % NPAL][s]; }
+
+static struct {
+    uint32_t btn, keys;
+    int page, sel, slot, lfo;            /* the chosen oscillator, matrix slot (0-5 cables, 6-11 the LFOs), LFO */
+    int last_knob; uint32_t knob_at;
+    char pop_t[28], pop_s[28], pop_3[64]; uint16_t pop_c; uint32_t pop_until;
+    uint32_t list_until;
+    uint32_t rec_t; int rec_used, sel_used, home_used;
+    uint32_t panel_until; int panel_kind;
+    uint32_t last_view, last_head;
+    float t;
+    uint32_t uiq_tail;
+    uint32_t splash_t0; int splash_on, touched;
+    int oct;                             /* the keys' octave (OCT- / OCT+): -2 .. 2 */
+    int8_t key_deg[32];                  /* each key's degree as it went down (its note-off lets that one go) */
+    uint32_t mute_keys;
+    uint8_t pend_kind, pend_slot; uint32_t swaps_seen;
+} ui;
+
+static void settings_apply(void);
+static const Knob *knob_of(int pg, int k) { return &PAGES[pg][k]; }
+static uint8_t *knob_ptr(int pg, int k)
+{
+    const Knob *kn = knob_of(pg, k);
+    switch (kn->where) {
+    case 1: return (uint8_t *)&set.cur.s[pg == PG_HOME ? k : ui.sel] + kn->off;
+    case 2: return (uint8_t *)&set + kn->off;
+    case 3: return (uint8_t *)&set.cur.q[0] + kn->off;
+    case 4: return (uint8_t *)&set.cur.q[1] + kn->off;
+    case 6: return (uint8_t *)&set.cur.l[ui.lfo] + kn->off;
+    case 5: return 0;
+    default: return (uint8_t *)&set.cur + kn->off;
+    }
+}
+
+enum { BT_OFF, BT_FINDME, BT_HOST };
+#define BT_ON (BT_MODE != BT_OFF)
+int app_ble_load(struct plat_ble_rec *r) { (void)r; return 0; }
+int app_ble_save(const struct plat_ble_rec *r) { (void)r; return 1; }
+int app_bt_at_boot(void) { return FM1B_BLE && BT_ON; }
+
+static const char *bt_hint(void)                 /* the line under the page's name (After Images' and Expectation Reality's) */
+{
+    static char s[40];
+    static const char hex[] = "0123456789ABCDEF";
+    const uint8_t *u = plat_chip_uid();
+    uint32_t h = 0, i = 1;
+    while (u && i < 16u && u[i] == u[0]) i++;
+    s[0] = 0;
+    if (!FM1B_BLE) { text_cat(s, "NO BLUETOOTH IN THIS BUILD"); return s; }
+    if (!BT_ON) { text_cat(s, "OFF: THE RADIO QUIET"); return s; }
+    int st = plat_ble_state();
+    if (st != BLE_READY) { text_cat(s, st == BLE_FAILED ? "BLUETOOTH FAILED TO START" : "STARTING"); return s; }
+    if (BT_MODE == BT_HOST) {
+        btdev_title(s);
+        for (char *c = s; *c; c++) if (*c >= 'a' && *c <= 'z') *c = (char)(*c - 32);
+        return s;
+    }
+    text_cat(s, "FM-1 ");
+    if (u && i < 16u) {
+        char nm[5];
+        h = 2166136261u;
+        for (i = 0; i < 16u; i++) h = (h ^ u[i]) * 16777619u;
+        h ^= h >> 16;
+        for (i = 0; i < 4u; i++) nm[i] = hex[h >> (12u - 4u * i) & 15u];
+        nm[4] = 0; text_cat(s, nm);
+    }
+    text_cat(s, plat_ble_connected() ? ": CONNECTED" : plat_ble_linked() ? ": LINKED" : ": WAITING");
+    return s;
+}
+
+static void bt_dev_text(char *s)
+{
+    char nm[21];
+    if (BT_MODE != BT_HOST) { text_cat(s, "-"); return; }
+    if (btdev_busy()) { text_cat(s, btdev_name()); return; }
+    if (btdev_found(btdev_pick(), nm, 0)) { text_cat(s, nm); return; }
+    text_cat(s, plat_ble_state() == BLE_READY ? "SEARCHING" : "-");
+}
+
+/* the matrix's slots: the six cables, then the six LFOs */
+static int slot_is_lfo(void) { return ui.slot >= NCAB; }
+static Cable *slot_cab(void) { return &set.cur.c[ui.slot % NCAB]; }
+static LfoP *slot_lfo(void) { return &set.cur.l[(ui.slot - NCAB) % NLFO]; }
+static const uint8_t OSCS[6][2] = { { 0, 1 }, { 0, 2 }, { 0, 3 }, { 1, 2 }, { 1, 3 }, { 2, 3 } };
+static int oscs_pos(const uint8_t *to)
+{
+    int a = to[0] < to[1] ? to[0] : to[1], b = to[0] < to[1] ? to[1] : to[0];
+    for (int i = 0; i < 6; i++) if (OSCS[i][0] == a && OSCS[i][1] == b) return i;
+    return 0;
+}
+
+static void knob_text(int pg, int k, char *s)
+{
+    const Knob *kn = knob_of(pg, k); uint8_t *pp = knob_ptr(pg, k); uint8_t v = pp ? *pp : 0;
+    s[0] = 0;
+    switch (kn->kind) {
+    case K_NONE: break;
+    case K_REC: text_cat(s, v & 1 ? "FIXED" : "MASTER"); break;
+    case K_ROUTE: text_cat(s, v >> 1 & 1 ? "CLEAN" : "MIX"); break;
+    case K_STYLE: text_cat(s, v ? "PATCH" : "MATRIX"); break;
+    case K_TYPE: text_cat(s, TYPE_NAME[v % NUM_TYPES]); break;
+    case K_RATIO: text_cat(s, RATIO_NAME[v % NUM_RATIOS]); break;
+    case K_OCT: { int o = (int8_t)v; if (o > 0) text_cat(s, "+"); int_text(o, s + strlen_(s)); break; }
+    case K_PAN: if (v >= 49 && v <= 51) text_cat(s, "C"); else { text_cat(s, v < 50 ? "L" : "R"); int_text(v < 50 ? 50 - v : v - 50, s + 1); } break;
+    case K_GEN: text_cat(s, GEN_NAME[v % NUM_GENS]); break;
+    case K_LEN: case K_RANGE: int_text(v, s); break;
+    case K_RATE: text_cat(s, RATE_NAME[v % NUM_RATES]); break;
+    case K_VOICING: text_cat(s, VOICING_NAME[v % NUM_VOICINGS]); break;
+    case K_LDST: dst_text(v % NLDST, s); break;
+    case K_OSCS: { int i = oscs_pos(pp); text_cat(s, SRC_NAME[OSCS[i][0]]); text_cat(s, " + "); text_cat(s, SRC_NAME[OSCS[i][1]]); break; }
+    case K_VCA: text_cat(s, VCA_NAME[v % NUM_VCA]); break;
+    case K_LOWCUT: text_cat(s, LOWCUT_NAME[v % NUM_LOWCUTS]); break;
+    case K_HP: if (!v) text_cat(s, "OPEN"); else int_text(v, s); break;
+    case K_SLOT: if (slot_is_lfo()) { text_cat(s, "LFO "); int_text(ui.slot - NCAB + 1, s + 4); } else { text_cat(s, "CABLE "); int_text(ui.slot + 1, s + 6); } break;
+    case K_FROM:
+        if (slot_is_lfo()) { text_cat(s, LSHAPE_NAME[slot_lfo()->shape % NUM_LSHAPES]); }
+        else if (!slot_cab()->on) text_cat(s, "OFF");
+        else text_cat(s, SRC_NAME[slot_cab()->from % NSRC]);
+        break;
+    case K_TO: if (slot_is_lfo()) dst_text(slot_lfo()->to % NLDST, s); else if (slot_cab()->on) dst_text(slot_cab()->to % NDST, s); else text_cat(s, "-"); break;
+    case K_AMT: int_text(slot_is_lfo() ? slot_lfo()->depth : slot_cab()->amt, s); break;
+    case K_LFO: int_text(ui.lfo + 1, s); break;
+    case K_LSHAPE: text_cat(s, LSHAPE_NAME[v % NUM_LSHAPES]); break;
+    case K_LRATE: text_cat(s, LRATE_NAME[v % NUM_LRATES]); break;
+    case K_PERS: text_cat(s, PERS_NAME[v % NUM_PERS]); break;
+    case K_ULVL: int_text(v, s); break;
+    case K_CLOCK: text_cat(s, SYNC_NAME[CLK_THRU ? NSYNC : v % NSYNC]); break;
+    case K_KEY: text_cat(s, NOTE_NAME[v % 12]); break;
+    case K_SCALE: text_cat(s, SCALES[v % NUM_SCALES].name); break;
+    case K_TEMPO: if (eng.ext_bpm > 20.0f) { int_text(shown_bpm(), s); text_cat(s, " IN"); } else int_text(40 + v, s); break;
+    case K_ONOFF: text_cat(s, v ? "ON" : "OFF"); break;
+    case K_BT: text_cat(s, BT_MODE == BT_HOST ? "HOST" : BT_MODE == BT_FINDME ? "FIND ME" : "OFF"); break;
+    case K_BTDEV: bt_dev_text(s); break;
+    case K_BTLINK: text_cat(s, BT_MODE != BT_HOST ? "-" : btdev_ready() ? "ON" : btdev_busy() ? "WAIT" : "OFF"); break;
+    case K_LCH: int_text(v + 1, s); break;
+    case K_CH: { int_text(v + 1, s); text_cat(s, "-"); char t[4]; int_text(v + 3, t); text_cat(s, t); break; }
+    default: int_text(v, s); break;
+    }
+}
+
+static float knob_frac(int pg, int k)
+{
+    const Knob *kn = knob_of(pg, k); uint8_t *pp = knob_ptr(pg, k); uint8_t v = pp ? *pp : 0;
+    switch (kn->kind) {
+    case K_NONE: return 0.0f;
+    case K_REC: return (float)(v & 1);
+    case K_ROUTE: return (float)(v >> 1 & 1);
+    case K_STYLE: return (float)v;
+    case K_TYPE: return (float)v / (NUM_TYPES - 1);
+    case K_RATIO: return (float)v / (NUM_RATIOS - 1);
+    case K_OCT: return ((float)(int8_t)v + 2.0f) / 4.0f;
+    case K_GEN: return (float)v / (NUM_GENS - 1);
+    case K_LEN: return (float)(v - MINLEN) / (float)(MAXLEN - MINLEN);
+    case K_RANGE: return (float)v / 14.0f;
+    case K_RATE: return (float)v / (NUM_RATES - 1);
+    case K_VOICING: return (float)v / (NUM_VOICINGS - 1);
+    case K_LDST: return (float)v / (NLDST - 1);
+    case K_OSCS: return (float)oscs_pos(pp) / 5.0f;
+    case K_VCA: return (float)v / (NUM_VCA - 1);
+    case K_LOWCUT: return (float)v / (NUM_LOWCUTS - 1);
+    case K_SLOT: return (float)ui.slot / (NCAB + NLFO - 1);
+    case K_FROM: return slot_is_lfo() ? (float)slot_lfo()->shape / (NUM_LSHAPES - 1) : slot_cab()->on ? (float)(slot_cab()->from + 1) / NSRC : 0.0f;
+    case K_TO: return slot_is_lfo() ? (float)slot_lfo()->to / (NLDST - 1) : (float)slot_cab()->to / (NDST - 1);
+    case K_AMT: return (float)(slot_is_lfo() ? slot_lfo()->depth : slot_cab()->amt) / 100.0f;
+    case K_LFO: return (float)ui.lfo / (NLFO - 1);
+    case K_LSHAPE: return (float)v / (NUM_LSHAPES - 1);
+    case K_LRATE: return (float)v / (NUM_LRATES - 1);
+    case K_PERS: return (float)v / (NUM_PERS - 1);
+    case K_CLOCK: return (float)(CLK_THRU ? NSYNC : v) / NSYNC;
+    case K_KEY: return (float)v / 11.0f;
+    case K_SCALE: return (float)v / (NUM_SCALES - 1);
+    case K_TEMPO: return (float)v / 160.0f;
+    case K_ONOFF: return v ? 1.0f : 0.0f;
+    case K_BT: return (float)BT_MODE * 0.5f;
+    case K_BTDEV: { int n = btdev_count(); return n > 1 ? (float)btdev_pick() / (float)(n - 1) : (float)(n > 0); }
+    case K_BTLINK: return btdev_ready() ? 1.0f : btdev_busy() ? 0.5f : 0.0f;
+    case K_LCH: return (float)v / 15.0f;
+    case K_CH: return (float)v / 13.0f;
+    default: return (float)v / 100.0f;
+    }
+}
+
+/* ------------------------------------------------------------------ messages */
+static void say_text(const char *a, const char *b)
+{
+    if (!ann_on()) return;
+    char t[72] = "";
+    text_cat(t, a); text_cat(t, " "); text_cat(t, b);
+    ann_say(t, 0, ANN_NOW);
+}
+void app_say(const char *a, const char *b)
+{
+    int i;
+    for (i = 0; i < 27 && a && a[i]; i++) ui.pop_t[i] = a[i];
+    ui.pop_t[i] = 0;
+    for (i = 0; i < 27 && b && b[i]; i++) ui.pop_s[i] = b[i];
+    ui.pop_s[i] = 0;
+    ui.pop_3[0] = 0; ui.pop_c = C_TXT;
+    ui.pop_until = plat_ms() + 1500u;
+    ui.list_until = 0;
+    say_text(ui.pop_t, ui.pop_s);
+}
+static void pop(const char *a, const char *b, uint16_t c) { app_say(a, b); ui.pop_c = c; }
+
+/* ------------------------------------------------------------------ actions */
+static void changed(void) { set_dirty = 1; autosave_at = plat_ms() + AUTOSAVE_MS; }
+static void patch_label(char *t)
+{
+    patch_name(set.cur.seed, t);
+    if (set.slot != 255) { Patch a = set.saved[set.slot]; a.tempo = set.cur.tempo; if (memcmp(&set.cur, &a, sizeof(Patch))) text_cat(t, "*"); }
+}
+
+static uint8_t deck[NPAL]; static int deck_n;
+static void palette_next(void)
+{
+    if (deck_n == 0) {
+        for (int i = 0; i < NPAL; i++) deck[i] = (uint8_t)i;
+        for (int i = NPAL - 1; i > 0; i--) { int j = (int)((plat_ticks24() ^ (uint32_t)i * 2654435761u) % (uint32_t)(i + 1)); uint8_t t = deck[i]; deck[i] = deck[j]; deck[j] = t; }
+        deck_n = NPAL;
+        if (deck[deck_n - 1] == set.palette) { uint8_t t = deck[0]; deck[0] = deck[deck_n - 1]; deck[deck_n - 1] = t; }
+    }
+    set.palette = deck[--deck_n];
+    palette_apply();
+}
+
+static void vis_deal(void);
+enum { PEND_REC = 1, PEND_SLOT, PEND_HIST };
+
+/* the switch: the next two-bar line (at least a sixteenth away), counted from the start */
+static uint32_t next_switch(void)
+{
+    uint32_t lb = (uint32_t)BAR * 2u, t = eng.tick, end = (t / lb + 1u) * lb;
+    if (end - t < (uint32_t)(TPB / 4)) end += lb;
+    return end;
+}
+
+static void after_switch(int kind, int slot)
+{
+    if (kind == PEND_REC) { palette_next(); set.slot = 255; vis_deal(); }
+    else if (kind == PEND_SLOT) set.slot = (uint8_t)slot;
+    else set.slot = 255;
+    changed();
+    if (kind == PEND_SLOT) set_dirty = 0;
+}
+
+/* REC, a saved patch, history: while it plays, waiting for the two-bar line (the time going on unbroken, the tempo as
+ * it is); stopped, at once */
+static void patch_queue(const Patch *np, int kind, int slot)
+{
+    if (set.playing) {
+        eng.pend_on = 0; __asm__ volatile("" ::: "memory");
+        eng.pend = *np; eng.pend_carry = kind == PEND_REC; eng.pend_at = next_switch();
+        ui.pend_kind = (uint8_t)kind; ui.pend_slot = (uint8_t)slot;
+        __asm__ volatile("" ::: "memory"); eng.pend_on = 1;
+    } else { set.cur = *np; after_switch(kind, slot); }
+}
+static const Patch *patch_next(void) { return eng.pend_on ? &eng.pend : &set.cur; }
+
+enum { ROLL_ALL, ROLL_SEQS, ROLL_INSTRUMENT, ROLL_CABLES };
+static void roll(int kind)
+{
+    const Patch *base = patch_next();
+    if (!eng.pend_on) hist_push();
+    uint32_t seed = (base->seed * 1664525u + 1013904223u) ^ plat_ms() * 2654435761u ^ plat_ticks24();
+    Patch np = *base;
+    int tempo = set.cur.tempo;
+    switch (kind) {
+    case ROLL_SEQS: patch_roll_patterns(&np, seed); break;
+    case ROLL_INSTRUMENT: patch_roll_instrument(&np, seed); break;
+    case ROLL_CABLES: patch_roll_cables(&np, seed); break;
+    default: patch_roll(&np, seed, !CLK_IN); break;   /* (a new key too, unless following a clock) */
+    }
+    if (!set.playing && !CLK_IN && kind == ROLL_ALL) tempo = PERS_TEMPO[np.pers % NUM_PERS] - 40;   /* (stopped: the personality's) */
+    np.tempo = (uint8_t)tempo;
+    patch_queue(&np, PEND_REC, 255);
+    static const char *const WHAT[4] = { "NEW PATCH", "NEW SEQUENCERS", "NEW INSTRUMENT", "REWIRED" };
+    char nm[32]; patch_name(np.seed, nm);
+    char t[32] = ""; text_cat(t, WHAT[kind]); if (set.playing) text_cat(t, ", NEXT BAR");
+    pop(t, nm, OSC_C[(seed >> 3) % NSRC]);
+    text_cat(ui.pop_3, NOTE_NAME[np.key % 12]); text_cat(ui.pop_3, " "); text_cat(ui.pop_3, SCALES[np.scale % NUM_SCALES].name);
+    { char c[4]; text_cat(ui.pop_3, "  "); int_text(patch_ncables(&np), c); text_cat(ui.pop_3, c); text_cat(ui.pop_3, " CABLES"); }
+}
+
+static void hist_step(int d)
+{
+    char nm[32];
+    Patch np;
+    if (d < 0) {
+        if (hist_at == 0) { pop("HISTORY", "THE FIRST", C_SUB); return; }
+        if (hist_at == hist_n) { hist_push(); hist_at = hist_n - 1; }
+        np = hist[--hist_at];
+    } else {
+        if (hist_at + 1 >= hist_n) { pop("HISTORY", "THE LATEST", C_SUB); return; }
+        np = hist[++hist_at];
+    }
+    if (set.playing) np.tempo = set.cur.tempo;
+    patch_queue(&np, PEND_HIST, 255);
+    patch_name(np.seed, nm);
+    pop(d < 0 ? (set.playing ? "BACK TO, NEXT BAR" : "BACK TO") : (set.playing ? "FORWARD, NEXT BAR" : "FORWARD TO"), nm, C_TXT);
+}
+
+/* SAVE while it plays: the flash's erase stops the sound for tens of ms, so it fades out, saves and comes back */
+static int save_pending; static uint32_t save_t;
+static int store_save(void) { int ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0; save_end = plat_ms() | 1u; return ok; }
+static uint32_t drops(void) { return plat_xruns() - xr_saves; }
+static void store_now(int slot)
+{
+    store_ok = store_save();
+    char s[24] = "SLOT ", n[4]; int_text(slot + 1, n); text_cat(s, n);
+    if (store_ok && save_over) { save_over = 0; text_cat(s, ": OVER IT"); pop("ALL 16 FULL", s, C_RED); }
+    else if (store_ok) pop("SAVED", s, C_TXT);
+    else pop("NOT SAVED", "UNTIL POWER OFF", C_RED);
+}
+static void save_patch(void)
+{
+    save_over = set.slot == 255 && set.nsaved >= NSAVED;
+    int slot = set.slot != 255 ? set.slot : set.nsaved < NSAVED ? set.nsaved++ : NSAVED - 1;
+    set.saved[slot] = set.cur; set.slot = (uint8_t)slot;
+    set_dirty = 0; autosave_at = 0;
+    if (set.playing) { save_pending = slot + 1; save_hold = 1; save_t = plat_ms(); return; }
+    store_now(slot);
+}
+static void load_step(int d)
+{
+    if (!set.nsaved) { pop("NO PATCHES", "SAVE ONE FIRST", C_SUB); return; }
+    int cur = eng.pend_on && ui.pend_kind == PEND_SLOT ? ui.pend_slot : set.slot;
+    int at = cur == 255 ? (d > 0 ? 0 : set.nsaved - 1) : (cur + d % set.nsaved + set.nsaved) % set.nsaved;
+    if (set.slot == 255 && !eng.pend_on) hist_push();
+    Patch np = set.saved[at];
+    if (set.playing) np.tempo = set.cur.tempo;
+    patch_queue(&np, PEND_SLOT, at);
+    ui.list_until = plat_ms() + 2000u; ui.pop_until = 0;
+    char nm[32]; patch_name(np.seed, nm); say_text("PATCH", nm);
+}
+
+static uint32_t stopped_at;
+static void play_toggle(void)
+{
+    set.playing = (uint8_t)!set.playing;
+    if (!set.playing) stopped_at = plat_ms();
+    if (set.playing) eng.sync_req = 1;
+    eng.playing = set.playing;
+    if (CLK_OUT) midi_send(0x0Fu | (set.playing ? 0xFAu : 0xFCu) << 8);
+    if (!set.playing) engine_all_off(&eng);
+    pop(set.playing ? "PLAY" : "STOP", "", C_TXT);
+}
+
+static void info(void)
+{
+    char s[28] = "CPU ", n[8];
+    int_text((int32_t)plat_cpu_pct(), n); text_cat(s, n); text_cat(s, "%");
+    pop("BUBBLE GARDENS", s, store_ok ? C_TXT : C_RED);
+    text_cat(ui.pop_3, two_cores && plat_cpu2_on() ? "2 CORES" : "1 CORE");
+    if (!(two_cores && plat_cpu2_on())) {
+        static const char *const WHY[6] = { "", " MISREAD", " LATE", " BARRED", " FAULT", " NO START" };
+        int w = plat_cpu2_gave_up(); if (w > 0 && w < 6) text_cat(ui.pop_3, WHY[w]);
+    }
+    {   char m[12]; text_cat(ui.pop_3, "  "); int_text((int32_t)drops(), m); text_cat(ui.pop_3, m); text_cat(ui.pop_3, " DROPS"); }
+    if (c2_late) { char m[12]; text_cat(ui.pop_3, "  "); int_text((int32_t)c2_late, m); text_cat(ui.pop_3, m); text_cat(ui.pop_3, " LATE"); }
+    if (!store_ok || (two_cores && plat_cpu2_on())) text_cat(ui.pop_3, store_ok ? "  SAVING OK" : "  NO SAVING");
+    ui.pop_until = plat_ms() + 3500u;
+}
+
+static void select_osc(int s)
+{
+    if (ui.page == PG_MATRIX) {                  /* (on the matrix, SELECT chooses the slot) */
+        ui.slot = ((s - ui.sel + ui.slot) % (NCAB + NLFO) + NCAB + NLFO) % (NCAB + NLFO);
+        ui.last_knob = 0; ui.knob_at = plat_ms(); ui.pop_until = 0;
+        return;
+    }
+    ui.sel = (s % NSRC + NSRC) % NSRC;
+    pop("OSCILLATOR", SRC_NAME[ui.sel], OSC_C[ui.sel]);
+    text_cat(ui.pop_3, TYPE_NAME[set.cur.s[ui.sel].type % NUM_TYPES]);
+    if (!set.cur.s[ui.sel].level) text_cat(ui.pop_3, ", HIDDEN");
+}
+
+/* the matrix's knobs: a cable's FROM (OFF, A..D), TO (any oscillator's input or a cutoff), AMOUNT; an LFO's shape
+ * (FROM), TO (any destination), DEPTH */
+static void slot_turn(int kind, int d)
+{
+    if (kind == K_SLOT) { ui.slot = ((ui.slot + d) % (NCAB + NLFO) + NCAB + NLFO) % (NCAB + NLFO); return; }
+    if (slot_is_lfo()) {
+        LfoP *l = slot_lfo();
+        if (kind == K_FROM) l->shape = (uint8_t)clamp(l->shape + d, 0, NUM_LSHAPES - 1);
+        else if (kind == K_TO) l->to = (uint8_t)((l->to + d % NLDST + NLDST) % NLDST);
+        else l->depth = (uint8_t)clamp(l->depth + 2 * d, 0, 100);
+    } else {
+        Cable *c = slot_cab();
+        if (kind == K_FROM) {
+            int v = c->on ? c->from + 1 : 0; v = clamp(v + d, 0, NSRC);
+            c->on = (uint8_t)(v > 0); if (v) c->from = (uint8_t)(v - 1);
+            if (c->on && !c->amt) c->amt = 40;
+        } else if (kind == K_TO) { if (c->on) c->to = (uint8_t)((c->to + d % NDST + NDST) % NDST); }
+        else c->amt = (uint8_t)clamp(c->amt + 2 * d, 0, 100);
+    }
+    if (eng.pend_on) eng.pend.c[ui.slot % NCAB] = set.cur.c[ui.slot % NCAB], eng.pend.l[(ui.slot - NCAB + NLFO) % NLFO] = set.cur.l[(ui.slot - NCAB + NLFO) % NLFO];
+}
+
+static void knob_turn(int k, int d)
+{
+    const Knob *kn = knob_of(ui.page, k); uint8_t *p = knob_ptr(ui.page, k); uint8_t was = p ? *p : 0;
+    if (kn->kind == K_NONE) return;
+    if (kn->where == 5 || kn->kind == K_LFO) {   /* (the matrix's slot; which LFO) */
+        if (kn->kind == K_LFO) ui.lfo = clamp(ui.lfo + d, 0, NLFO - 1); else slot_turn(kn->kind, d);
+        if (kn->kind != K_SLOT && kn->kind != K_LFO) changed();
+        ui.last_knob = k; ui.knob_at = plat_ms(); ui.pop_until = 0;
+        if (ann_on()) { char s[24]; knob_text(ui.page, k, s); say_text(kn->name, s); }
+        return;
+    }
+    if (kn->kind >= K_BT) {                      /* Bluetooth: BT MIDI (kept), DEVICE, CONNECT (After Images') */
+        if (kn->kind == K_BT) {
+            int m = (int)BT_MODE + (d > 0) - (d < 0);
+            m = m < BT_OFF ? BT_OFF : m > BT_HOST ? BT_HOST : m;
+            if (m != (int)BT_MODE) { set.bt_on = (uint8_t)((set.bt_on & ~3u) | (unsigned)m); autosave_at = plat_ms() + AUTOSAVE_MS; settings_apply(); }
+        }
+        if (kn->kind == K_BTDEV && BT_MODE == BT_HOST && !btdev_busy()) btdev_choose(btdev_pick() + d);
+        if (kn->kind == K_BTLINK && BT_MODE == BT_HOST && (d > 0) != (btdev_busy() != 0)) {
+            int ev = btdev_save();
+            if (ev == BTDEV_NO_DEVICE) app_say("BT MIDI", "NO DEVICE FOUND");
+        }
+        ui.last_knob = k; ui.knob_at = plat_ms(); ui.pop_until = 0;
+        if (ann_on()) { char s[24]; knob_text(ui.page, k, s); say_text(kn->name, s); }
+        return;
+    }
+    int v = kn->kind == K_OCT ? (int8_t)*p : kn->kind == K_REC ? *p & 1 : kn->kind == K_ROUTE ? *p >> 1 & 1 : kn->kind == K_CLOCK && CLK_THRU ? NSYNC
+          : kn->kind == K_OSCS ? oscs_pos(p) : *p, lo = 0, hi = 100, step = 2, wrap = 0;
+    switch (kn->kind) {
+    case K_REC: case K_ROUTE: case K_STYLE: hi = 1; step = 1; break;
+    case K_ULVL: step = 5; break;
+    case K_TYPE: hi = NUM_TYPES - 1; step = 1; wrap = 1; break;
+    case K_RATIO: hi = NUM_RATIOS - 1; step = 1; break;
+    case K_OCT: lo = -2; hi = 2; step = 1; break;
+    case K_PAN: step = 1; break;
+    case K_GEN: hi = NUM_GENS - 1; step = 1; wrap = 1; break;
+    case K_LEN: lo = MINLEN; hi = MAXLEN; step = 1; break;
+    case K_RATE: hi = NUM_RATES - 1; step = 1; break;
+    case K_VOICING: hi = NUM_VOICINGS - 1; step = 1; break;
+    case K_RANGE: lo = kn->off == QO(root) ? 0 : 3; hi = 14; step = 1; break;
+    case K_LDST: hi = NLDST - 1; step = 1; wrap = 1; break;
+    case K_OSCS: hi = 5; step = 1; wrap = 1; break;
+    case K_VCA: hi = NUM_VCA - 1; step = 1; break;
+    case K_LOWCUT: hi = NUM_LOWCUTS - 1; step = 1; break;
+    case K_LSHAPE: hi = NUM_LSHAPES - 1; step = 1; break;
+    case K_LRATE: hi = NUM_LRATES - 1; step = 1; break;
+    case K_PERS: hi = NUM_PERS - 1; step = 1; break;
+    case K_CLOCK: hi = NSYNC; step = 1; break;
+    case K_KEY: hi = 11; step = 1; wrap = 1; break;
+    case K_SCALE: hi = NUM_SCALES - 1; step = 1; wrap = 1; break;
+    case K_TEMPO: hi = 160; step = 1; break;
+    case K_ONOFF: hi = 1; step = 1; break;
+    case K_LCH: hi = 15; step = 1; break;
+    case K_CH: hi = 13; step = 1; break;
+    default: break;
+    }
+    v += d * step;
+    if (wrap) v = ((v - lo) % (hi - lo + 1) + (hi - lo + 1)) % (hi - lo + 1) + lo;
+    else v = v < lo ? lo : v > hi ? hi : v;
+    if (kn->kind == K_OCT) *(int8_t *)p = (int8_t)v;
+    else if (kn->kind == K_REC) *p = (uint8_t)((*p & 2u) | (unsigned)v);
+    else if (kn->kind == K_ROUTE) *p = (uint8_t)((*p & 1u) | (unsigned)v << 1);
+    else if (kn->kind == K_OSCS) { p[0] = OSCS[v][0]; p[1] = OSCS[v][1]; }
+    else if (kn->kind == K_CLOCK) { set.sync = (uint8_t)(v == NSYNC ? SYNC_IN : v); set.bt_on = (uint8_t)((set.bt_on & 3u) | (v == NSYNC ? 4u : 0u)); }
+    else *p = (uint8_t)v;
+    if (kn->kind == K_TYPE) patch_type_changed(&set.cur, ui.sel);
+    if (kn->kind == K_PERS && v != was && !set.playing && !CLK_IN) set.cur.tempo = (uint8_t)(PERS_TEMPO[v % NUM_PERS] - 40);
+    if (eng.pend_on && kn->where != 2) {         /* (a patch waiting for its bar: the knob turned in it too) */
+        uint8_t *q = (uint8_t *)&eng.pend + ((uint8_t *)p - (uint8_t *)&set.cur);
+        if ((uint8_t *)p >= (uint8_t *)&set.cur && (uint8_t *)p < (uint8_t *)(&set.cur + 1)) { *q = *p; if (kn->kind == K_OSCS) q[1] = p[1]; }
+    }
+    if (kn->where == 2) { autosave_at = plat_ms() + AUTOSAVE_MS; settings_apply(); }
+    else changed();
+    if (kn->kind == K_ONOFF && kn->off == SO(midi_on) && kn->where == 2 && !v) engine_all_off(&eng);
+    ui.last_knob = k; ui.knob_at = plat_ms(); ui.pop_until = 0;
+    if (ann_on()) { char s[24]; knob_text(ui.page, k, s); say_text(kn->name, s); }
+}
+
+static void settings_apply(void)
+{
+    {   static int bt_was = -1;
+        if ((int)BT_MODE != bt_was) {
+            if (bt_was == BT_HOST && btdev_busy()) btdev_save();
+            if (FM1B_BLE && bt_was >= 0 && (BT_MODE != 0) != (bt_was != 0)) plat_ble_enable(BT_MODE != 0);
+            bt_was = (int)BT_MODE;
+        }
+    }
+    plat_usb_audio_full(set.usb_full & 1);
+    eng.clean = set.usb_full >> 1 & 1;           /* OUTPUT CLEAN: the voice without the output's effects */
+    palette_apply();
+}
+
+/* HOME: K1-K4 the oscillators' levels; HOME held, their octaves */
+static void home_turn(int s, int d, int octave)
+{
+    SrcP *q = &set.cur.s[s];
+    if (octave) q->octave = (int8_t)clamp(q->octave + (d > 0 ? 1 : -1), -2, 2);
+    else q->level = (uint8_t)clamp(q->level + 2 * d, 0, 100);
+    if (eng.pend_on) { if (octave) eng.pend.s[s].octave = q->octave; else eng.pend.s[s].level = q->level; }
+    changed();
+    ui.panel_kind = octave ? 1 : 0; ui.panel_until = plat_ms() + 2000u; ui.last_knob = s; ui.knob_at = plat_ms(); ui.pop_until = 0;
+    if (ann_on()) { char n[8]; if (octave) int_text(q->octave, n); else int_text(q->level, n); say_text(SRC_NAME[s], n); }
+}
+
+static void page_to(int pg)
+{
+    ui.page = pg; ui.knob_at = 0; ui.pop_until = 0;
+    if (ann_on()) say_text(PAGE_NAME[pg], page_has_osc(pg) ? SRC_NAME[ui.sel] : "");
+}
+
+/* ------------------------------------------------------------------ the keys
+ * White keys: the voice played in the scale, every oscillator to the key's note (at its own octave and ratio), bottom
+ * to top the scale's degrees from the key's root (OCT- / OCT+ shift them by octaves). Black keys: randomisers, a new
+ * value at each note while held (sample and hold), in Expectation Reality's groups: A's SHAPE, NOTE, CUTOFF; B's SHAPE,
+ * NOTE; C's SHAPE, NOTE, CUTOFF; D's SHAPE, NOTE; the top one every oscillator's three. HOME held: the bottom four
+ * white keys mute A, B, C, D */
+static const struct { int8_t src; uint8_t bits; } RND_KEY[11] = {
+    { 0, 1 }, { 0, 4 }, { 0, 2 }, { 1, 1 }, { 1, 4 }, { 2, 1 }, { 2, 4 }, { 2, 2 }, { 3, 1 }, { 3, 4 }, { -1, 7 } };
+#define RND_WHAT(j) (RND_KEY[j].bits == 7 ? "SHAPE, NOTE, CUTOFF" : RND_KEY[j].bits == 1 ? "SHAPE" : RND_KEY[j].bits == 2 ? "CUTOFF" : "NOTE")
+static float key_depth(uint32_t kk)
+{
+    float v = (float)touch_vel(kk); if (v <= 0) v = 90.0f;
+    float d = clamp01((v - 60.0f) / 67.0f);
+    if (touch_sensed(kk)) d = fm_maxf(d * 0.5f, (float)touch_pressure(kk) / 127.0f);
+    return d;
+}
+
+static void keys_input(uint32_t keys, int home)
+{
+    static const uint8_t WK[16] = PLAT_WHITE_KEYS, BK[11] = PLAT_BLACK_KEYS;
+    int sn = SCALES[set.cur.scale % NUM_SCALES].n;
+    for (int i = 0; i < 16; i++) {
+        int kk = WK[i]; uint32_t b = 1u << kk;
+        if (kk >= NKEYS) continue;
+        int down = (keys & b) && !(ui.keys & b), up = !(keys & b) && (ui.keys & b);
+        if (home && i < NSRC) {                  /* (HOME held: the bottom four mute and unmute) */
+            if (down) { eng.mute[i] = (uint8_t)!eng.mute[i]; ui.mute_keys |= b; ui.home_used = 1; pop(eng.mute[i] ? "MUTED" : "PLAYING", SRC_NAME[i], OSC_C[i]); ui.pop_until = plat_ms() + 700u; }
+            continue;
+        }
+        if (ui.mute_keys & b) { if (up) ui.mute_keys &= ~b; continue; }   /* (a mute key let go after HOME: nothing) */
+        if (down) {
+            int vel = touch_vel((uint32_t)kk); if (vel <= 0) vel = 96;
+            int deg = i + ui.oct * sn;
+            ui.key_deg[kk] = (int8_t)deg;
+            engine_key(&eng, 1, deg, vel);
+        } else if (up) engine_key(&eng, 0, ui.key_deg[kk], 0);
+    }
+    uint8_t bits[NSRC] = { 0, 0, 0, 0 }; float dep[NSRC] = { 0, 0, 0, 0 };
+    for (int j = 0; j < 11; j++) {
+        int kk = BK[j];
+        if (kk >= NKEYS) continue;
+        int held = keys >> kk & 1u, pressed = held && !(ui.keys >> kk & 1u);
+        if (pressed) {
+            const char *what = RND_KEY[j].src < 0 ? "EVERY OSCILLATOR" : SRC_NAME[RND_KEY[j].src];
+            pop("RANDOM", what, RND_KEY[j].src < 0 ? C_TXT : OSC_C[RND_KEY[j].src]);
+            text_cat(ui.pop_3, RND_WHAT(j)); ui.pop_until = plat_ms() + 900u;
+        }
+        if (!held) continue;
+        float d = 0.4f + 0.6f * key_depth((uint32_t)kk);
+        for (int s = 0; s < NSRC; s++) if (RND_KEY[j].src < 0 || RND_KEY[j].src == s) { bits[s] |= RND_KEY[j].bits; if (d > dep[s]) dep[s] = d; }
+    }
+    for (int s = 0; s < NSRC; s++) { eng.rnd_depth[s] = dep[s]; eng.rnd_bits[s] = bits[s]; }
+}
+
+/* ------------------------------------------------------------------ input */
+static int32_t enc(int e) { int32_t d = plat_enc(e); if (d) ui.touched = 1; return d; }
+
+static void input(void)
+{
+    uint32_t btn = plat_buttons(), keys;
+    touch_poll();
+    keys = touch_keys();
+    uint32_t down = btn & ~ui.btn, up = ui.btn & ~btn;
+    int32_t d;
+    int home = btn >> B_HOME & 1u;
+    if (down || (keys & ~ui.keys)) ui.touched = 1;
+    {   /* a page's button: its page; pressed again, the next of its pages */
+        static const uint8_t BTNS[7] = { B_EDIT, B_SEQ, B_ENV, B_FX, B_LFO, B_GLO, B_ARP };
+        for (int b = 0; b < 7; b++) {
+            if (!(down >> BTNS[b] & 1u)) continue;
+            int first = -1, next = -1, here = PAGE_BTN[ui.page] == BTNS[b];
+            for (int pg = 1; pg < NPAGES; pg++) if (PAGE_BTN[pg] == BTNS[b]) {
+                if (first < 0) first = pg;
+                if (here && pg > ui.page && next < 0) next = pg;
+            }
+            page_to(here ? (next >= 0 ? next : first) : first);
+        }
+    }
+    if (down >> B_HOME & 1u) { ui.home_used = ui.page != PG_HOME; if (ui.page != PG_HOME) page_to(PG_HOME); }
+    if ((up >> B_HOME & 1u) && !ui.home_used) info();
+    if (down >> B_SEL & 1u) ui.sel_used = 0;
+    if ((up >> B_SEL & 1u) && !ui.sel_used) select_osc(ui.sel + 1);
+    if (down >> B_REC & 1u) {
+        if (btn >> B_SEL & 1u) { roll(ROLL_INSTRUMENT); ui.sel_used = 1; ui.rec_t = 0; }
+        else if (home) { roll(ROLL_CABLES); ui.home_used = 1; ui.rec_t = 0; }
+        else { ui.rec_t = plat_ms(); ui.rec_used = 0; }
+    }
+    if (ui.rec_t && (btn >> B_REC & 1u) && !ui.rec_used && plat_ms() - ui.rec_t >= 900u) { roll(ROLL_SEQS); ui.rec_used = 1; }
+    if (ui.rec_t && (up >> B_REC & 1u)) { if (!ui.rec_used) roll(ROLL_ALL); ui.rec_t = 0; }
+    if (down >> B_SAVE & 1u) save_patch();
+    if (down >> B_PLAY & 1u) play_toggle();
+    for (int k = 0; k < 2; k++) {                /* OCT- / OCT+: the keys' octave; HOME held: back and forward through history */
+        int bt = k ? B_OCTUP : B_OCTDN;
+        if (!(down >> bt & 1u)) continue;
+        if (home) { hist_step(k ? 1 : -1); ui.home_used = 1; }
+        else { ui.oct = clamp(ui.oct + (k ? 1 : -1), -2, 2); char o[6]; if (ui.oct > 0) { o[0] = '+'; int_text(ui.oct, o + 1); } else int_text(ui.oct, o); pop("KEYS' OCTAVE", o, C_TXT); ui.pop_until = plat_ms() + 700u; }
+    }
+    keys_input(keys, home);
+    for (int k = 0; k < 4; k++) {
+        if ((d = enc(EN_K1 + k)) == 0) continue;
+        if (ui.page != PG_HOME) knob_turn(k, (int)d);
+        else { home_turn(k, (int)d, home); if (home) ui.home_used = 1; }
+    }
+    if (home && ui.page == PG_HOME) { ui.panel_kind = 1; ui.panel_until = plat_ms() + 300u; }
+    if ((d = enc(EN_SELECT)) != 0) { if (ui.page == PG_MATRIX) { ui.slot = ((ui.slot + (int)d) % (NCAB + NLFO) + NCAB + NLFO) % (NCAB + NLFO); ui.last_knob = 0; ui.knob_at = plat_ms(); } else select_osc(ui.sel + (int)d); }
+    if ((d = enc(EN_ALGO)) != 0) load_step((int)d);
+    if ((d = enc(EN_PRESET)) != 0) {             /* the chosen oscillator's TYPE, from any page */
+        int pg = ui.page, lk = ui.last_knob; uint32_t ka = ui.knob_at;
+        ui.page = PG_OSC; knob_turn(0, (int)d); ui.page = pg;
+        if (pg != PG_OSC) { ui.last_knob = lk; ui.knob_at = ka; char s[24]; knob_text(PG_OSC, 0, s); pop(SRC_NAME[ui.sel], s, OSC_C[ui.sel]); }
+    }
+    ui.btn = btn; ui.keys = keys;
+    {   /* the lights: the page's button lit, the others that do something glowing; SAVE lit while unsaved; PLAY green */
+        uint32_t used = 1u << B_SEL | 1u << B_REC | 1u << B_SAVE | 1u << B_OCTDN | 1u << B_OCTUP | 1u << B_PLAY;
+        for (int pg = 0; pg < NPAGES; pg++) used |= 1u << PAGE_BTN[pg];
+        uint32_t lit = (btn & used) | 1u << PAGE_BTN[ui.page] | (set_dirty ? 1u << B_SAVE : 0u) | (set.playing ? LED_PLAY_GREEN : 0u);
+        uint32_t klit = keys;
+        if (home) { static const uint8_t WKM[16] = PLAT_WHITE_KEYS; for (int s = 0; s < NSRC; s++) klit = eng.mute[s] ? klit & ~(1u << WKM[s]) : klit | 1u << WKM[s]; }
+        plat_lights(lit, klit, used | LED_PLAY_GREEN, 0x7FFFFFFu, 1);
+    }
+}
+
+void app_overload(void) { engine_overload(&eng); }
+void app_input_only(void) { input(); }
+
+/* ------------------------------------------------------------------ the view: a matrix of coloured lines
+ * A grid of cells, each holding a shape drawn in lines that morphs between a circle and a square (and a diamond, the
+ * square turned), joined to its neighbours by lines: an interconnected lattice. The oscillators' notes split cells
+ * into four smaller ones (and those again: a fractal), which merge back as the sound dies away; each shape swells
+ * past its cell's edge with its oscillator's sound, so they overlap and fill the gaps; every so often (VISUALS'
+ * SPEED) a cell mutates into another shape. REC lays the grid out anew. STYLE PATCH draws the patch instead: the four
+ * oscillators and the filter, the cables between them */
+#define HEAD_H 30
+static int full_now(void) { return ui.page == PG_HOME; }
+#define VIEW_Y (full_now() ? 0 : HEAD_H)
+#define VIEW_H (240 - VIEW_Y)
+#define PANEL_H 110
+#define PANEL_TOP (VIEW_H - PANEL_H)
+#define VG 4                             /* the grid's cells across */
+typedef struct {
+    uint8_t osc;                         /* whose colour */
+    float m, m_t;                        /* its shape: 0 circle .. 1 square, and where it's going */
+    float rot, rot_t;                    /* turned: 0 .. 1 a quarter turn (a square to a diamond) */
+    float split[4];                      /* each quarter's subdivision, 0 none .. 1 split (falling back as the sound dies) */
+    float glow;
+} VCell;
+static VCell vg[VG][VG];
+static uint32_t jrng = 0x2545F491u;
+static uint32_t jr(void) { jrng ^= jrng << 13; jrng ^= jrng >> 17; jrng ^= jrng << 5; return jrng; }
+static float jf(void) { return (float)(jr() % 10000u) * 0.0001f; }
+
+static uint16_t dim(uint16_t c, float k)
+{
+    if (k >= 1) return c;
+    if (k <= 0) return C_BLACK;
+    uint32_t r = (c >> 11) & 31u, g = (c >> 5) & 63u, b = c & 31u;
+    return (uint16_t)(((uint32_t)((float)r * k) << 11) | ((uint32_t)((float)g * k) << 5) | (uint32_t)((float)b * k));
+}
+
+static void vis_deal(void)
+{
+    for (int y = 0; y < VG; y++)
+        for (int x = 0; x < VG; x++) {
+            VCell *c = &vg[y][x];
+            c->osc = (uint8_t)((x + y * 3 + (int)(jr() % 4u)) % NSRC);
+            c->m = c->m_t = jf(); c->rot = c->rot_t = jr() % 3u ? 0.0f : 0.5f;
+            for (int q = 0; q < 4; q++) c->split[q] = 0;
+            c->glow = 0;
+        }
+}
+
+static void vis_note(const UiNote *u)
+{
+    VCell *c = &vg[jr() % VG][jr() % VG];
+    c->osc = u->src % NSRC;
+    c->split[jr() % 4u] = 0.6f + 0.4f * (float)u->vel / 127.0f;   /* a quarter split: the fractal */
+    c->glow = fm_maxf(c->glow, (float)u->vel / 127.0f);
+    if (jr() % 3u == 0) c->m_t = jf();           /* a note now and then pushes the shape somewhere new */
+}
+
+static void vis_step(float dt)
+{
+    uint32_t head = eng.uiq_head;
+    if (head - ui.uiq_tail > UI_Q) ui.uiq_tail = head - UI_Q;
+    while (ui.uiq_tail != head) { UiNote u = eng.uiq[ui.uiq_tail % UI_Q]; ui.uiq_tail++; if (set.playing) vis_note(&u); }
+    float sp = 0.2f + (float)set.speed * 0.02f;  /* SPEED: how fast it all mutates */
+    float fall = fm_expf(-dt * (1.2f + 0.6f * sp));
+    for (int y = 0; y < VG; y++)
+        for (int x = 0; x < VG; x++) {
+            VCell *c = &vg[y][x];
+            if (jf() < dt * 0.08f * sp) c->m_t = jf();        /* mutating: circle, square, between */
+            if (jf() < dt * 0.04f * sp) c->rot_t = c->rot_t > 0.25f ? 0.0f : 0.5f;   /* turned to a diamond and back */
+            c->m += (c->m_t - c->m) * clamp01(dt * 1.5f * sp);
+            c->rot += (c->rot_t - c->rot) * clamp01(dt * 1.2f * sp);
+            for (int q = 0; q < 4; q++) c->split[q] *= fall;
+            c->glow *= fm_expf(-dt * 2.5f);
+        }
+}
+
+/* a shape in lines: a circle (m 0) to a square (m 1), turned by rot (0..0.5: a square to a diamond), radius r */
+static void shape(int cx, int cy, float r, float m, float rot, uint16_t col)
+{
+    if (r < 1.5f) return;
+    if (cy + (int)r + 2 + cv_oy < cv_y0 || cy - (int)r - 2 + cv_oy >= cv_y1) return;   /* (outside this band: nothing) */
+    int px = 0, py = 0;
+    const int N = r > 18.0f ? 20 : 12;
+    for (int k = 0; k <= N; k++) {
+        float a = (float)k / (float)N, c = sine_c(a + 0.25f), s = sine_c(a);
+        float mx = fm_maxf(fm_fabsf(c), fm_fabsf(s)), sq = 1.0f / (mx > 0.01f ? mx : 0.01f);
+        float rr = r * (1.0f + (sq - 1.0f) * m);   /* (the square's corners reached as m comes to 1) */
+        float ra = a + rot * 0.25f, cx2 = sine_c(ra + 0.25f), sy2 = sine_c(ra);
+        int x = cx + (int)(rr * cx2), y = cy + (int)(rr * sy2);
+        if (k) cv_line(px, py, x, y, col);
+        px = x; py = y;
+    }
+}
+
+static void draw_cell(int x0, int y0, int sz, const VCell *c, float lvl, float br, int depth)
+{
+    int cx = x0 + sz / 2, cy = y0 + sz / 2;
+    uint16_t col = dim(OSC_C[c->osc % NSRC], br * (0.45f + 0.55f * clamp01(lvl + c->glow)));
+    float r = (float)sz * (0.3f + 0.28f * clamp01(lvl * 1.5f + c->glow));   /* (past half a cell: overlapping) */
+    shape(cx, cy, r, c->m, c->rot, col);
+    if (depth >= 2) return;
+    for (int q = 0; q < 4; q++) {
+        if (c->split[q] < 0.3f) continue;
+        int h = sz / 2, qx = x0 + (q & 1) * h, qy = y0 + (q >> 1) * h;
+        VCell sub = *c; sub.m = 1.0f - c->m; sub.rot = c->rot + 0.25f * c->split[q];   /* (the children the parent's opposite) */
+        sub.split[0] = sub.split[3] = depth == 0 ? c->split[q] * 0.7f : 0.0f; sub.split[1] = sub.split[2] = 0;
+        cv_line(cx, cy, qx + h / 2, qy + h / 2, dim(col, 0.6f));   /* (the fractal's links: parent to child) */
+        draw_cell(qx, qy, h, &sub, lvl * c->split[q], br, depth + 1);
+    }
+}
+
+static void draw_matrix(int bx, int by, int bw, int bh)
+{
+    int sz = (bw < bh ? bw : bh) / VG, ox = bx + (bw - sz * VG) / 2, oy = by + (bh - sz * VG) / 2;
+    float br = 0.35f + 0.65f * (float)set.bright * 0.01f;
+    /* the lattice: each cell's middle joined to its neighbours', in the colour of the one it leaves */
+    for (int y = 0; y < VG; y++)
+        for (int x = 0; x < VG; x++) {
+            const VCell *c = &vg[y][x];
+            int cx = ox + x * sz + sz / 2, cy = oy + y * sz + sz / 2;
+            uint16_t lc = dim(OSC_C[c->osc % NSRC], br * (0.18f + 0.4f * eng.env_s[c->osc % NSRC]));
+            if (x + 1 < VG) cv_line(cx, cy, cx + sz, cy, lc);
+            if (y + 1 < VG) cv_line(cx, cy, cx, cy + sz, lc);
+            if (x + 1 < VG && y + 1 < VG && ((x + y) & 1)) cv_line(cx, cy, cx + sz, cy + sz, dim(lc, 0.6f));
+        }
+    for (int y = 0; y < VG; y++)
+        for (int x = 0; x < VG; x++) {
+            const VCell *c = &vg[y][x];
+            draw_cell(ox + x * sz, oy + y * sz, sz, c, eng.meter[c->osc % NSRC], br, 0);
+        }
+}
+
+/* STYLE PATCH (and always on the MATRIX page): the four oscillators round the filter, the cables between them, each in
+ * its source's colour, brighter as it bites; the chosen slot white */
+static void node_xy(int i, int bx, int by, int bw, int bh, int *x, int *y)
+{
+    static const float PX[5] = { 0.2f, 0.8f, 0.2f, 0.8f, 0.5f }, PY[5] = { 0.22f, 0.22f, 0.78f, 0.78f, 0.5f };
+    *x = bx + (int)(PX[i] * (float)bw); *y = by + (int)(PY[i] * (float)bh);
+}
+static void draw_patch(int bx, int by, int bw, int bh)
+{
+    float br = 0.35f + 0.65f * (float)set.bright * 0.01f;
+    int r = (bh < bw ? bh : bw) / 9;
+    for (int i = 0; i < NCAB; i++) {
+        const Cable *c = &set.cur.c[i];
+        if (!c->on) continue;
+        int x0, y0, x1, y1;
+        node_xy(c->from % NSRC, bx, by, bw, bh, &x0, &y0);
+        node_xy(c->to < DST_LP ? c->to / NKINDS : 4, bx, by, bw, bh, &x1, &y1);
+        int sel = ui.page == PG_MATRIX && ui.slot == i;
+        uint16_t col = sel ? C_WHITE : dim(OSC_C[c->from % NSRC], br * (0.3f + 0.7f * clamp01(eng.cab_lvl[i])));
+        if (x0 == x1 && y0 == y1) { shape(x0, y0 - r - 4, (float)r * 0.5f, 0.0f, 0.0f, col); continue; }   /* (into itself: a loop) */
+        /* a cable sagging under its weight: a curve, its middle lowered */
+        int mx = (x0 + x1) / 2, my = (y0 + y1) / 2 + bh / 8, px = x0, py = y0;
+        for (int k = 1; k <= 10; k++) {
+            float t = (float)k / 10.0f, u = 1.0f - t;
+            int x = (int)(u * u * (float)x0 + 2.0f * u * t * (float)mx + t * t * (float)x1), y = (int)(u * u * (float)y0 + 2.0f * u * t * (float)my + t * t * (float)y1);
+            cv_line(px, py, x, y, col); if (sel) cv_line(px, py + 1, x, y + 1, col);
+            px = x; py = y;
+        }
+    }
+    for (int i = 0; i < 5; i++) {
+        int x, y; node_xy(i, bx, by, bw, bh, &x, &y);
+        uint16_t col = i < NSRC ? dim(OSC_C[i], br * (set.cur.s[i].level ? 1.0f : 0.45f)) : dim(C_TXT, br);
+        float rr = (float)r * (i < NSRC ? 1.0f + 0.4f * eng.meter[i] : 0.8f + 0.5f * eng.env_s[0]);
+        shape(x, y, rr, i < NSRC ? 0.0f : 1.0f, i < NSRC ? 0.0f : 0.5f, col);
+        const char *t = i < NSRC ? SRC_NAME[i] : "F";
+        if (y - 6 + cv_oy >= cv_y0 - 12 && y - 6 + cv_oy < cv_y1) cv_text(x - text_w(&FONT_B, t) / 2, y - 7, &FONT_B, t, col);
+        if (i < NSRC && r > 14) { const char *tn = TYPE_SHORT[set.cur.s[i].type % NUM_TYPES]; cv_text(x - text_w(&FONT_XS, tn) / 2, y + (int)rr + 2, &FONT_XS, tn, dim(col, 0.8f)); }
+    }
+}
+
+/* ------------------------------------------------------------------ the panel, the header, the popups */
+static int panel_on_(void) { return ui.page != PG_HOME || plat_ms() < ui.panel_until; }
+static void frame_box(int x, int y, int w, int h, uint16_t c)
+{
+    cv_rect(x, y, w, h, C_BLACK);
+    cv_rect(x, y, w, 2, c); cv_rect(x, y + h - 2, w, 2, c); cv_rect(x, y, 2, h, c); cv_rect(x + w - 2, y, 2, h, c);
+}
+static void draw_popup(void)
+{
+    int wt = text_w(&FONT_S, ui.pop_t), ws = text_w(&FONT_M, ui.pop_s), w3 = ui.pop_3[0] ? text_w(&FONT_S, ui.pop_3) : 0;
+    int w = wt > ws ? wt : ws; if (w3 > w) w = w3;
+    w = clamp(w + 28, 120, 236);
+    int h = ui.pop_3[0] ? 78 : 58, y0 = ((panel_on_() ? PANEL_TOP : VIEW_H) - h) / 2 + 4;
+    frame_box(120 - w / 2, y0, w, h, ui.pop_c);
+    cv_text(120 - wt / 2, y0 + 7, &FONT_S, ui.pop_t, ui.pop_c);
+    cv_text(120 - ws / 2, y0 + 25, &FONT_M, ui.pop_s, C_TXT);
+    if (ui.pop_3[0]) cv_text(120 - w3 / 2, y0 + 54, &FONT_S, ui.pop_3, C_SUB);
+}
+static void draw_list(void)
+{
+    int sl = eng.pend_on && ui.pend_kind == PEND_SLOT ? ui.pend_slot : set.slot;
+    int n = set.nsaved, cur = sl == 255 ? 0 : sl, rows = 4;
+    int first = clamp(cur - rows / 2, 0, n > rows ? n - rows : 0);
+    frame_box(6, 4, 228, 94, C_TXT);
+    cv_text(14, 6, &FONT_S, eng.pend_on && ui.pend_kind == PEND_SLOT ? "PATCHES: NEXT BAR" : "PATCHES", C_TXT);
+    for (int i = 0; i < rows && first + i < n; i++) {
+        char t[40], nm[32]; int y = 26 + i * 18;
+        int_text(first + i + 1, t); text_cat(t, "  "); patch_name(set.saved[first + i].seed, nm); text_cat(t, nm);
+        if (first + i == cur) { cv_rect(10, y - 1, 220, 18, C_TXT); cv_text(16, y, &FONT_S, t, C_BLACK); }
+        else cv_text(16, y, &FONT_S, t, C_SUB);
+    }
+}
+static void draw_panel_rows(int y0);
+
+static void draw_view(void)
+{
+    uint32_t now = plat_ms();
+    int panel = panel_on_();
+    int vh = panel ? PANEL_TOP : VIEW_H;
+    for (int top = 0; top < VIEW_H; top += 60) {
+        int h = VIEW_H - top < 60 ? VIEW_H - top : 60;
+        cv_begin(240, (uint32_t)h, C_BLACK);
+        cv_oy = -top; cv_y0 = 0; cv_y1 = h;
+        if (top < vh) {
+            if (set.style || ui.page == PG_MATRIX) draw_patch(4, 4, 232, vh - 8);
+            else draw_matrix(0, 0, 240, vh);
+        }
+        if (!set.playing) { int w = text_w(&FONT_M, "STOPPED"); int yy = vh / 2 - 12; cv_rect(120 - w / 2 - 6, yy - 3, w + 12, 28, C_BLACK); cv_text(120 - w / 2, yy, &FONT_M, "STOPPED", C_SUB); }
+        if (panel && top + h > PANEL_TOP) { cv_rect(0, PANEL_TOP, 240, PANEL_H, C_BLACK); draw_panel_rows(PANEL_TOP); }
+        if (now < ui.list_until) draw_list();
+        else if (now < ui.pop_until) draw_popup();
+        cv_blit(0, (uint32_t)(VIEW_Y + top));
+    }
+}
+
+#define BEAT_X 214
+#define BEAT_Y 5
+#define BEAT_S 18
+static int beat_state(void)
+{
+    if (!set.playing) return 0;
+    float b = eng.beat, ph = b - fm_floorf(b);
+    if (ph >= 0.2f) return 0;
+    return (int)b % 4 == 0 ? 2 : 1;
+}
+static void beat_rect(int x, int y, int st) { cv_rect(x, y, BEAT_S, BEAT_S, st == 2 ? OSC_C[0] : st == 1 ? C_WHITE : RGB(34, 34, 42)); }
+static int beat_shown = -1;
+static void beat_box(void)
+{
+    int st = beat_state();
+    if (st == beat_shown || full_now()) return;
+    beat_shown = st;
+    cv_begin(BEAT_S, BEAT_S, C_BLACK);
+    beat_rect(0, 0, st);
+    cv_blit(BEAT_X, BEAT_Y);
+}
+
+static void draw_header(void)
+{
+    char name[40];
+    patch_label(name);
+    cv_begin(240, HEAD_H, C_BLACK);
+    cv_text(4, 2, &FONT_B, name, C_TXT);
+    {
+        char t[16]; int_text(shown_bpm(), t); text_cat(t, eng.ext_bpm > 20.0f ? " BPM IN" : " BPM");
+        cv_text(4, 17, &FONT_XS, t, C_SUB);
+        int x = 4 + text_w(&FONT_XS, t) + 10;
+        for (int s = 0; s < NSRC; s++) { cv_rect(x, 19, 6, 6, dim(OSC_C[s], 0.3f + 0.7f * eng.meter[s])); x += 10; }
+    }
+    beat_shown = beat_state(); beat_rect(BEAT_X, BEAT_Y, beat_shown);
+    cv_rect(0, HEAD_H - 1, 240, 1, C_RULE);
+    cv_blit(0, 0);
+}
+
+static void draw_levels(int y0, int octaves)       /* HOME: the four levels (HOME held: their octaves) */
+{
+    cv_rect(0, y0, 240, 1, C_RULE);
+    for (int s = 0; s < NSRC; s++) {
+        int cx = 30 + 60 * s, top = y0 + 26, h = 54, hot = ui.knob_at && plat_ms() - ui.knob_at < 2000u && ui.last_knob == s;
+        if (hot) cv_rect(60 * s + 1, y0 + 1, 58, PANEL_H - 1, RGB(20, 20, 26));
+        const char *nm = TYPE_SHORT[set.cur.s[s].type % NUM_TYPES];
+        cv_text(cx - text_w(&FONT_B, SRC_NAME[s]) / 2 - 12, y0 + 6, &FONT_B, SRC_NAME[s], OSC_C[s]);
+        cv_text(cx - 2, y0 + 8, &FONT_XS, nm, dim(OSC_C[s], 0.8f));
+        cv_rect(cx - 9, top, 18, h, C_WELL);
+        char v[8];
+        if (octaves) {
+            int o = set.cur.s[s].octave, my = top + h / 2 - o * (h / 5);
+            cv_rect(cx - 13, my - 1, 26, 3, C_WHITE);
+            if (o > 0) { v[0] = '+'; int_text(o, v + 1); } else int_text(o, v);
+        } else {
+            int m = (int)(eng.meter[s] * (float)h);
+            cv_rect(cx - 7, top + h - m, 14, m, dim(OSC_C[s], 0.65f));
+            int lv = set.cur.s[s].level, my = top + h - lv * h / 100;
+            cv_rect(cx - 13, my - 1, 26, 3, C_WHITE);
+            int_text(lv, v);
+            if (!lv) { v[0] = 0; text_cat(v, "HID"); }
+            if (eng.mute[s]) { v[0] = 0; text_cat(v, "MUTE"); }
+        }
+        cv_text(cx - text_w(&FONT_B, v) / 2, top + h + 5, &FONT_B, v, eng.mute[s] ? OSC_C[s] : hot ? C_WHITE : C_TXT);
+    }
+    if (octaves) cv_text(6, y0 + PANEL_H - 12, &FONT_T, "OCTAVES", C_SUB);
+}
+
+static void draw_panel_rows(int y0)
+{
+    int pg = ui.page, lay = page_has_osc(pg);
+    uint16_t pc = lay ? OSC_C[ui.sel] : C_TXT;
+    if (pg == PG_HOME) { draw_levels(y0, ui.panel_kind == 1); return; }
+    cv_rect(0, y0, 240, lay ? 2 : 1, lay ? pc : C_RULE);
+    int tx = cv_text(6, y0 + 4, &FONT_B, PAGE_NAME[pg], lay ? pc : C_TXT);
+    {
+        int n = 0, at = 0;
+        for (int q = 1; q < NPAGES; q++) if (PAGE_BTN[q] == PAGE_BTN[pg]) { if (q < pg) at++; n++; }
+        for (int d = 0; n > 1 && d < n; d++) cv_rect(tx + 8 + d * 8, y0 + 10, 5, 5, d == at ? (lay ? pc : C_TXT) : C_RULE);
+    }
+    if (lay) { const char *n = SRC_NAME[ui.sel]; cv_text(234 - text_w(&FONT_B, n), y0 + 4, &FONT_B, n, pc); }
+    int focus = ui.knob_at && plat_ms() - ui.knob_at < 2500u;
+    if (focus) {
+        char v[24]; knob_text(pg, ui.last_knob, v);
+        int x = cv_text(6, y0 + 24, &FONT_S, knob_of(pg, ui.last_knob)->name, C_SUB);
+        cv_text(x + 10, y0 + 20, &FONT_M, v, pc);
+    } else {
+        static const char *const HINT[NPAGES] = {
+            "", "SELECT CHOOSES THE OSCILLATOR", "SELECT CHOOSES THE OSCILLATOR", "ITS OWN LENGTH: POLYMETERS", "WHICH TWO IT PLAYS, AND HOW",
+            "ITS OWN LENGTH: POLYMETERS", "WHICH TWO IT PLAYS, AND HOW", "EACH SEQUENCER'S MODULATION LANE", "THE ONE ENVELOPE FOR ALL FOUR",
+            "THE ONE FILTER FOR ALL FOUR", "THE OUTPUT'S EFFECTS", "CABLES 1-6, LFOS 7-12: SELECT TOO", "THE LFOS' SHAPES AND RATES",
+            "TANGLE: HOW HARD THE CABLES BITE", "WHERE IT GOES", "WHAT REC DEALS", "THE SCREEN", "THE NOTES, THE TEMPO",
+            "SYNC, AND EXPECTATION REALITY HEARD", "HEARD ON ONE, OUT ON THREE", "THE RECORDING'S LEVEL", "" };
+        const char *h = pg == PG_BT ? bt_hint() : HINT[pg];
+        cv_text(6, y0 + 26, &FONT_XS, h, dim(C_SUB, 0.8f));
+    }
+    for (int k = 0; k < 4; k++) {
+        int cx = 60 * k + 30, y = y0 + 50, hot = focus && k == ui.last_knob;
+        const char *nm = knob_of(pg, k)->name;
+        {   char w1[16]; int sp = -1;
+            for (int j = 0; nm[j] && j < 15; j++) if (nm[j] == ' ') { sp = j; break; }
+            if (sp > 0 && text_w(&FONT_XS, nm) > 56) {
+                for (int j = 0; j < sp; j++) w1[j] = nm[j];
+                w1[sp] = 0;
+                cv_text(cx - text_w(&FONT_XS, w1) / 2, y - 10, &FONT_XS, w1, hot ? pc : C_SUB);
+                cv_text(cx - text_w(&FONT_XS, nm + sp + 1) / 2, y, &FONT_XS, nm + sp + 1, hot ? pc : C_SUB);
+            } else { int tx2 = cx - text_w(&FONT_XS, nm) / 2; cv_text(tx2 < 4 ? 4 : tx2, y, &FONT_XS, nm, hot ? pc : C_SUB); }
+        }
+        char v[24]; knob_text(pg, k, v);
+        int room = k < 3 && knob_of(pg, k + 1)->kind == K_NONE ? 112 : 56;
+        const felucca_font_t *f = text_w(&FONT_M, v) <= room ? &FONT_M : text_w(&FONT_B, v) <= room + 2 ? &FONT_B : &FONT_XS;
+        if (text_w(f, v) > room + 2) v[9] = 0;
+        int vx = cx - text_w(f, v) / 2; if (vx < 4) vx = 4;
+        if (knob_of(pg, k)->kind == K_BTDEV) vx = cx - 26;
+        cv_text(vx, y + (f == &FONT_M ? 14 : 18), f, v, hot ? C_WHITE : C_TXT);
+        if (knob_of(pg, k)->kind == K_NONE) continue;
+        int bw = 48, fill = (int)(knob_frac(pg, k) * (float)bw + 0.5f);
+        cv_rect(cx - bw / 2, y + 44, bw, 4, C_WELL);
+        cv_rect(cx - bw / 2, y + 44, fill, 4, dim(pc, hot ? 1.0f : 0.7f));
+    }
+}
+
+static void speak(void)
+{
+    if (ann_on() && ann_where()) {
+        char t[160] = "", n[40];
+        patch_label(n); text_cat(t, n); text_cat(t, ". ");
+        text_cat(t, PAGE_NAME[ui.page]); text_cat(t, " page");
+        if (page_has_osc(ui.page)) { text_cat(t, ", oscillator "); text_cat(t, SRC_NAME[ui.sel]); }
+        for (int k = 0; k < 4; k++) {
+            char v[24];
+            if (ui.page == PG_HOME) { int_text(set.cur.s[k].level, v); text_cat(t, ". "); text_cat(t, SRC_NAME[k]); }
+            else { knob_text(ui.page, k, v); text_cat(t, ". "); text_cat(t, knob_of(ui.page, k)->name); }
+            text_cat(t, " "); text_cat(t, v);
+        }
+        ann_say(t, 0, ANN_NOW);
+    }
+    ann_tick(plat_ms());
+}
+
+/* ------------------------------------------------------------------ the opening: the lattice growing, the name */
+#define SPLASH_MS 2600u
+void app_splash(void) { lcd_fill(0, 0, 240, 240, C_BLACK); vis_deal(); }
+static void splash_frame(uint32_t ms)
+{
+    float k = clampf((float)ms / 1800.0f, 0.0f, 1.0f), fade = 1.0f - clampf(((float)ms - 2000.0f) / 500.0f, 0.0f, 1.0f);
+    for (int s = 0; s < NSRC; s++) eng.meter[s] = 0.0f;
+    for (int top = 0; top < 240; top += 60) {
+        cv_begin(240, 60, C_BLACK);
+        cv_oy = -top; cv_y0 = 0; cv_y1 = 60;
+        for (int y = 0; y < VG; y++)
+            for (int x = 0; x < VG; x++) {
+                if ((float)(x + y) / (float)(2 * VG - 2) > k) continue;
+                VCell c = vg[y][x]; c.glow = 0.5f * fade;
+                draw_cell(x * 60, y * 60, 60, &c, 0.4f * fade, fade * 0.8f, 1);
+            }
+        const char *a = "BUBBLE", *b = "GARDENS";
+        if (k >= 1.0f) {
+            cv_rect(120 - text_w(&FONT_L, b) / 2 - 8, 84, text_w(&FONT_L, b) + 16, 70, C_BLACK);
+            cv_text(120 - text_w(&FONT_L, a) / 2, 88, &FONT_L, a, dim(OSC_C[0], fade));
+            cv_text(120 - text_w(&FONT_L, b) / 2, 120, &FONT_L, b, dim(OSC_C[2], fade));
+        }
+        cv_blit(0, (uint32_t)top);
+    }
+}
+static void splash_end(void) { ui.splash_on = 0; lcd_fill(0, 0, 240, 240, C_BLACK); ui.last_view = plat_ms(); }
+
+void app_ui_init(void)
+{
+    touch_on(1);
+    ui.sel = 0;
+    settings_apply();
+    ui.page = PG_HOME;
+    ui.uiq_tail = eng.uiq_head; ui.swaps_seen = eng.swaps;
+    lcd_fill(0, 0, 240, 240, C_BLACK);
+    app_splash();
+    ui.splash_on = 1; ui.splash_t0 = plat_ms(); ui.touched = 0;
+}
+
+void app_frame(void)
+{
+    if (eng.swaps != ui.swaps_seen) { ui.swaps_seen = eng.swaps; after_switch(ui.pend_kind, ui.pend_slot); }
+    if (!vol_ready) {
+        static uint32_t last_m = 0xFFFFFFFFu; static int calm, passes;
+        uint32_t m = plat_master();
+        if (last_m != 0xFFFFFFFFu && (m > last_m ? m - last_m : last_m - m) <= 4u) calm++; else calm = 0;
+        last_m = m; passes++;
+        if ((passes >= 20 && calm >= 12) || plat_ms() > 5000u) vol_ready = 1;
+    }
+    uint32_t now = plat_ms();
+    {   uint32_t xr = plat_xruns();
+        if (xr != xr_seen) { if (!audio_in || (save_end && now - save_end < 500u)) xr_saves += xr - xr_seen; xr_seen = xr; }
+    }
+    input();
+    {   int ev;
+        btdev_page(ui.page == PG_BT && BT_MODE == BT_HOST);
+        while ((ev = btdev_event()) != BTDEV_NONE)
+            if (ev != BTDEV_COMPUTER && ev != BTDEV_COMPUTER_GONE) app_say("BT MIDI", btdev_word(ev));
+    }
+    speak();
+    if (ui.splash_on) {
+        static uint32_t last;
+        if (ui.touched || now - ui.splash_t0 >= SPLASH_MS) splash_end();
+        else { if (now - last >= 30u) { last = now; splash_frame(now - ui.splash_t0); } return; }
+    }
+    {   static uint32_t mut_seen;
+        if (eng.mutated != mut_seen) { mut_seen = eng.mutated; changed(); }
+    }
+    if (now - ui.last_view >= 40u) {
+        float dt = (float)(now - ui.last_view) / 1000.0f;
+        if (dt > 0.2f) dt = 0.2f;
+        ui.last_view = now; ui.t += dt;
+        vis_step(dt);
+        draw_view();
+    }
+    if (save_pending && (gain_now < 0.004f || now - save_t > 250u)) { store_now(save_pending - 1); save_pending = 0; save_hold = 0; }
+    static int auto_fading;
+    if (auto_fading && set.playing) { auto_fading = 0; save_hold = 0; }
+    if (autosave_at && (int32_t)(now - autosave_at) >= 0 && !set.playing && now - stopped_at >= 2500u && !save_pending
+        && (out_lvl < 0.002f || now - stopped_at >= 6000u)
+        && (auto_fading || (save_hold = 1, auto_fading = 1, save_t = now, 0)) && (gain_now <= 0.004f || now - save_t >= 250u)) {
+        autosave_at = 0; auto_fading = 0;
+        store_ok = store_save();
+        save_hold = 0;
+    }
+    if (now - ui.last_head >= 100u && !full_now()) { ui.last_head = now; draw_header(); }
+    else beat_box();
+}
+
+#ifdef PLAT_HOST
+int app_expect(const char *what, int *got)
+{
+    if (!strcmp(what, "page")) *got = ui.page;
+    else if (!strcmp(what, "sel")) *got = ui.sel;
+    else if (!strcmp(what, "slot")) *got = ui.slot;
+    else if (!strcmp(what, "nsaved")) *got = set.nsaved;
+    else if (!strcmp(what, "saved")) *got = set.slot == 255 ? -1 : set.slot;
+    else if (!strcmp(what, "playing")) *got = set.playing;
+    else if (!strcmp(what, "dirty")) *got = set_dirty;
+    else if (!strcmp(what, "seed")) *got = (int)(set.cur.seed & 0x7FFFFFFF);
+    else if (!strcmp(what, "pseed")) *got = (int)(set.cur.pseed & 0x7FFFFFFF);
+    else if (!strcmp(what, "tempo")) *got = 40 + set.cur.tempo;
+    else if (!strcmp(what, "mood")) *got = set.cur.mood;
+    else if (!strcmp(what, "activity")) *got = set.cur.activity;
+    else if (!strcmp(what, "evolve")) *got = set.cur.evolve;
+    else if (!strcmp(what, "drift")) *got = set.cur.drift;
+    else if (!strcmp(what, "tangle")) *got = set.cur.tangle;
+    else if (!strcmp(what, "pers")) *got = set.cur.pers;
+    else if (!strcmp(what, "clean")) *got = eng.clean;
+    else if (!strcmp(what, "style")) *got = set.style;
+    else if (!strcmp(what, "sync")) *got = set.sync;
+    else if (!strcmp(what, "thru")) *got = CLK_THRU;
+    else if (!strcmp(what, "bt_on")) *got = (int)BT_MODE;
+    else if (!strcmp(what, "hist")) *got = hist_n;
+    else if (!strcmp(what, "pend")) *got = eng.pend_on;
+    else if (!strcmp(what, "heard")) *got = (int)eng.er_notes;
+    else if (!strcmp(what, "kicks")) *got = (int)eng.er_kick;
+    else if (!strcmp(what, "keysdown")) *got = eng.keys_down;
+    else if (!strcmp(what, "kbdoct")) *got = ui.oct;
+    else if (!strcmp(what, "cables")) *got = patch_ncables(&set.cur);
+    else if (!strcmp(what, "clockbpm")) *got = (int)(eng.bpm + 0.5f);
+    else if (!strcmp(what, "beatlag")) {
+        float err = ((float)clk_n / 24.0f) - eng.beat; err -= 4.0f * fm_floorf(err * 0.25f + 0.5f);
+        *got = (int)(err * 100.0f + (err < 0 ? -0.5f : 0.5f));
+    }
+    else if (!strcmp(what, "type")) *got = set.cur.s[ui.sel].type;
+    else if (!strcmp(what, "setver")) *got = set.ver;
+    else if (!strcmp(what, "seqlen0")) *got = set.cur.q[0].len;
+    else if (!strcmp(what, "seqlen1")) *got = set.cur.q[1].len;
+    else if (!strcmp(what, "seqgen0")) *got = set.cur.q[0].gen;
+    else if (!strcmp(what, "cab0amt")) *got = set.cur.c[0].amt;
+    else if (!strcmp(what, "lfo0depth")) *got = set.cur.l[0].depth;
+    else if (!strncmp(what, "level", 5)) *got = set.cur.s[atoi(what + 5) & 3].level;
+    else if (!strncmp(what, "oct", 3)) *got = set.cur.s[atoi(what + 3) & 3].octave;
+    else if (!strncmp(what, "events", 6)) *got = eng.events[atoi(what + 6) & 3];
+    else if (!strncmp(what, "mute", 4)) *got = eng.mute[atoi(what + 4) & 3];
+    else if (!strncmp(what, "rnd", 3)) *got = eng.rnd_bits[atoi(what + 3) & 3];
+    else if (!strcmp(what, "muts")) *got = set.cur.q[0].muts + set.cur.q[1].muts;
+    else return 0;
+    return 1;
+}
+#endif

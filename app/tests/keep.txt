@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: MPL-2.0
+# kept: a saved patch and the settings survive a power cycle; EVOLVE's rewrites are kept with the patch
+wait 3000
+tap REC
+wait 500
+tap GLO
+wait 100
+turn K3 50
+wait 200
+expect evolve 100
+wait 20000
+expect muts >0
+tap SAVE
+wait 1500
+expect nsaved 1
+expect saved 0
+tap PLAY
+wait 9000
+reboot
+wait 3500
+expect nsaved 1
+expect saved 0
+expect evolve 100
+expect muts >0
+expect setver 1
+tap GLO
+tap GLO
+tap GLO
+wait 100
+expect page 16
+turn K1 1
+wait 100
+expect style 1
+tap PLAY
+wait 9500
+reboot
+wait 3500
+expect style 1
+expect playing 1

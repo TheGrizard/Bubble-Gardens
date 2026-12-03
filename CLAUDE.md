@@ -35,6 +35,41 @@ percussion. Bubble Gardens is far wilder than After Images and is made above all
   manual and browser emulator, fmhub.json, the visuals, and the click-free audio work (per-sample gain glides, a
   short declick on note starts, nothing stepping once per block).
 
+## The design as built (v0.1, December 2026)
+
+The owner's choices after the first renders (they asked for these, in order): less portamento, lower and darker, not
+basic: cross-modulated mutant FM with different oscillators interacting and layered; HOME = the oscillators' levels,
+HOME held = their octaves; GLO's first page the siblings' macros (MOOD, ACTIVITY, EVOLVE, DRIFT); no time-based
+effects (no reverb or echo): the effects are filters, lo-fi / distortion and compression; the LFO button is a mod
+matrix with lots of sample-and-hold and random-wander LFOs and some chance of FM, PM and ring mod; the visuals a
+matrix of coloured interconnected lines forming circles and squares, fractal, overlapping, mutating; REC loads a new
+set of sequencers, polymetric, each patched to two oscillators at random; one envelope (and one filter, and the
+effects) shared by all four oscillators: one voice.
+
+- One voice: four oscillators (12 types, `patch.h`) run all the time and read each other's last sample through up to
+  six cables (`NCAB`: the budget) into FM, PM, SHAPE, RING, SYNC or the LOW-PASS / HIGH-PASS cutoffs; their mix through
+  one Chamberlin low-pass and high-pass and one envelope, then DRIVE, LO-FI, COMP, LOW CUT (24 dB, 120 Hz), a gentle
+  top slope (~6 kHz), the dip under Expectation Reality's kick, the leveller (LEV_RMS 0.085, peak-capped).
+- Six control-rate LFOs (`NLFO`), each to one destination; two sequencers' lanes. DRIFT: per-oscillator pitch and
+  timbre wander, the filter breathing, each cable's depth wandering.
+- Two sequencers (`seq.c`): After Images' eleven systems run for the pattern's length and caught on its steps, plus
+  ACID, ARP, PROB, RATCHET, GLITCH, MUTANT; lengths never equal nor multiples (polymeters); each patched to two
+  oscillators (`SeqP.to`). EVOLVE's rewrites are replayed from the seed (`muts`), so SAVE keeps them.
+- Register: the key's root C3-B3 (`root_note`); the roll never deals the heard oscillators far down.
+- REC: tapped everything (a new key unless following a clock); held new sequencers; SEL + REC a new instrument; HOME +
+  REC the cables and LFOs rewired. Patches switch at the next two-bar line while playing.
+- Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,
+  cutoff) in Expectation Reality's groups; HOME + the bottom four white keys mute A-D.
+- Expectation Reality: LISTEN CH 10 (its kick 36/35 ducks, its snare 38/40 rolls the next note); NOTES OUT on three
+  channels from OUT CH: the key's root each bar (its FOLLOW), each sequencer's notes.
+- Cores: the voice on the first, the output's effects on the second a block behind (`dry[2]`); a followed clock
+  allows for that block and audio_ahead's (`LATE_BLOCKS`).
+- Processor (callgrind on tools/render, worst rolls: every cable, DRIFT, CHAOS and ACTIVITY up): the voice ~38 M
+  instructions a second, the effects ~14 M. Expectation Reality's calibration: device % ~ 4 + 2.3 x (M / 255 M), so
+  about 38% and 17%: to be confirmed on the device.
+- Measuring: `app/tools/render types` (each type's loudness: TGAIN, BS.1770), `render SEED SECS OUT` (PERS, the macros
+  from the environment), KICKS= Expectation Reality's render hit log for renders of the two together.
+
 ## Working rules
 
 - Build and test in the host simulator before every push. The device build only runs on GitHub when the owner

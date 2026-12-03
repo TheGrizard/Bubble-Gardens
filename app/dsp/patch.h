@@ -1,0 +1,127 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Bubble Gardens: the patch. What the knobs set and SAVE keeps. One voice, as a small modular patched as a mono
+ * synth: four oscillators (A, B, C, D), each dealt a type, running all the time and modulating each other through up
+ * to six cables at audio rate (FM, PM, timbre, ring modulation, sync, the filter's cutoffs); their mix through one
+ * low-pass and high-pass filter and one envelope, then the output's effects (drive, lo-fi, compression). Six LFOs and
+ * the sequencers' lanes move it at the control rate. Two sequencers on lengths of their own (polymeters), each patched
+ * to two of the oscillators at random, their notes all opening the one envelope. REC deals all of it; held, new
+ * sequencers on the same instrument; SEL held, a new instrument playing the same sequences; HOME held, the cables and
+ * LFOs rewired. */
+#ifndef BG_PATCH_H
+#define BG_PATCH_H
+
+#include "seq.h"
+
+#define NSRC 4
+#define NCAB 6                           /* audio-rate cables at most (the processor's budget: each a few operations a sample) */
+#define NLFO 6                           /* control-rate LFOs (cheap: a few operations each, 1378 times a second) */
+#define NSEQ 2
+extern const char *const SRC_NAME[NSRC];
+
+/* the sources' types (EDIT's TYPE) */
+enum {
+    T_ANALOG,   /* a saw turning into a pulse, its width moving (PWM): SHAPE saw .. square .. thin pulse */
+    T_SINE,     /* a sine, fed back on itself: SHAPE pure .. edged */
+    T_FOLD,     /* a sine through a wavefolder: SHAPE the folds */
+    T_FM,       /* two operators, the modulator at its own ratio: SHAPE the index (falling with the note) */
+    T_SYNC,     /* a saw hard-synced to its own pitch: SHAPE the slave's sweep */
+    T_NOISE,    /* noise through a resonance at the note: SHAPE hiss .. whistle */
+    T_STRING,   /* Karplus-Strong, plucked at each note: SHAPE dull and short .. bright and long */
+    T_PING,     /* a resonant filter struck at each note (a bubble when its pitch moves): SHAPE its ring */
+    T_SUB,      /* a square and a sine an octave down: SHAPE square .. sine */
+    T_BUBBLE,   /* a sine whose pitch sweeps at each note: SHAPE falling .. rising (a bubble in water) */
+    T_VOICE,    /* a pulse through two formants: SHAPE the vowel (gurgling when they move) */
+    T_BITS,     /* a square crushed: fewer samples, fewer bits: SHAPE the rate down (chirps and aliases) */
+    NUM_TYPES
+};
+extern const char *const TYPE_NAME[NUM_TYPES];
+extern const char *const TYPE_SHORT[NUM_TYPES];   /* (the patch view's: four letters) */
+
+/* a cable's destination on an oscillator (its inputs): its frequency (FM), its phase (PM), its timbre, its level
+ * multiplied (RING: ring modulation, AM at less than full), its phase reset (SYNC) */
+enum { K_FM, K_PM, K_SHAPE, K_RING, K_SYNC, NKINDS };
+extern const char *const KIND_NAME[NKINDS];
+/* the destinations: each oscillator's inputs (oscillator * NKINDS + kind), then the voice's LOW-PASS and HIGH-PASS
+ * cutoffs (a cable's last two); an LFO's or a lane's also the RESONANCE, each oscillator's PAN and LEVEL */
+#define DST_LP (NSRC * NKINDS)
+#define DST_HP (DST_LP + 1)
+#define NDST (DST_HP + 1)                 /* a cable's 22 */
+#define DST_RESO NDST
+#define DST_PAN (DST_RESO + 1)
+#define DST_LEVEL (DST_PAN + NSRC)
+#define NLDST (DST_LEVEL + NSRC)          /* an LFO's or a lane's 31 */
+
+enum { V_ENV, V_GATE, V_DRONE, NUM_VCA };        /* ENV's VCA: a note's envelope, held as long as the note, always on */
+extern const char *const VCA_NAME[NUM_VCA];
+#define NUM_RATIOS 12
+extern const char *const RATIO_NAME[NUM_RATIOS];
+extern const float RATIO_MUL[NUM_RATIOS];
+
+/* how a sequencer plays its two sources (SEQ again: VOICING) */
+enum { VO_UNISON, VO_HOCKET, VO_HARMONY, VO_DRONE, VO_CANON, VO_SPLIT, NUM_VOICINGS };
+extern const char *const VOICING_NAME[NUM_VOICINGS];
+
+/* the LFOs' shapes and rates */
+enum { LS_SINE, LS_TRI, LS_RAMP, LS_SAW, LS_SQUARE, LS_RANDOM, LS_SMOOTH, NUM_LSHAPES };
+extern const char *const LSHAPE_NAME[NUM_LSHAPES];
+#define NUM_LRATES 20                     /* the first ten tied to the tempo, the rest free (up to an audio-ish 110 Hz) */
+#define LR_FREE 10
+extern const char *const LRATE_NAME[NUM_LRATES];
+extern const float LRATE_VAL[NUM_LRATES];  /* beats a cycle (tied), or Hz (free) */
+
+/* PERSONALITY: what REC deals, each made to sit with one of Expectation Reality's */
+enum { PERS_FIZZ, PERS_BLOOM, PERS_SPORES, PERS_SWAMP, PERS_FERAL, NUM_PERS };
+extern const char *const PERS_NAME[NUM_PERS];
+extern const uint8_t PERS_TEMPO[NUM_PERS];
+
+typedef struct {
+    uint8_t type, shape, drive, var;     /* EDIT: TYPE, SHAPE, DRIVE (its own saturation); var: the type's hidden variant
+                                          * (FM's ratio, BITS' wave) */
+    int8_t octave; uint8_t ratio, glide, pan;   /* OCTAVE (HOME held: -2..2), RATIO, GLIDE, PAN */
+    uint8_t level, spare0, spare1, spare2;   /* LEVEL (HOME: 0 a hidden modulator, heard only through its cables) */
+} SrcP;
+
+typedef struct { uint8_t from, to, amt, on; } Cable;   /* from: a source; to: a destination (NDST's); amt 0..100 */
+typedef struct { uint8_t shape, rate, to, depth; } LfoP;   /* to: NLDST's; depth 0..100 */
+typedef struct {
+    uint8_t gen, len, density, rate;     /* SEQ: TYPE, LENGTH, DENSITY, RATE */
+    uint8_t voicing, range, lane_to, lane_amt;   /* SEQ again: VOICING, RANGE (degrees), LANE TO (NLDST's), LANE AMOUNT */
+    uint8_t interval, root; uint16_t muts;   /* HARMONY's interval / CANON's delay; its root (degrees up); EVOLVE's rewrites */
+    uint8_t to[2], spare0, spare1;       /* the two oscillators it plays (dealt at random) */
+} SeqP;
+
+typedef struct {
+    uint32_t seed;                       /* the instrument's seed (the name; the sources and cables were dealt from it) */
+    uint32_t pseed;                      /* the patterns' seed */
+    uint8_t mood, activity, evolve, drift;    /* GLO: MACROS, as After Images' and Expectation Reality's (DRIFT: the
+                                          * patch destabilised: pitches wobbling, cables tangling and untangling) */
+    uint8_t link, tangle, flow, chaos;   /* LFO five times: MOTION (TANGLE: how hard the cables bite) */
+    uint8_t key, scale, swing, tempo;    /* GLO four times: SCALE (tempo: BPM - 40) */
+    uint8_t pers, drive, lofi, comp;     /* PERSONALITY; FX: DRIVE, LO-FI (fewer samples and bits), COMP (how hard) */
+    uint8_t lowcut, width, vca, attack;  /* LOW CUT (index), WIDTH; ENV: VCA_*, ATTACK */
+    uint8_t decay, squelch, lp, reso;    /* ENV: DECAY, SQUELCH (the envelope into the cutoff); FILTER: LOW-PASS (100 open),
+                                          * RESONANCE */
+    uint8_t hp, spare0, spare1, spare2;  /* FILTER: HIGH-PASS (0 open) */
+    SrcP s[NSRC];
+    Cable c[NCAB];
+    LfoP l[NLFO];
+    SeqP q[NSEQ];
+} Patch;
+
+#define NUM_LOWCUTS 6
+extern const char *const LOWCUT_NAME[NUM_LOWCUTS];
+extern const float LOWCUT_HZ[NUM_LOWCUTS];
+
+void patch_default(Patch *p);
+int patch_ok(const Patch *p);
+/* REC and its parts. Each keeps the macros, MOTION and the tempo; all: a new key too */
+void patch_roll(Patch *p, uint32_t seed, int all);          /* everything */
+void patch_roll_patterns(Patch *p, uint32_t seed);          /* REC held: new patterns, the instrument kept */
+void patch_roll_instrument(Patch *p, uint32_t seed);        /* SEL held + REC: a new instrument, the patterns kept */
+void patch_roll_cables(Patch *p, uint32_t seed);            /* HOME held + REC: the cables rewired */
+void patch_type_changed(Patch *p, int src);                 /* EDIT's TYPE turned: its variant dealt to suit */
+void patch_name(uint32_t seed, char *out);                  /* two words: VELVET SPORE */
+int patch_ncables(const Patch *p);                          /* cables in use */
+void dst_text(int dst, char *out);                          /* "B PITCH", "C PAN" */
+
+#endif

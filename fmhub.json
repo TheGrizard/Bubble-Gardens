@@ -1,0 +1,12 @@
+{
+  "what": "Turns the FM-1 into a wild modular-style synth: four oscillators cross-modulating through cables (FM, PM, ring, sync), one filter and one envelope, six random LFOs and two polymetric sequencers. REC re-patches the whole instrument. Made to play with Expectation Reality: it follows its clock and ducks under its kick. Play it on the keys.",
+  "author": "TheGrizard",
+  "kinds": [
+    "synth"
+  ],
+  "play": "https://thegrizard.github.io/Bubble-Gardens/emu/",
+  "cheat": "https://thegrizard.github.io/Bubble-Gardens/manual/",
+  "image": "docs/screen.png",
+  "color": "#00E5FF",
+  "sounds": "none"
+}

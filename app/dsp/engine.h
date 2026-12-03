@@ -1,0 +1,130 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* Bubble Gardens: the engine. Four sources run together a sample at a time, each reading the others' last sample
+ * through the cables (so any source can modulate any other, itself included, and loops feed back a sample late); three
+ * LFOs and the two sequencers' lanes moving them at the control rate; the two sequencers dealing notes from a clock of
+ * 96 ticks a beat (as Expectation Reality's, so their polymeters stay locked to it for hours); the mixer and the
+ * output's effects (a DJ filter, drive, lo-fi, a compressor: no reverb or echo, the owner's choice); Expectation Reality heard (its kick ducks the garden, its snare pokes it). Plain C, no hardware calls: the
+ * FM-1, the host simulator and tools/render. */
+#ifndef BG_ENGINE_H
+#define BG_ENGINE_H
+
+#include "patch.h"
+
+#define ENGINE_SUB 8                     /* control steps an app block holds (fm1-base's 256 samples) */
+#define BLKN (ENGINE_SUB * BLK)
+#define BAR (TPB * 4)
+#define KS_MAX 1024                      /* a STRING's longest line: 43 Hz */
+#define EVQ 48                           /* notes waiting for their moment */
+#define UI_Q 64
+
+/* the white keys' punch-ins, bottom to top */
+enum { PU_NONE, PU_HPF, PU_UNTANGLE, PU_TANGLE, PU_FREEZE, PU_STUTTER, PU_RATCHET, PU_HALF, PU_DOUBLE, PU_OCTDN,
+       PU_OCTUP, PU_SCATTER, PU_REVERSE, PU_BLIP, PU_SQUELCH, PU_SPACE, PU_LPF, NUM_PU };
+extern const char *const PU_NAME[NUM_PU];
+
+typedef struct { uint32_t tick; float sub; uint8_t src, vel, flags; int8_t deg; uint16_t gate; } Ev;   /* a note: gate in
+                                                  * ticks; flags: SF_SLIDE */
+typedef struct { uint8_t src, note, vel; } UiNote;   /* the screen's: a note played */
+
+typedef struct {
+    /* the control values: this sub-block's start, and each sample's step to the next's */
+    float inc, inc_d, shp, shp_d, gl, gl_d, gr, gr_d, drv, drv_n;
+    /* its state */
+    float ph, ph2, last, last2, fb, sw, hold, hcnt;
+    float r1lp, r1bp, r2lp, r2bp, exc;
+    uint32_t noise;
+    int16_t ks[KS_MAX]; int ks_len, ks_pos; float ks_frac, ks_lp;
+    /* the note */
+    float note, note_t;                  /* the pitch now and where it's going (MIDI, gliding) */
+    int deg; float glide_k;              /* its scale degree (an LFO's stepped notes add to it) */
+    float meter;
+    float rnd_shp, rnd_f; int rnd_deg;   /* the black keys': held till the next note */
+    float mute_g;                        /* muted: faded */
+    float l_semi, l_shp, l_amp, l_pan, l_lvl; int l_deg;   /* the LFOs' and lanes' sum this control step */
+    float sync_lfo;                      /* an LFO into its SYNC: its last value (a rising edge strikes it again) */
+    Drift dp, dt;                        /* DRIFT: its pitch's and timbre's wandering */
+} Src;
+
+typedef struct {
+    Pattern pat; uint32_t sig;           /* the pattern, and what it was written from */
+    uint32_t next_tick; int pos;         /* its next step: when, and where in the pattern */
+    uint32_t count;                      /* steps dealt since the start (HOCKET's turn) */
+    int8_t shift;                        /* EVOLVE past 60: the pair wandering a degree or two (not kept) */
+    float lane, lane_t;                  /* the lane: now (smoothed), the step's */
+    int last_deg; uint8_t thr;           /* the last note's degree; ACTIVITY's threshold */
+    uint8_t poke;                        /* Expectation Reality's snare: the next note rolled */
+} SeqS;
+
+typedef struct Engine Engine;
+struct Engine {
+    Patch *p;                            /* the settings it follows (the app's); EVOLVE counts up its muts */
+    Src S[NSRC];
+    SeqS Q[NSEQ];
+    Ev q[EVQ]; int nq;
+    /* the clock */
+    uint32_t tick; float frac, rate, bpm, ext_bpm, beat;
+    volatile float beat_adj;             /* following a clock: how far our beat is off the leader's */
+    volatile int sync_req;               /* a Start: the top of the bar, both sequencers from their first steps */
+    int playing;
+    uint32_t clk_tick, last_bar;
+    /* a patch waiting for the phrase's end (REC and its kinds, a saved patch, history, while it plays) */
+    Patch pend; uint32_t pend_at; volatile uint8_t pend_on, pend_carry; volatile uint32_t swaps;
+    Rng rng;
+    /* the LFOs */
+    float lph[NLFO], lval[NLFO], lrnd[NLFO], lrnd_t[NLFO], beat0;   /* (beat0: the block's first beat, for the tied ones) */
+    /* this block's sound: the dry mix, the sends (written now), the effects' returns (from the last block's sends) */
+    float dry[2][2][BLKN]; int dcur;     /* the voice, before the output's effects: two blocks', the patch writing one
+                                          * (the first core) while the effects take the other (the second), a block behind */
+    int nblk;
+    /* the output's effects: TONE, DRIVE, LO-FI, COMP (each gliding), their state */
+    float drv_v, lofi_v, cmp_v, lf_cnt, lf_h[2], cmp_env, cmp_g;
+    Svf lc[4]; float lc_hz;              /* LOW CUT: the garden kept off the kick's floor (24 dB: two stages a side) */
+    float top[2];                        /* the top's gentle slope */
+    float duck, duck_g;                  /* Expectation Reality's kick: its dip */
+    float lev_ss, lev_g, lev_pk;         /* the leveller: the loudness, its gain, the recent peak */
+    /* the voice: one filter, one envelope */
+    float env, vel, att_k, dec_k; int stage;   /* (stage: 0 rest, 1 attack, 2 decay or held, 3 release) */
+    uint32_t off_tick; uint8_t off_on;   /* when the last note's gate ends (GATE: released then) */
+    float lpf, lpf_d, hpf, hpf_d, lpq, sq, llp[2], lbp[2], hlp[2], hbp[2]; int lp_open, hp_on;
+    float l_lp, l_hp, l_reso, rnd_lp; Drift df;  /* the LFOs', lanes' and DRIFT's on the cutoffs and resonance */
+    float lfo_now[NLFO];                 /* (the screen's) */
+    Drift cw[NCAB];                      /* DRIFT: each cable's depth wandering */
+    /* Expectation Reality heard */
+    uint32_t er_notes; float er_act; volatile uint32_t er_kick, er_snare, er_kick_seen, er_snare_seen; volatile float er_kick_vel;
+    /* MIDI out */
+    void (*midi)(uint32_t pkt);
+    uint8_t midi_on, midi_ch, midi_clock;
+    uint8_t mo_note[4]; int mo_left[4];  /* each channel's note sounding, blocks until its note-off */
+    /* the keys: punch-ins, randomisers, mutes (the UI's) */
+    volatile int pu_want; volatile float pu_press; int pu; float pu_mix;
+    volatile float pu_hpw, pu_lpw;
+    volatile uint8_t rnd_bits[NSRC]; volatile float rnd_depth[NSRC];
+    uint8_t mute[NSRC];
+    /* the FM-1's keys: notes played on the whole voice (a ring from the UI loop to the render: on, degree, velocity) */
+    volatile uint32_t kq[16]; volatile uint32_t kq_w, kq_r; int keys_down;
+    int frozen_pos[NSEQ];
+    /* costs, the load guard */
+    uint32_t (*clock)(void);
+    float cost_patch, cost_fx;
+    float gov; volatile uint32_t shed; uint32_t shed_seen;
+    volatile int clean;                  /* USB AUDIO's OUTPUT CLEAN: the garden without the output's effects */
+    float clean_g;
+    /* the screen's */
+    UiNote uiq[UI_Q]; volatile uint32_t uiq_head;
+    float meter[NSRC], env_s[NSRC], cab_lvl[NCAB]; int events[NSRC];
+    uint32_t mutated;
+};
+
+void engine_init(Engine *e, Patch *p);
+void engine_block_begin(Engine *e, int nsub);   /* the clock, the sequencers, the LFOs (one core) */
+void engine_block_patch(Engine *e);             /* the four sources together, a sample at a time */
+void engine_block_mix(Engine *e, float *outL, float *outR);   /* the output's effects, on the last block's voice (either
+                                                  * core, beside engine_block_patch) */
+void engine_block_end(Engine *e);               /* after both: the voice's two blocks swapped */
+void engine_key(Engine *e, int on, int deg, int vel);   /* a key: the whole voice plays a scale degree (from the UI loop) */
+void engine_all_off(Engine *e);
+void engine_overload(Engine *e);
+void engine_hear(Engine *e, int note, int vel);   /* a note from Expectation Reality (its NOTES OUT channel) */
+float engine_seq_pos(const Engine *e, int q);   /* where a sequencer is in its pattern (the screen) */
+
+#endif
