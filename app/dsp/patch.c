@@ -390,6 +390,7 @@ void patch_bring(Patch *p)
     p->drvtype = 0; p->lofitype = 100; p->cmptype = 50; p->panning = 50;   /* (the effects as they were: a tape drive, a
                                                   * digital lo-fi, the compressor's old speed, no panner) */
     for (int i = 0; i < 12; i++) p->reserve[i] = 0;
+    p->mood = 50;                                /* (MOOD means something new from v0.3: 12 o'clock, the patch as set) */
     if (p->fattack || p->fdecay || p->keytrk) return;
     p->fattack = p->attack; p->fdecay = p->decay; p->keytrk = 50;
 }

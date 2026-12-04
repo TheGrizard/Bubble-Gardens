@@ -9,7 +9,7 @@ expect seed 893755494
 expect level0 58
 expect level1 0
 expect level2 77
-expect mood 40
+expect mood 50
 wait 3000
 reboot
 wait 3000

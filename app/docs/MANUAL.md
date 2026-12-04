@@ -742,7 +742,7 @@ on.
   while playing fades out for a moment, saves, and comes back).
 - **Updates keep everything**: your saved patches and settings survive every update. Patches saved before v0.3 come
   in sounding as they did: their FILTER ENV following the envelope's ATTACK and DECAY, KEY at 50, the effects TAPE
-  drive, DIGITAL lo-fi, MEDIUM comp, PANNING AS SET.
+  drive, DIGITAL lo-fi, MEDIUM comp, PANNING AS SET, and MOOD at 12 o'clock (its meaning changed in v0.3).
 
 ## 17. Playing with Expectation Reality
 
