@@ -30,8 +30,12 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   and six wilder ones (acid, arpeggio, probability, ratchet, glitch, mutant), each with a modulation lane.
 - **A mod matrix.** The cables and six LFOs (mostly sample-and-hold and random wander, tied to the tempo or free up to
   110 Hz, or following either sequencer's melody) on one page, the patch drawn as cables above it.
-- **One voice, shaped.** One envelope (ENV, GATE, LEGATO, or DRONE: always open, even stopped) and a filter envelope
-  wired to the low-pass, opened further by higher and harder notes (KEY).
+- **One voice, or two.** VOICES ONE: all four through one envelope and filter (ENV, GATE, LEGATO, or DRONE: always open,
+  even stopped); PAIRS: each sequencer's two through their own, ringing out over each other. A filter envelope wired
+  to the low-pass, opened further by higher and harder notes (KEY).
+- **Personalities.** FIZZ (glitchy FM), BLOOM (acid), TEMPLE (slow harmonious drones on FALL, the home chord's notes)
+  and SWAMP (lo-fi hip hop: KEYS 7th chords over a sub and a saw lead, or two-note chords), each balanced against pink
+  noise, with a gentle automatic tilt.
 - **The macros, as on its siblings.** MOOD (12 o'clock as set, darker or brighter either way, the notes blurring
   longer), ACTIVITY, EVOLVE (the sequences rewriting themselves, the balance shifting in sections) and DRIFT (After
   Images' ambient mixer: the oscillators fading in and out, wandering round the stereo, morphing). TANGLE sets how hard

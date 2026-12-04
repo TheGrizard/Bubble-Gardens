@@ -312,7 +312,7 @@ static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_SEQ, 
     B_LFO, B_LFO, B_GLO, B_GLO, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_ARP };
 enum { K_NONE, K_PCT, K_TYPE, K_RATIO, K_OCT, K_PAN, K_GEN, K_LEN, K_RATE, K_VOICING, K_RANGE, K_LDST, K_OSCS, K_VCA,
        K_LOWCUT, K_SLOT, K_FROM, K_TO, K_AMT, K_LFO, K_LSHAPE, K_LRATE, K_PERS, K_STYLE, K_KEY, K_SCALE, K_TEMPO, K_ONOFF,
-       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING,
+       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING, K_VMODE,
        K_BT, K_BTDEV, K_BTLINK };   /* (Bluetooth's last: from K_BT on, knob_turn treats a knob as Bluetooth's) */
 /* where: 0 the patch, 1 the chosen oscillator, 2 the settings, 3 sequencer 1, 4 sequencer 2, 5 the matrix's slot,
  * 6 the chosen LFO */
@@ -331,7 +331,7 @@ static const Knob PAGES[NPAGES][4] = {
     { { "TYPE", K_GEN, 4, QO(gen) }, { "LENGTH", K_LEN, 4, QO(len) }, { "RATE", K_RATE, 4, QO(rate) }, { "DENSITY", K_PCT, 4, QO(density) } },
     { { "PLAYS", K_OSCS, 4, QO(to) }, { "VOICING", K_VOICING, 4, QO(voicing) }, { "RANGE", K_RANGE, 4, QO(range) }, { "ROOT", K_RANGE, 4, QO(root) } },
     { { "LANE 1 TO", K_LDST, 3, QO(lane_to) }, { "LANE 1", K_PCT, 3, QO(lane_amt) }, { "LANE 2 TO", K_LDST, 4, QO(lane_to) }, { "LANE 2", K_PCT, 4, QO(lane_amt) } },
-    { { "VCA", K_VCA, 0, PO(vca) }, { "ATTACK", K_PCT, 0, PO(attack) }, { "DECAY", K_PCT, 0, PO(decay) }, { "", K_NONE, 0, 0 } },
+    { { "VCA", K_VCA, 0, PO(vca) }, { "ATTACK", K_PCT, 0, PO(attack) }, { "DECAY", K_PCT, 0, PO(decay) }, { "VOICES", K_VMODE, 0, PO(vmode) } },
     { { "LOW PASS", K_PCT, 0, PO(lp) }, { "RESO", K_PCT, 0, PO(reso) }, { "HIGH PASS", K_HP, 0, PO(hp) }, { "LOW CUT", K_LOWCUT, 0, PO(lowcut) } },
     { { "ATTACK", K_PCT, 0, PO(fattack) }, { "DECAY", K_PCT, 0, PO(fdecay) }, { "SQUELCH", K_PCT, 0, PO(squelch) }, { "KEY", K_PCT, 0, PO(keytrk) } },
     { { "DRIVE", K_PCT, 0, PO(drive) }, { "LO-FI", K_PCT, 0, PO(lofi) }, { "COMP", K_PCT, 0, PO(comp) }, { "WIDTH", K_PCT, 0, PO(width) } },
@@ -517,6 +517,7 @@ static void knob_text(int pg, int k, char *s)
         text_cat(s, DT[(v * 3 + 50) / 100 > 3 ? 3 : (v * 3 + 50) / 100]);   /* (the nearest: the bar shows how far between) */
         break;
     }
+    case K_VMODE: text_cat(s, v == VM_PAIRS ? "PAIRS" : "ONE"); break;
     case K_LTYPE: text_cat(s, v < 34 ? "TAPE" : v <= 66 ? "BOTH" : "DIGITAL"); break;
     case K_CTYPE: text_cat(s, v < 30 ? "GLUE" : v <= 70 ? "MEDIUM" : "PUMP"); break;
     case K_PANNING:
@@ -548,6 +549,7 @@ static float knob_frac(int pg, int k)
     case K_LDST: return (float)v / (NLDST - 1);
     case K_OSCS: return (float)oscs_pos(pp) / 5.0f;
     case K_VCA: return (float)v / (NUM_VCA - 1);
+    case K_VMODE: return (float)v;
     case K_LOWCUT: return (float)v / (NUM_LOWCUTS - 1);
     case K_SLOT: return (float)ui.slot / (NCAB + NLFO - 1);
     case K_FROM: return slot_is_lfo() ? (float)slot_lfo()->shape / (NUM_LSHAPES - 1) : slot_cab()->on ? (float)(slot_cab()->from + 1) / NSRC : 0.0f;
@@ -830,6 +832,7 @@ static void knob_turn(int k, int d)
     case K_LDST: hi = NLDST - 1; step = 1; wrap = 1; break;
     case K_OSCS: hi = 5; step = 1; wrap = 1; break;
     case K_VCA: hi = NUM_VCA - 1; step = 1; break;
+    case K_VMODE: hi = NUM_VMODES - 1; step = 1; break;
     case K_LOWCUT: hi = NUM_LOWCUTS - 1; step = 1; break;
     case K_LSHAPE: hi = NUM_LSHAPES - 1; step = 1; break;
     case K_LRATE: hi = NUM_LRATES - 1; step = 1; break;
@@ -1509,6 +1512,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "fattack")) *got = set.cur.fattack;
     else if (!strcmp(what, "keytrk")) *got = set.cur.keytrk;
     else if (!strcmp(what, "vca")) *got = set.cur.vca;
+    else if (!strcmp(what, "vmode")) *got = set.cur.vmode;
     else if (!strcmp(what, "pers")) *got = set.cur.pers;
     else if (!strcmp(what, "clean")) *got = eng.clean;
     else if (!strcmp(what, "style")) *got = set.style;

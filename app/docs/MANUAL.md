@@ -127,14 +127,16 @@ Bubble Gardens is one voice, wired as a small modular synth. This is the whole p
                      OUTPUT
 ```
 
-- **Four oscillators**, A, B, C and D, each one of twelve types. They run all the time, so the cables between them
+- **Four oscillators**, A, B, C and D, each one of thirteen types. They run all the time, so the cables between them
   are always alive, even when the envelope is closed: what you hear when a note opens it is whatever they're doing to
   each other at that moment.
 - **Cables**: up to six. Each carries one oscillator's sound into another's input at audio rate (or into its own:
   feedback), or into the filter's cutoff. Every roll chains them so they interact: one into the next one's pitch,
   often back again, and across into a third.
 - **Their mix**, each at its LEVEL and PAN, goes through **one filter** (low-pass and high-pass) and **one envelope**.
-  Every note from either sequencer, and every key you play, opens it.
+  Every note from either sequencer, and every key you play, opens it. Or, with VOICES on **PAIRS** (ENVELOPE), each
+  sequencer's two oscillators go through a filter and envelope of their own, set by the same knobs: each pair opened
+  only by its own sequencer's notes, ringing out over the other's.
 - **The effects** on the whole voice: drive, lo-fi, compression.
 - **Six LFOs**, the sequencers' two **lanes** and **DRIFT** move the oscillators, the filter, the pans and the levels.
 
@@ -205,12 +207,12 @@ Choose the oscillator with **SEL** (A, B, C, D in turn) or the **SELECT** knob. 
 
 | Knob | Setting | Range |
 |---|---|---|
-| K1 | **TYPE** (also the PRESET knob, from any page) | twelve types, below |
+| K1 | **TYPE** (also the PRESET knob, from any page) | thirteen types, below |
 | K2 | **SHAPE**: what it does depends on the type | 0 to 100 |
 | K3 | **RATIO**: its pitch against the note | twelve ratios, below |
 | K4 | **DRIVE**: its own saturation, before the mix | 0 to 100 |
 
-**The twelve types:**
+**The thirteen types:**
 
 | Type | What it is | SHAPE turns it | Good for |
 |---|---|---|---|
@@ -226,6 +228,7 @@ Choose the oscillator with **SEL** (A, B, C, D in turn) or the **SELECT** knob. 
 | **BUBBLE** | a sine whose pitch blips at each note | down from above (0) to up from below (100) | bloops, chirps |
 | **VOICE** | a pulse through two formants | the vowel: a, e, i, o, u | gurgling, talking, throat sounds |
 | **BITS** | a square (or a saw) crushed: fewer samples, fewer bits | the sample rate down | chiptune, aliasing, glitch |
+| **KEYS** | an electric piano playing a whole 7th chord in the scale from one note (root, third, fifth, seventh; or, on half its variants, a rootless voicing: third, fifth, seventh, ninth), struck and fading | its bark: mellow to bright | dusty lo-fi chords (SWAMP) |
 
 Cables can move any of them: an FM cable bends their pitch, PM pushes their phase, a SHAPE cable sweeps the SHAPE
 above at audio rate (a VOICE's vowel gurgling, a FOLD's folds shimmering), and a SYNC cable restarts them (PING,
@@ -262,14 +265,14 @@ the oscillators**, dealt at random; every note from either opens the envelope.
 
 | Knob | Setting | Range |
 |---|---|---|
-| K1 | **TYPE**: how it writes its notes | seventeen types, below |
+| K1 | **TYPE**: how it writes its notes | nineteen types, below |
 | K2 | **LENGTH** | 3 to 32 steps |
 | K3 | **RATE**: one step every | 1/4, 1/4T, 1/8, 3/16, 1/8T, 1/16, 1/16T, 1/32 |
 | K4 | **DENSITY**: busier or sparser as it writes | 0 to 100 |
 
 REC never deals the two the same length, nor one a multiple of the other, so they always drift.
 
-**The seventeen types.** After Images' eleven, each a small system with rules, run for the sequence's length and
+**The nineteen types.** After Images' eleven, each a small system with rules, run for the sequence's length and
 caught on its steps:
 
 | Type | What it is |
@@ -286,7 +289,7 @@ caught on its steps:
 | **DRUNK** | a random walk: up and down by small steps |
 | **MELODY** | a written tune: a motif, its answer, a turn, the motif coming home |
 
-And six wilder ones of Bubble Gardens' own:
+And eight of Bubble Gardens' own:
 
 | Type | What it is |
 |---|---|
@@ -296,6 +299,8 @@ And six wilder ones of Bubble Gardens' own:
 | **RATCHET** | sparse notes, each rolled into a burst of two to four |
 | **GLITCH** | a cell of two to four steps stuttered, reversed, thrown an octave, broken by gaps |
 | **MUTANT** | a fragment of three to five notes, a little mutated each time round: moved, bent, displaced |
+| **CHORDS** | a slow progression, two or four chords round the loop (a chord a bar on sixteen quarter-note steps), each held to the next, now and then a softer hit on the off-beat; with KEYS, a 7th chord on each; with HARMONY, two-note chords |
+| **FALL** | a few long, soft notes drifting down the home chord's notes (root, third, fifth through the range) like falling leaves, each held to the next, three to six steps apart; from the bottom the next falls from near the top: never a clash |
 
 Every step also carries a velocity (louder steps open the envelope wider), a gate length, a ratchet, a chance, a
 slide and a value on the **lane** (below), all written by its type. Between the written notes are **ghosts**: quiet
@@ -351,13 +356,20 @@ melody.
 
 ![ENVELOPE](img/env.png)
 
-One envelope for the whole voice, opened by every note and every key.
+One envelope for the whole voice, opened by every note and every key (or, on PAIRS, one for each sequencer's pair).
 
 | Knob | Setting | Range |
 |---|---|---|
 | K1 | **VCA**: what the envelope does | ENV, GATE, DRONE, LEGATO |
-| K2 | **ATTACK** | 0 (2 ms, never a click) to 100 (over a second) |
+| K2 | **ATTACK** | 0 (2 ms, never a click) to 100 (about four seconds: a slow swell); up to 70 about a sixth of a second |
 | K3 | **DECAY** (and the release) | 0 (15 ms) to 100 (about four seconds) |
+| K4 | **VOICES** | ONE, PAIRS |
+
+**VOICES.** **ONE**: all four oscillators through the one envelope and the one filter, as one tangled instrument (FIZZ
+and BLOOM roll this). **PAIRS**: each sequencer's two oscillators through an envelope, a filter and a FILTER ENV of
+their own, all set by these same knobs; each opened only by its own sequencer's notes, so the two ring out and overlap
+(SWAMP and TEMPLE roll this: the chords keep sounding under the lead). An oscillator neither sequencer plays goes with
+the first's.
 
 - **ENV**: each note an attack, then a decay to silence, however long the note.
 - **GATE**: each note an attack, held while the note lasts (the step's gate, or while you hold a key), then released
@@ -402,7 +414,7 @@ shapes each note.
 
 | Knob | Setting | Range |
 |---|---|---|
-| K1 | **ATTACK**: how quickly it opens | 0 (2 ms: a snap) to 100 (over a second: a slow swell) |
+| K1 | **ATTACK**: how quickly it opens | 0 (2 ms: a snap) to 100 (about four seconds: a slow swell) |
 | K2 | **DECAY**: how quickly it closes again | 0 (15 ms: a blip) to 100 (about four seconds) |
 | K3 | **SQUELCH**: how far it opens | 0 (no sweep) to 100 |
 | K4 | **KEY**: how far the note's pitch opens the filter | 0 (every note the same) to 100 (a full octave for each octave) |
@@ -586,8 +598,8 @@ What REC deals. Each is made to sit with one of Expectation Reality's, at its te
 |---|---|---|---|
 | **FIZZ** | BRAINDANCE | 140 | FM, SYNC, BITS, PING, sines and folds; GLITCH, RATCHET, TURING, PROB, LIFE and MUTANT; quick 1/16 and 1/32 steps on odd lengths; three to six cables, FM and PM mostly; random LFOs, fast ones too; short notes |
 | **BLOOM** | FLOORS | 130 | ANALOG squelch, FM, FOLD, PING and SUB; ACID, EUCLID, ARP and TURING; the first sequencer holding the bar (16 or 8 steps), the second on an odd length against it; three to five cables, into SHAPE and the filter; slow sweeping LFOs; SQUELCH and RESO up |
-| **TEMPLE** | CLOUDS | 65 | always **DRONE** (the voice open, the filter envelope shaping each note); sines, folds, FM, strings, pings and voices; BOUNCE, CHIMES, ORBITS, LORENZ and PHASE; slow steps; two to four cables; slow wandering LFOs; long rings |
-| **SWAMP** | IMPLODE | 85 | FM, VOICE, ANALOG and SUB; MARKOV, MELODY, MUTANT and DRUNK; swung; three to five cables; wandering LFOs; warm drive and lo-fi |
+| **TEMPLE** | CLOUDS | 65 | slow, harmonious, meditative drones: always **DRONE**, VOICES **PAIRS**; sines, gentle folds, soft FM and vowels (a string, a ping or KEYS now and then; one roll in ten a quiet breath of noise an octave down); both sequencers **FALL** on the home chord's notes, quarter-note steps on long loops; the filter envelope swelling each note in over half a second to a few seconds; no pitch movement (no glides, no LFO or lane on a pitch), smooth LFOs only, half of them off; consonant scales; harmonic ratios only, no ring or sync; clean |
+| **SWAMP** | IMPLODE | 85 | lo-fi hip hop, VOICES **PAIRS**, GATE or LEGATO, two ways: **KEYS** (the first sequencer's CHORDS on KEYS over a SUB bass, LOW CUT 90 Hz; the second a Moog-ish saw lead with a little glide, a second saw or a bell above it) or **two-note chords** (no KEYS: the CHORDS and a slow melody each on HARMONY, a soft FM electric piano or sines, warm saws, vowels or sines); minor or dorian; heavily swung; tape lo-fi, a warm tape drive, glue compression; slow, gentle LFOs |
 
 Choosing a personality changes what the **next** REC deals; the patch playing stays. Stopped, it brings its tempo.
 
@@ -820,6 +832,11 @@ Wild doesn't mean unusable. Bubble Gardens keeps itself in hand:
   rather than switching when LOW PASS opens fully or HIGH PASS comes in (an LFO or DRIFT crossing that line).
 - **Aliasing and rumble.** The harsh edges (SYNC's, BITS') are softened, the very top rolled off gently, a DC blocker
   takes out any offset the drive curves and tangles make (even with LOW CUT off), and LOW CUT the lows.
+- **A balanced mix.** Every type is matched in loudness, and each roll's levels are dealt as measured against pink
+  noise and each other over eighty rolls: no oscillator buries the others (the struck ones, dying away, dealt louder;
+  under a drone the held ones quieter). And the balance: the mix's lows (125-500 Hz) and highs (1-4 kHz) are weighed
+  over a few seconds and the whole tilted round 700 Hz toward a pink balance, up to 9 dB, slowly: a dark roll lifted, a
+  harsh one calmed, each still itself.
 - **The processor.** The four oscillators, their cables and the filter run on one of the FM-1's two cores, the
   effects on the other. Tap HOME at home to see the load and whether anything dropped.
 

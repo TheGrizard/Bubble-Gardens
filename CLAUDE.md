@@ -82,6 +82,15 @@ effects) shared by all four oscillators: one voice.
   (FERAL gone; pers 4 read as FIZZ in settings_ok); each oscillator its own octave (-1..+2 shared, -1 to a hidden
   modulator); cables dealt at most 10 (`patch_cab_max`); DENSITY dealt 10-25; MOOD's tails x12 at either end; the
   leveller slower (peak held ~8 s, loudness over ~3 s, up over ~1.5 s) so sparse patches' notes don't hit the limiter.
+- v0.5 (the owner's): SWAMP lo-fi hip hop (`swamp_seqs`, `swamp_instrument`: KEYS + SUB + saw lead, or two-note chords on
+  HARMONY; gentle drive); TEMPLE slow harmonious drones (FALL on the home chord's notes, consonant scales, harmonic
+  ratios, no ring/sync, no glides or pitch LFOs, slow filter swells, DRONE); oscillator type KEYS (a 7th chord in the
+  scale, 8 sines a sample); sequencers CHORDS and FALL (`PatSpec.scale`); VOICES ONE / PAIRS (`Patch.vmode`,
+  `Engine.V[2]`: each sequencer's pair its own envelope, FILTER ENV and filter; ONE byte-identical to before); ATTACK
+  to ~4 s above 70 (`att_oct`); the pink-noise balance: levels dealt by measurement (/tmp/pk-style: 20 rolls a
+  personality, each oscillator alone RAW=1 vs the whole, 95th-percentile 400 ms loudness), TGAIN re-matched (KEYS,
+  STRING, BITS), the tilt (`TILT_T` -3, up to 9 dB round 700 Hz, ~3 s). A SWAMP patch is the heaviest: ~58 M a second
+  on PAIRS (bench FIZZ ~40 M).
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,
   cutoff) in Expectation Reality's groups; HOME + the bottom four white keys mute A-D.
 - Expectation Reality: LISTEN CH 10 (its kick 36/35 ducks, its snare 38/40 rolls the next note); NOTES OUT on three

@@ -36,3 +36,12 @@ turn K4 -60
 turn K4 5
 expect fattack 0
 expect keytrk 10
+tap ENV
+wait 200
+expect page 8
+turn K4 -3
+expect vmode 0
+turn K4 1
+expect vmode 1
+turn K4 5
+expect vmode 1

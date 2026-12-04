@@ -41,6 +41,7 @@ typedef struct {
     float note, note_t;                  /* the pitch now and where it's going (MIDI, gliding) */
     int deg; float glide_k;              /* its scale degree (an LFO's stepped notes add to it) */
     float meter;
+    float kr[4], kp[4], kenv, kt; int kstrike;   /* KEYS: its chord's four tones (ratios to the note, phases), struck and fading */
     float pan_r, pan_rt;                 /* PANNING's MOVE: its random place now, and where it's going (each note anew) */
     uint32_t wp;                         /* the screen's: a steady phase at its pitch, to catch one cycle of its wave */
     float wb[BLK];                       /* (this sub-block's samples, for it) */
@@ -62,6 +63,17 @@ typedef struct {
     int last_deg; uint8_t thr;           /* the last note's degree; ACTIVITY's threshold */
     uint8_t poke;                        /* Expectation Reality's snare: the next note rolled */
 } SeqS;
+
+/* a voice: an envelope, a FILTER ENV and the filter (low-pass, high-pass, stereo), its own notes' (VOICES: one for all four,
+ * or one for each sequencer's pair, all set by the same knobs) */
+typedef struct {
+    float env, vel, vel_t; int stage;    /* (stage: 0 rest, 1 attack, 2 decay or held, 3 release); its velocity, glided */
+    float fenv, fkey; int fstage;        /* FILTER ENV (fkey: the note's push) */
+    uint32_t off_tick; int off_on;       /* its gate's end */
+    uint32_t on_tick; int on_set, on_tie;   /* its last note's start (notes starting together are one note) */
+    float lpf, lpf_d, hpf, hpf_d, sq;    /* its cutoffs (following its own notes), its SQUELCH */
+    float llp[2], lbp[2], hlp[2], hbp[2];
+} Voice;
 
 typedef struct Engine Engine;
 struct Engine {
@@ -92,18 +104,17 @@ struct Engine {
     float tp_amt, tp_wow, tp_flut, tp_d;
     float tp_lp[2];
     float dc_x[2], dc_y[2];              /* the DC blocker, before LOW CUT (which can be OFF) */
+    float tl_m[4], tl_elo, tl_ehi, tl_db, tl_s[2];   /* the balance: the mix's 125-500 Hz and 1-4 kHz weighed, the mix tilted
+                                          * round 700 Hz toward a pink balance (see engine_block_mix) */
     Svf lc[4]; float lc_hz;              /* LOW CUT: the garden kept off the kick's floor (24 dB: two stages a side) */
     float top[2];                        /* the top's gentle slope */
     float duck, duck_g;                  /* Expectation Reality's kick: its dip */
     float lev_ss, lev_g, lev_pk;         /* the leveller: the loudness, its gain, the recent peak */
     /* the voice: one filter, one envelope */
-    float env, vel, att_k, dec_k; int stage;   /* (stage: 0 rest, 1 attack, 2 decay or held, 3 release) */
-    uint32_t on_tick; int on_set, on_tie;   /* the last note's start (notes starting together are one note) */
-    float vel_t;                         /* the note's velocity, glided to a sample at a time (never a jump in level) */
-    float fenv, fatt_k, fdec_k, fkey; int fstage;   /* FILTER ENV: the low-pass's own (KEY: how far the pitch opens it) */
+    float att_k, dec_k, fatt_k, fdec_k;  /* the envelopes' rates (ENVELOPE's and FILTER ENV's, MOOD's), shared */
+    Voice V[2]; int nv, grp[NSRC];       /* the voices: one (VOICES ONE) or each sequencer's pair's (PAIRS); each oscillator's */
     float qv[NSEQ], qv_s[NSEQ];          /* each sequencer's melody now (and slid), -1..1: SEQ 1, SEQ 2 as LFO shapes */
-    uint32_t off_tick; uint8_t off_on;   /* when the last note's gate ends (GATE: released then) */
-    float lpf, lpf_d, hpf, hpf_d, lpq, sq, llp[2], lbp[2], hlp[2], hbp[2]; int lp_open, hp_on; float lp_ow, hp_w;
+    float lpq; int lp_open, hp_on; float lp_ow, hp_w;   /* the filters' resonance and their fading in and out, shared */
     float l_lp, l_hp, l_reso, rnd_lp; Drift df;  /* the LFOs', lanes' and DRIFT's on the cutoffs and resonance */
     Drift dfx[3]; float fx_dr[3];        /* DRIFT: the effects' amounts (DRIVE, LO-FI, COMP) morphing (1: as set), for the
                                           * effects' core */

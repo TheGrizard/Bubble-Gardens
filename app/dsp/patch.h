@@ -32,6 +32,7 @@ enum {
     T_BUBBLE,   /* a sine whose pitch sweeps at each note: SHAPE falling .. rising (a bubble in water) */
     T_VOICE,    /* a pulse through two formants: SHAPE the vowel (gurgling when they move) */
     T_BITS,     /* a square crushed: fewer samples, fewer bits: SHAPE the rate down (chirps and aliases) */
+    T_KEYS,     /* an electric piano's 7th chord in the scale from one note, struck and fading: SHAPE its bark */
     NUM_TYPES
 };
 extern const char *const TYPE_NAME[NUM_TYPES];
@@ -51,7 +52,8 @@ extern const char *const KIND_NAME[NKINDS];
 #define DST_LEVEL (DST_PAN + NSRC)
 #define NLDST (DST_LEVEL + NSRC)          /* an LFO's or a lane's 31 */
 
-enum { V_ENV, V_GATE, V_DRONE, V_LEGATO, NUM_VCA };   /* LEGATO: as GATE, but a note while one sounds doesn't restart it */        /* ENV's VCA: a note's envelope, held as long as the note, always on */
+enum { V_ENV, V_GATE, V_DRONE, V_LEGATO, NUM_VCA };
+enum { VM_ONE, VM_PAIRS, NUM_VMODES };   /* LEGATO: as GATE, but a note while one sounds doesn't restart it */        /* ENV's VCA: a note's envelope, held as long as the note, always on */
 extern const char *const VCA_NAME[NUM_VCA];
 #define NUM_RATIOS 12
 extern const char *const RATIO_NAME[NUM_RATIOS];
@@ -113,7 +115,9 @@ typedef struct {
     /* settings version 2 on (v0.3): */
     uint8_t drvtype, lofitype, cmptype, panning;   /* FX twice: DRIVE TYPE (TAPE, TUBE, FOLD, FUZZ, swept), LO-FI TYPE
                                           * (TAPE .. DIGITAL), COMP TYPE (GLUE .. PUMP), PANNING (0 SPREAD, 50 AS SET, 100 MOVING) */
-    uint8_t reserve[12];                 /* (room for what comes later: zero) */
+    uint8_t vmode;                       /* ENVELOPE's VOICES: 0 ONE (all four through one envelope and filter), 1 PAIRS (each
+                                          * sequencer's two through their own, set alike: ringing out over each other) */
+    uint8_t reserve[11];                 /* (room for what comes later: zero) */
 } Patch;
 #define PATCH_V1_SIZE (sizeof(Patch) - 16)   /* a patch as v0.1-0.2 saved it: all of this but the last 16 bytes */
 

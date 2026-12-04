@@ -62,7 +62,7 @@ static uint8_t *field(Patch *p, const char *k)
 {
 #define M(x) if (!strcmp(k, #x)) return &p->x;
     M(vca) M(attack) M(decay) M(squelch) M(lp) M(reso) M(hp) M(fattack) M(fdecay) M(keytrk) M(drive) M(lofi) M(comp)
-    M(width) M(drvtype) M(lofitype) M(cmptype) M(panning) M(lowcut) M(mood) M(drift) M(tangle) M(chaos) M(flow)
+    M(width) M(drvtype) M(lofitype) M(cmptype) M(panning) M(lowcut) M(mood) M(drift) M(tangle) M(chaos) M(flow) M(vmode)
 #undef M
     return 0;
 }
@@ -145,6 +145,7 @@ static void start(void)
 int main(int argc, char **argv)
 {
     if (getenv("CAP")) patch_cab_max = atoi(getenv("CAP"));   /* (the cables' greatest dealt AMOUNT) */
+    if (getenv("RAW")) { extern int engine_raw; engine_raw = 1; }   /* (RAW=1: the leveller off, for measuring levels) */
     dsp_init();
     if (argc < 2) { fprintf(stderr, "render SEED|default|types|bench ...\n"); return 1; }
     if (getenv("KICKS")) load_kicks(getenv("KICKS"));

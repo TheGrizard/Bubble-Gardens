@@ -6,7 +6,7 @@
 
 const char *const GEN_NAME[NUM_GENS] = {
     "EUCLID", "TURING", "MARKOV", "LORENZ", "BOUNCE", "ORBITS", "LIFE", "CHIMES", "PHASE", "DRUNK", "MELODY",
-    "ACID", "ARP", "PROB", "RATCHET", "GLITCH", "MUTANT"
+    "ACID", "ARP", "PROB", "RATCHET", "GLITCH", "MUTANT", "CHORDS", "FALL"
 };
 const char *const RATE_NAME[NUM_RATES] = { "1/4", "1/4T", "1/8", "3/16", "1/8T", "1/16", "1/16T", "1/32" };
 const uint8_t RATE_TICKS[NUM_RATES] = { 96, 64, 48, 36, 32, 24, 16, 12 };
@@ -362,6 +362,47 @@ static void gen_mutant(Pattern *pt, Rng *r, int range, int sn, float dens)
     }
 }
 
+/* CHORDS: a progression of two or four chords across the loop (a chord a bar at 1/4 steps on sixteen), each held to
+ * the next; now and then a quieter comp on the bar's off-beat. Its degrees are the chords' roots: KEYS plays each
+ * one's 7th chord in the scale */
+static void gen_chords(Pattern *pt, Rng *r, int range, int sn, float dens)
+{
+    static const int8_t PROG[6][4] = { { 0, 5, 3, 4 }, { 0, 3, 5, 4 }, { 0, 3, 0, 4 }, { 3, 4, 0, 0 }, { 0, 5, 1, 4 }, { 0, 2, 5, 3 } };
+    const int8_t *pg = PROG[rng_int(r, 6)];
+    int nch = pt->len >= 12 ? 4 : 2, seg = pt->len / nch; if (seg < 1) seg = 1;
+    for (int c = 0; c < nch; c++) {
+        int i0 = c * seg; if (i0 >= pt->len) break;
+        int d = pg[c] % (sn ? sn : 7); if (d >= range) d %= range;
+        put(pt, i0, d, 0.72f + 0.12f * rng_f(r), (float)seg, rng_f(r), range);
+        int off = i0 + seg / 2 + (seg >= 4 ? 1 : 0);   /* (the comp: on the bar's off-beat, quieter, short) */
+        if (off < i0 + seg && off < pt->len && rng_chance(r, 0.25f + 0.5f * dens)) put(pt, off, d, 0.45f, 0.75f, rng_f(r), range);
+    }
+}
+
+/* FALL: a few long notes, soft, drifting down the scale a step or two at a time, each held to the next (three to six steps
+ * apart, closer as DENSITY turns up); at the bottom the next leaf falls from near the top */
+static void gen_fall(Pattern *pt, Rng *r, int range, int sn, float dens, int scale)
+{
+    /* (only the home chord's notes: the root, its third, its fifth (a suspended scale's fourth where it has no third),
+     * through the range: whatever two notes sound together, they agree) */
+    const Scale *sc = &SCALES[scale % NUM_SCALES];
+    int tones[16], nt = 0, has3 = 0;
+    for (int d = 0; d < range && d < 16; d++) { int st = sc->st[d % sn]; has3 |= st == 3 || st == 4; }
+    for (int d = 0; d < range && nt < 16; d++) {
+        int st = sc->st[d % sn];
+        if (st == 0 || st == 3 || st == 4 || st == 7 || (!has3 && st == 5)) tones[nt++] = d;
+    }
+    if (nt == 0) tones[nt++] = 0;
+    int gap = 3 + (int)((1.0f - dens) * 3.0f), at = rng_int(r, 2), k = nt - 1 - rng_int(r, nt > 1 ? 2 : 1);
+    while (at < pt->len) {
+        int g = gap + rng_int(r, 3);
+        put(pt, at, tones[k], 0.45f + 0.25f * rng_f(r), (float)g, rng_f(r), range);
+        k -= 1 + (rng_chance(r, 0.25f) ? 1 : 0);
+        if (k < 0) k = nt - 1 - rng_int(r, nt > 2 ? 3 : 1);
+        at += g;
+    }
+}
+
 void pattern_write(Pattern *pt, const PatSpec *ps, int scale_n, uint32_t seed)
 {
     memset(pt, 0, sizeof *pt);
@@ -384,6 +425,8 @@ void pattern_write(Pattern *pt, const PatSpec *ps, int scale_n, uint32_t seed)
         case G_PROB: gen_prob(pt, &r, range, sn, dens); break;
         case G_RATCHET: gen_ratchet(pt, &r, range, sn, dens); break;
         case G_GLITCH: gen_glitch(pt, &r, range, sn, dens); break;
+        case G_CHORDS: gen_chords(pt, &r, range, sn, dens); break;
+        case G_FALL: gen_fall(pt, &r, range, sn, dens, ps->scale); break;
         default: gen_mutant(pt, &r, range, sn, dens); break;
     }
     /* never silent: at least one note (two, a pattern of six or more), the first on the downbeat */
@@ -394,7 +437,7 @@ void pattern_write(Pattern *pt, const PatSpec *ps, int scale_n, uint32_t seed)
     for (int i = 0; i < pt->len; i++) {
         Step *st = &pt->s[i];
         if (st->lvl) { last = st->deg; continue; }
-        if (!rng_chance(&r, 0.3f + 0.35f * dens)) continue;
+        if (ps->gen == G_FALL || !rng_chance(&r, 0.3f + 0.35f * dens)) continue;   /* (FALL: none, only its chord's notes) */
         st->deg = (int8_t)clampi(last + rng_int(&r, 5) - 2, 0, range - 1);
         st->vel = (uint8_t)(34 + rng_int(&r, 36)); st->gate = (uint8_t)(2 + rng_int(&r, 3)); st->rat = 1; st->prob = 100;
         st->mod = (uint8_t)rng_int(&r, 256); st->flags = 0;

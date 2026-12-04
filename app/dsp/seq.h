@@ -19,6 +19,8 @@ enum {
     G_RATCHET,  /* sparse notes, each rolled into a burst of two to four */
     G_GLITCH,   /* a cell of two to four steps stuttered and thrown: repeats, octave throws, sudden gaps */
     G_MUTANT,   /* a fragment of three to five notes, each time round a little mutated: moved, bent, displaced */
+    G_CHORDS,   /* a slow progression, one chord a bar (or two), held and now and then comped: for KEYS */
+    G_FALL,     /* a few long notes drifting down the scale like falling leaves, each held to the next: for drones */
     NUM_GENS
 };
 extern const char *const GEN_NAME[NUM_GENS];
@@ -50,6 +52,7 @@ typedef struct { Step s[MAXLEN]; uint8_t len, rate; } Pattern;
 typedef struct {
     uint8_t gen, len, density, rate;     /* SEQ: TYPE, LENGTH, DENSITY (0..100), RATE */
     uint8_t range;                       /* degrees its notes span (3..14) */
+    uint8_t scale;                       /* the scale (FALL keeps to its chord's notes) */
 } PatSpec;
 
 void pattern_write(Pattern *pt, const PatSpec *ps, int scale_n, uint32_t seed);
