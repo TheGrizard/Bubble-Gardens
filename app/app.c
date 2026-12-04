@@ -98,7 +98,9 @@ static void settings_load(void)
             memset(&old, 0, sizeof old);
             memcpy(&old, raw + __builtin_offsetof(settings_t, cur) + (uint32_t)i * (uint32_t)PATCH_V1_SIZE, PATCH_V1_SIZE);
             patch_bring(&old);
-            if (i == 0) set.cur = old; else set.saved[i - 1] = old;
+            if (i == 0) { old.activity = 0; old.evolve = 0; old.drift = 10; set.cur = old; }   /* (the patch playing: v0.3's
+                                                  * start, sparse, steady, a little drift; the saved ones keep theirs) */
+            else set.saved[i - 1] = old;
         }
         set.ver = SET_VER;
         store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;

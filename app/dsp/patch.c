@@ -376,7 +376,7 @@ int patch_ncables(const Patch *p) { int n = 0; for (int i = 0; i < NCAB; i++) n 
 void patch_default(Patch *p)
 {
     memset(p, 0, sizeof *p);
-    p->mood = 50; p->activity = 50; p->evolve = 20; p->drift = 25;   /* (MOOD at 12: the patch as set) */
+    p->mood = 50; p->activity = 0; p->evolve = 0; p->drift = 10;   /* (MOOD at 12: the patch as set; sparse; steady; a little drift) */
     p->link = 50; p->tangle = 60; p->flow = 50; p->chaos = 10;
     p->tempo = 100 - 40; p->pers = PERS_FIZZ; p->lowcut = 3; p->width = 70;
     patch_roll(p, 0xB0BB1E5u, 1);

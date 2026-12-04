@@ -86,7 +86,8 @@ You can also try it without an FM-1 in the [browser emulator](../emu/).
 
 ## 3. The first five minutes
 
-1. **Listen.** It starts playing a patch, at 100 BPM. Turn **K1 to K4**: the four oscillators' levels.
+1. **Listen.** It starts playing a patch, at 100 BPM, simply: MOOD at 12 o'clock (the patch as set), ACTIVITY and
+   EVOLVE at 0 (only the strongest notes, looping), a little DRIFT. Turn them up as you go (GLO). Turn **K1 to K4**: the four oscillators' levels.
 2. **Hold HOME and turn K1 to K4**: each oscillator up or down an octave. A lower one growls into the others; a higher
    one sparkles and bites.
 3. **Press REC.** At the next two-bar line a new instrument comes in, playing a new piece. Press it a few times: some
