@@ -93,8 +93,9 @@ You can also try it without an FM-1 in the [browser emulator](../emu/).
    rolls are gentle, a few cables; some are tangled and alien.
 4. **Hold REC** for a second: the same instrument plays new sequences. **Hold SEL and press REC**: the same sequences
    on a new instrument. **Hold HOME and press REC**: the same instrument, rewired.
-5. **Press GLO** and turn **K4 (DRIFT)** up: the patch comes loose, pitches wobbling, the cables tangling and
-   untangling by themselves.
+5. **Press GLO** and turn **K4 (DRIFT)** up: the four oscillators start fading in and out and wandering round the
+   stereo, their sounds morphing. Turn **K3 (EVOLVE)** up too: the sequences rewrite themselves and the balance
+   shifts every few bars.
 6. **Press LFO** to see the patch: the four oscillators round the filter, the cables between them.
 7. **Play the white keys**: the whole voice, in the scale, over the sequencers.
 8. **SAVE** a patch you like. Stop with **PLAY** before switching off, and wait a few seconds: it keeps your settings.
@@ -367,7 +368,7 @@ One envelope for the whole voice, opened by every note and every key.
   ago) doesn't start again: no new attack and no new filter envelope, just the new pitch. Runs of notes flow as one
   phrase; a rest starts the next one fresh.
 
-MOOD stretches ATTACK and DECAY (longer to the left, shorter to the right). Each note opens the envelope from wherever
+MOOD lengthens ATTACK and DECAY either side of 12 o'clock (at 12, as set). Each note opens the envelope from wherever
 it is, never from silence with a jump, and a new note's loudness glides in rather than jumping, so nothing clicks.
 
 ### FILTER (ENV again)
@@ -408,7 +409,7 @@ shapes each note.
 - **KEY** moves the low-pass with the notes (at 50, half an octave for each octave, as Bubble Gardens always did; at 100
   it follows them exactly) and deepens the sweep for higher notes: high notes open brighter, low ones stay dark.
 - **Harder notes** open it further too.
-- MOOD stretches ATTACK and DECAY, as the envelope's.
+- MOOD lengthens ATTACK and DECAY either side of 12 o'clock, as the envelope's.
 - On **LEGATO**, a tied note doesn't start it again: the sweep carries on through the phrase.
 
 ## 10. FX: the effects
@@ -485,8 +486,8 @@ The matrix has **twelve slots**: six cables and six LFOs. Choose one with **K1 (
 or the voice's **LOW-PASS** or **HIGH-PASS** cutoff, at audio rate.
 
 A cable into **its own** oscillator is feedback (an FM or PM into itself: a sine grows a saw's edge, then noise); its
-depth is held back so it can't run away. **TANGLE** (MOTION, below) scales every cable together, and **DRIFT** makes
-their depths wander.
+depth is held back so it can't run away. **TANGLE** (MOTION, below) scales every cable together and makes
+their depths wander, tangling and untangling by themselves.
 
 **An LFO's destinations** (TO): any oscillator's **FM**, **PM**, **SHAPE**, **RING** or **SYNC**, the **LOW-PASS**,
 **HIGH-PASS** or **RESONANCE**, any oscillator's **PAN** or **LEVEL**. What each does:
@@ -532,9 +533,9 @@ phase with the bars, and with Expectation Reality when they share a clock); or f
 | Knob | Setting | What it does |
 |---|---|---|
 | K1 | **LINK** | how much Expectation Reality steers it: the garden dipping under its kick (up to about 7 dB, back within an eighth), its snare rolling the next note into three |
-| K2 | **TANGLE** | how hard every cable bites: 0 untangled (four clean oscillators), 50 as dealt, 100 twice as deep |
+| K2 | **TANGLE** | how hard every cable bites: 0 untangled (four clean oscillators), 50 as dealt, 100 twice as deep; and the more you turn it up, the more each cable's depth wanders on its own, tangling and untangling by itself |
 | K3 | **FLOW** | how much the LFOs move things: 0 still, 50 as dealt, 100 twice |
-| K4 | **CHAOS** | at random, on every step: skipped notes, rolls of two to four, octave throws, a note played again, a stray note from the scale |
+| K4 | **CHAOS** | at random, on every step: skipped notes, rolls of two to four, octave throws, a note played again, a stray note from the scale; and the patch destabilised, like an old modular warming up: each oscillator's pitch wandering on its own (a few cents, up to most of a semitone at 100), the timing loosened |
 
 TANGLE is the fastest way to hear what the cables do: turn it to 0 and back.
 
@@ -548,10 +549,14 @@ The same four as After Images and Expectation Reality:
 
 | Knob | Macro | Left | Right |
 |---|---|---|---|
-| K1 | **MOOD** | dark, long, soft: the filter lower, the envelope slower | bright, short, squelchy: the filter higher, the envelope quicker, SQUELCH stronger |
+| K1 | **MOOD** | dark and blurred: the filter lower, softer attacks, longer tails | bright and blurred: the filter higher, SQUELCH stronger, softer attacks, longer tails |
 | K2 | **ACTIVITY** | only each sequence's strongest notes (0) | every ghost (100); 50 plays them as written |
-| K3 | **EVOLVE** | the sequences loop exactly (0) | they rewrite themselves (below) |
-| K4 | **DRIFT** | everything steady (0) | the patch come loose (below) |
+| K3 | **EVOLVE** | the sequences loop exactly, the balance as set (0) | the sequences rewrite themselves, the balance shifts in sections (below) |
+| K4 | **DRIFT** | everything as you set it (0) | the ambient mixer: the sound always drifting (below) |
+
+**MOOD.** At **12 o'clock** the patch is exactly as set. Turned either way the notes lengthen (softer attacks, longer
+DECAY, and the filter envelope's too), so they blur together; to the left the sound gets darker (the low-pass
+lower), to the right brighter (the low-pass higher, SQUELCH deeper).
 
 **EVOLVE.** Turned up, each sequence rewrites itself at its loop's end, now and then (more often as you turn it up),
 a note at a time: moved a step or two, a note growing from a ghost or fading into one, a roll added or taken away,
@@ -559,9 +564,15 @@ an octave thrown, two steps swapped, a slide. **Past 25** the steps' own chances
 60** each sequencer wanders a degree or two up or down the scale, and back. SAVE keeps the rewrites: a saved patch
 comes back exactly as it had become.
 
-**DRIFT.** The patch destabilised, like an old modular warming up: each oscillator's pitch wanders on its own (a few
-cents, up to most of a semitone at 100), each timbre sways, the filter breathes, and **every cable's depth wanders on
-its own**, so the patch tangles and untangles by itself. A little of it loosens the timing too.
+EVOLVE also moves **the balance in sections**, as After Images' does: every two bars, now and then (more often as you
+turn it up), one of the heard oscillators drops out, comes back in, or moves to a new level, gliding there over a couple
+of seconds. Never all of them out at once; at 0 they all come back as set. (Hidden modulators keep working throughout.)
+
+**DRIFT.** The ambient mixer, as After Images' is. Turned up, the four oscillators slowly fade in and out (each at its
+own pace, so they never move together, and never all away at once), wander round the stereo, and their timbres morph;
+the filter breathes, and the effects' amounts (DRIVE, LO-FI, COMP) morph too. The sound never quite settles. At 0
+everything stays as you set it. (What DRIFT did before v0.3 has moved: the cables tangling to TANGLE, the pitches
+wobbling and the timing loosening to CHAOS.)
 
 ### PERSONALITY (GLO twice)
 
@@ -808,7 +819,7 @@ Wild doesn't mean unusable. Bubble Gardens keeps itself in hand:
 - **Too quiet, or only one oscillator**: some rolls hide an oscillator as a modulator, or a sequence is sparse: turn
   ACTIVITY up, or press REC.
 - **Too harsh**: turn TANGLE down (MOTION), MOOD left, or the LOW PASS down.
-- **Too static**: turn DRIFT and EVOLVE up, or FLOW.
+- **Too static**: turn DRIFT and EVOLVE up, or FLOW, TANGLE or CHAOS.
 - **Following a clock and nothing plays**: with CLOCK IN it waits for the leader's Start.
 - **Expectation Reality isn't following the key**: on it, LISTEN on, LISTEN CH 1-4, FOLLOW on; on Bubble Gardens,
   NOTES OUT on, OUT CH 1-3.

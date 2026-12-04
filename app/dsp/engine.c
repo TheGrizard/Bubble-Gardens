@@ -61,12 +61,15 @@ void engine_init(Engine *e, Patch *p)
         S->noise = 0x1234567u * (uint32_t)(s + 1) | 1u; S->note = S->note_t = 60; S->glide_k = 1;
         S->mute_g = 1; S->ks_len = 100; S->l_lvl = 1;
         S->dp.len = 2.5f + 1.3f * (float)s; S->dt.len = 4.0f + 2.1f * (float)s;
+        S->dl.len = 7.0f + 2.3f * (float)s; S->dn.len = 5.0f + 1.9f * (float)s;   /* (each its own pace: they never move together) */
+        S->ev_g = S->ev_t = 1.0f;
     }
     for (int q = 0; q < NSEQ; q++) pattern_make(e, q);
     e->bpm = (float)(p->tempo + 40); e->rate = e->bpm * ((float)TPB / 60.0f) / SR;
     e->gov = 1.0f; e->lev_g = 1.0f; e->duck_g = 1.0f; e->midi_ch = 0;
     for (int i = 0; i < NCAB; i++) e->cw[i].len = 3.0f + 1.7f * (float)i;
-    e->df.len = 5.0f; e->lpf = 0.3f; e->hpf = 0.003f; e->lpq = 1.0f;
+    e->df.len = 5.0f; for (int k = 0; k < 3; k++) { e->dfx[k].len = 9.0f + 3.1f * (float)k; e->fx_dr[k] = 1.0f; }
+    e->ev_sec = -1; e->lpf = 0.3f; e->hpf = 0.003f; e->lpq = 1.0f;
     for (int c = 0; c < 4; c++) svf_set(&e->lc[c], 120.0f, c & 1 ? 1.31f : 0.54f);   /* (LOW CUT: 24 dB an octave, two stages) */
     e->lc_hz = 120.0f; e->cmp_g = 1.0f;
 }
@@ -174,7 +177,7 @@ static void deal_step(Engine *e, int q, uint32_t t)
     int i = (Q->pos % len + len) % len;
     if (pu == PU_FREEZE) i = (e->frozen_pos[q] % len + len) % len;
     const Step *st = &Q->pat.s[i];
-    float E = (float)p->evolve * 0.01f, C = (float)p->chaos * 0.01f, W = (float)p->drift * 0.003f, L = (float)p->link * 0.01f;   /* (DRIFT
+    float E = (float)p->evolve * 0.01f, C = (float)p->chaos * 0.01f, W = (float)p->chaos * 0.003f, L = (float)p->link * 0.01f;   /* (CHAOS
                                                   * loosens the time a little too) */
     Q->lane_t = (float)st->mod / 127.5f - 1.0f;
     /* the loop's end: EVOLVE's rewrites (kept: SAVE keeps how far it got), and past 60 the pair wandering a degree */
@@ -362,27 +365,39 @@ static void start_note(Engine *e, const Ev *v)
     if (p->panning > 50) S->pan_rt = rng_bi(&e->rng) * 0.5f;   /* (PANNING's MOVE: a new place, up to all the way across) */
     /* LEGATO: a note while one still sounds (held, or let go less than a sixteenth ago) ties to it: no new attack,
      * nor filter envelope; DRONE: never an attack (the voice always open), the filter envelope still each note's */
-    int tie = p->vca == V_LEGATO && e->stage && (e->stage < 3 || (int32_t)(v->tick - e->off_tick) < (int32_t)(TPB / 4));
-    int slide = ((v->flags & SF_SLIDE) && e->stage && e->stage < 3) || tie;
+    /* (notes starting together, a step's two oscillators, are one note: never tied to each other) */
+    int together = e->on_set && v->tick == e->on_tick;
+    int tie = p->vca == V_LEGATO && e->stage && (e->stage < 3 || (int32_t)(v->tick - e->off_tick) < (int32_t)(TPB / 4)) && !together;
+    int slide = ((v->flags & SF_SLIDE) && e->stage && e->stage < 3 && !together) || tie;
+    if (!together || !e->on_tie) { e->on_tick = v->tick; e->on_set = 1; e->on_tie = slide; }
+    if (together && !e->on_tie) slide = 0;      /* (its partner opened the envelope: this one with it) */
+    if (together && e->on_tie) slide = 1;
     float gl = (float)sp->glide * 0.01f;
     if (slide) S->glide_k = 0.25f;               /* (a slide: a few milliseconds) */
     else if (gl > 0.0f) S->glide_k = clampf(1.0f - fm_expf(-1.0f / (gl * gl * 0.4f * SR / (float)BLK + 1.0f)), 0.002f, 1.0f);
     else { S->glide_k = 1.0f; S->note = S->note_t; }
+    float v1 = 0.35f + 0.65f * vel;
     if (!slide && !e->mute[s]) {
-        float v1 = 0.35f + 0.65f * vel;
         if (p->vca != V_DRONE) e->stage = 1;    /* the one envelope, from wherever it is */
         e->vel_t = p->vca == V_DRONE ? 0.85f : v1;   /* (a drone: one level; the velocity in the filter envelope) */
         if (e->env < 0.02f) e->vel = e->vel_t;    /* (from silence: at once, the attack's own) */
         e->fstage = 1; e->fkey = 0.6f + 0.4f * vel;   /* FILTER ENV, from wherever it is; harder notes open it further */
+    }
+    if (!e->mute[s]) {                           /* the struck types struck by every note, a tied or slid one too (a string's
+                                                  * pitch is its line's length: a new note needs a new pluck) */
         float f = src_freq(p, s, S->note_t);
         switch (sp->type) {
         case T_STRING: {                         /* plucked: the line filled with a burst, brighter as SHAPE turns up */
             float len = SR / f; while (len > (float)(KS_MAX - 2)) len *= 0.5f;
             S->ks_len = (int)len; S->ks_frac = len - (float)S->ks_len;
             float b = 0.15f + 0.8f * (float)sp->shape * 0.01f, z = 0;
-            for (int k = 0; k <= S->ks_len + 1; k++) {
+            const int n = S->ks_len + 2, tw = n / 3 > 64 ? 64 : n / 3 + 1;   /* (~1.5 ms: a declick, the pluck still a pluck) */
+            for (int k = 0; k < n; k++) {         /* (blended in at both ends of the line: the old string meets the new
+                                                  * pluck smoothly wherever it's being read, never a step) */
                 int at = S->ks_pos - 1 - k; if (at < 0) at += KS_MAX;
-                z += b * (noise_bi(&S->noise) - z); S->ks[at] = to16(z * 1.6f * v1 + from16(S->ks[at]) * 0.3f);
+                z += b * (noise_bi(&S->noise) - z);
+                float old = from16(S->ks[at]), w = fm_minf(1.0f, fm_minf((float)(k + 1), (float)(n - k)) / (float)tw);
+                S->ks[at] = to16(old + (z * 1.6f * v1 + old * 0.3f - old) * w);
             }
             break;
         }
@@ -451,22 +466,59 @@ static void mod_to(Engine *e, int to, float v, float d, int stepped, float hz)
     else e->S[(to - DST_LEVEL) % NSRC].l_lvl *= 1.0f - fm_minf(1.0f, d) * (0.5f - 0.5f * v);
 }
 
+static int first_heard(const Patch *p) { for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0) return s; return 0; }
+
 static void control_mods(Engine *e, float beat, float dts)
 {
     const Patch *p = e->p;
     for (int s = 0; s < NSRC; s++) { Src *S = &e->S[s]; S->l_semi = S->l_shp = S->l_pan = 0; S->l_amp = S->l_lvl = 1; S->l_deg = 0; }
     e->l_lp = e->l_hp = e->l_reso = 0;
-    /* DRIFT: the patch destabilised. Each oscillator's pitch wandering on its own (a few cents, to most of a semitone at
-     * the top) and its timbre swaying, the filter breathing; the cables' depths wander in engine_block_patch */
-    float D = (float)p->drift * 0.01f;
-    if (D > 0.0f) {
+    /* DRIFT, the mixer (After Images'): the four fading in and out (each at its own pace, never all at once), wandering
+     * round the stereo, their timbres and the filter morphing, the effects' amounts too; at 0 everything as set */
+    float D = (float)p->drift * 0.01f, C = (float)p->chaos * 0.01f;
+    {
+        int heard = 0; for (int s = 0; s < NSRC; s++) heard += p->s[s].level > 0;
         for (int s = 0; s < NSRC; s++) {
             Src *S = &e->S[s];
-            float w = drift_step(&S->dp, &e->rng, dts), w2 = drift_step(&S->dt, &e->rng, dts);
-            S->l_semi += w * D * (0.06f + 0.55f * D * D);
-            S->l_shp += w2 * D * 0.25f;
+            float wl = drift_step(&S->dl, &e->rng, dts), wn = drift_step(&S->dn, &e->rng, dts), wt = drift_step(&S->dt, &e->rng, dts);
+            if (D > 0.0f) {
+                /* (a fade: from as set down to nearly out, the more DRIFT the deeper; the first heard one never below
+                 * half, so it never all fades away) */
+                float out = clamp01(0.55f + 0.9f * wl) * D * (s == first_heard(p) && heard > 0 ? 0.5f : 0.95f);
+                S->l_lvl *= 1.0f - out;
+                S->l_pan += wn * D * 0.4f;
+                S->l_shp += wt * D * 0.3f;
+            }
+            /* CHAOS: each pitch wandering on its own (a few cents, to most of a semitone at the top) */
+            float w = drift_step(&S->dp, &e->rng, dts);
+            if (C > 0.0f) S->l_semi += w * C * (0.06f + 0.55f * C * C);
+            /* EVOLVE's sections: each level glided to its section's over ~2 s */
+            S->ev_g += (S->ev_t - S->ev_g) * (dts * 0.6f);
+            S->l_lvl *= S->ev_g;
         }
-        e->l_lp += drift_step(&e->df, &e->rng, dts) * D * 0.8f;
+        float bf = drift_step(&e->df, &e->rng, dts);
+        if (D > 0.0f) e->l_lp += bf * D * 0.8f;
+        for (int k = 0; k < 3; k++) { float v = drift_step(&e->dfx[k], &e->rng, dts); e->fx_dr[k] = clampf(1.0f + v * D * 0.7f, 0.0f, 2.0f); }
+    }
+    /* EVOLVE: past the patterns' rewrites, the balance in sections: every two bars, now and then, an oscillator drops out,
+     * comes back or moves to a new level (never all of them out); at 0 all back as set */
+    {
+        float E = (float)p->evolve * 0.01f;
+        int sec = (int)(beat * 0.125f);
+        if (sec != e->ev_sec) {
+            e->ev_sec = sec;
+            if (E <= 0.0f) for (int s = 0; s < NSRC; s++) e->S[s].ev_t = 1.0f;
+            else if (rng_chance(&e->rng, 0.15f + 0.6f * E)) {
+                int cand[NSRC], nc = 0, outn = 0, heard = 0;
+                for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0) { cand[nc++] = s; heard++; if (e->S[s].ev_t < 0.2f) outn++; }
+                if (nc) {
+                    Src *S = &e->S[cand[rng_int(&e->rng, nc)]];
+                    if (S->ev_t < 0.2f) S->ev_t = 1.0f;                                   /* (out: back in) */
+                    else if (outn < heard - 1 && rng_chance(&e->rng, 0.3f + 0.4f * E)) S->ev_t = 0.0f;   /* (out, never the last) */
+                    else S->ev_t = 0.35f + 0.65f * rng_f(&e->rng);                         /* (a new level) */
+                }
+            }
+        }
     }
     float F = (float)p->flow * 0.02f;           /* FLOW: the LFOs' depth, 0 .. twice as dealt */
     for (int i = 0; i < NLFO; i++) {
@@ -526,10 +578,12 @@ static void control_src(Engine *e, int s)
 static void control_voice(Engine *e)
 {
     const Patch *p = e->p;
-    float m = (float)p->mood * 0.01f;
-    float ta = fm_maxf(0.002f, 0.0012f * fm_exp2f((float)p->attack * 0.01f * 10.0f + (0.5f - m) * 1.5f));   /* (2 ms at least:
-                                                  * never a click) */
-    float td = 0.015f * fm_exp2f((float)p->decay * 0.01f * 8.0f + (0.5f - m) * 2.6f);
+    /* MOOD: 12 o'clock the patch as set; to the left darker, to the right brighter (the low-pass, SQUELCH), and either way
+     * the notes longer either way, blurring together (softer attacks, longer DECAY, the filter envelope's too) */
+    float m = (float)p->mood * 0.01f, mo = fm_fabsf(m - 0.5f) * 2.0f;
+    float ta = fm_maxf(0.002f, 0.0012f * fm_exp2f((float)p->attack * 0.01f * 10.0f + mo * 1.2f));   /* (2 ms at
+                                                  * least: never a click) */
+    float td = 0.015f * fm_exp2f((float)p->decay * 0.01f * 8.0f + mo * 2.2f);
     e->att_k = 1.0f - fm_expf(-1.0f / (ta * SR));
     e->dec_k = fm_expf(-6.9f / (td * SR));
     float key = 0; int nk = 0;                   /* (the heard oscillators' pitch, for the cutoff to follow) */
@@ -538,8 +592,8 @@ static void control_voice(Engine *e)
     float lp = (float)p->lp * 0.01f, hp = (float)p->hp * 0.01f;
     float kt = (float)p->keytrk * 0.01f;        /* KEY: 0 none, 50 half an octave an octave (as before), 100 a full octave */
     float fc = 60.0f * fm_exp2f(lp * 8.0f + (key - 60.0f) * kt * (1.0f / 12.0f) + (m - 0.5f) * 2.5f + e->l_lp + e->rnd_lp);
-    float fta = fm_maxf(0.002f, 0.0012f * fm_exp2f((float)p->fattack * 0.01f * 10.0f + (0.5f - m) * 1.5f));
-    float ftd = 0.015f * fm_exp2f((float)p->fdecay * 0.01f * 8.0f + (0.5f - m) * 2.6f);
+    float fta = fm_maxf(0.002f, 0.0012f * fm_exp2f((float)p->fattack * 0.01f * 10.0f + mo * 1.2f));
+    float ftd = 0.015f * fm_exp2f((float)p->fdecay * 0.01f * 8.0f + mo * 2.2f);
     e->fatt_k = 1.0f - fm_expf(-1.0f / (fta * SR));
     e->fdec_k = fm_expf(-6.9f / (ftd * SR));
     float hc = 20.0f * fm_exp2f(hp * 7.0f + e->l_hp);
@@ -681,9 +735,10 @@ void engine_block_patch(Engine *e)
     for (int i = 0; i < NCAB; i++) {
         const Cable *c = &p->c[i];
         float want = c->on ? (float)c->amt * 0.01f * tg : 0.0f;
-        if (c->on && p->drift) {                 /* DRIFT: each cable's depth wandering, tangling and untangling by itself */
-            float D = (float)p->drift * 0.01f, v = drift_step(&e->cw[i], &e->rng, (float)n / SR);
-            want *= clampf(1.0f + v * D * 1.2f, 0.0f, 2.0f);
+        if (c->on && T > 0.0f) {                 /* TANGLE: each cable's depth wandering too, tangling and untangling by itself
+                                                  * (more as TANGLE turns up) */
+            float v = drift_step(&e->cw[i], &e->rng, (float)n / SR);
+            want *= clampf(1.0f + v * T * 0.8f, 0.0f, 2.0f);
         }
         if (c->on && c->to < DST_LP && c->from == c->to / NKINDS) want = fm_minf(want, 0.9f);   /* (into itself: feedback, held in) */
         float a0 = e->cab_lvl[i];
@@ -815,7 +870,8 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
     if (fm_fabsf(lc - e->lc_hz) > 0.5f) { e->lc_hz += (lc - e->lc_hz) * 0.2f; for (int c = 0; c < 4; c++) svf_set(&e->lc[c], e->lc_hz, c & 1 ? 1.31f : 0.54f); }
     float L = (float)p->link * 0.01f;
     float clean_t = e->clean ? 0.0f : 1.0f;      /* (USB AUDIO's OUTPUT CLEAN: the output's effects out) */
-    float drv_t = (float)p->drive * 0.01f, lofi_t = (float)p->lofi * 0.01f, cmp_t = (float)p->comp * 0.01f;
+    /* (DRIFT morphing the amounts a little, each its own pace) */
+    float drv_t = clamp01((float)p->drive * 0.01f * e->fx_dr[0]), lofi_t = clamp01((float)p->lofi * 0.01f * e->fx_dr[1]), cmp_t = clamp01((float)p->comp * 0.01f * e->fx_dr[2]);
     float dty_t = (float)p->drvtype * 0.03f, lty_t = (float)p->lofitype * 0.01f, cty_t = (float)p->cmptype * 0.01f;
     for (int sb = 0; sb < n / BLK; sb++) {
         float dk = 1.0f / (float)BLK;

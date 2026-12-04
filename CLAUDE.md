@@ -71,6 +71,13 @@ effects) shared by all four oscillators: one voice.
   (`app/tests/migrate.txt`). The output effects run as separate short passes over each 32 samples (one big loop spilled
   its registers: twice the cost). Measured: the voice ~38 M a second, the effects ~13 M as before, ~21 M at their
   heaviest (FOLD-FUZZ crossfade, tape and digital, PUMP).
+- v0.3 macros (the owner's): MOOD 12 o'clock = as set, either way longer (blurred: softer attack, longer DECAY and
+  filter DECAY), left darker, right brighter; EVOLVE = the pattern rewrites plus the balance in two-bar sections
+  (`ev_t`: an oscillator out, back or to a new level, never all out); DRIFT = After Images' ambient mixer (levels
+  fading `dl`, pans `dn`, timbres `dt`, the filter, the effects' amounts `fx_dr`); the old DRIFT moved: cable depth
+  wander to TANGLE, pitch wobble and loose timing to CHAOS. LEGATO: notes starting together (a step's two
+  oscillators, a key's four) are one note (`on_tick`); the struck types are struck on every note, tied or slid too;
+  a STRING's pluck blended in over ~1.5 ms.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,
   cutoff) in Expectation Reality's groups; HOME + the bottom four white keys mute A-D.
 - Expectation Reality: LISTEN CH 10 (its kick 36/35 ducks, its snare 38/40 rolls the next note); NOTES OUT on three

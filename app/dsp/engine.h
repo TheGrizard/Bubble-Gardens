@@ -48,7 +48,9 @@ typedef struct {
     float mute_g;                        /* muted: faded */
     float l_semi, l_shp, l_amp, l_pan, l_lvl; int l_deg;   /* the LFOs' and lanes' sum this control step */
     float sync_lfo;                      /* an LFO into its SYNC: its last value (a rising edge strikes it again) */
-    Drift dp, dt;                        /* DRIFT: its pitch's and timbre's wandering */
+    Drift dp, dt;                        /* its pitch's wandering (CHAOS), its timbre's (DRIFT) */
+    Drift dl, dn;                        /* DRIFT, the mixer: its level fading in and out, its place in the stereo */
+    float ev_g, ev_t;                    /* EVOLVE: its level in this section (0 out .. 1 as set), and where it's going */
 } Src;
 
 typedef struct {
@@ -96,12 +98,16 @@ struct Engine {
     float lev_ss, lev_g, lev_pk;         /* the leveller: the loudness, its gain, the recent peak */
     /* the voice: one filter, one envelope */
     float env, vel, att_k, dec_k; int stage;   /* (stage: 0 rest, 1 attack, 2 decay or held, 3 release) */
+    uint32_t on_tick; int on_set, on_tie;   /* the last note's start (notes starting together are one note) */
     float vel_t;                         /* the note's velocity, glided to a sample at a time (never a jump in level) */
     float fenv, fatt_k, fdec_k, fkey; int fstage;   /* FILTER ENV: the low-pass's own (KEY: how far the pitch opens it) */
     float qv[NSEQ], qv_s[NSEQ];          /* each sequencer's melody now (and slid), -1..1: SEQ 1, SEQ 2 as LFO shapes */
     uint32_t off_tick; uint8_t off_on;   /* when the last note's gate ends (GATE: released then) */
     float lpf, lpf_d, hpf, hpf_d, lpq, sq, llp[2], lbp[2], hlp[2], hbp[2]; int lp_open, hp_on; float lp_ow, hp_w;
     float l_lp, l_hp, l_reso, rnd_lp; Drift df;  /* the LFOs', lanes' and DRIFT's on the cutoffs and resonance */
+    Drift dfx[3]; float fx_dr[3];        /* DRIFT: the effects' amounts (DRIVE, LO-FI, COMP) morphing (1: as set), for the
+                                          * effects' core */
+    int ev_sec;                          /* EVOLVE: the two-bar section it last looked at */
     float lfo_now[NLFO];                 /* (the screen's) */
     Drift cw[NCAB];                      /* DRIFT: each cable's depth wandering */
     /* Expectation Reality heard */

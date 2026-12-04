@@ -68,7 +68,7 @@ expect page 16
 shot macros.png
 turn K4 5
 wait 200
-expect drift 50
+expect drift 35
 tap GLO
 wait 200
 expect page 17

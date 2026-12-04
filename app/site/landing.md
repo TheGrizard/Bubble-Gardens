@@ -22,6 +22,7 @@ different instrument playing a different piece. Made to play with
 - **One voice, shaped:** ENV, GATE, LEGATO or DRONE; a filter envelope opened further by higher notes.
 - **Effects with character:** tape, tube, wavefolder or fuzz drive; tape or digital lo-fi; glue or pump; a fixed spread
   or a random panner.
-- **DRIFT and TANGLE:** the patch coming loose, the cables biting harder.
+- **The macros:** MOOD (darker or brighter, blurring), ACTIVITY, EVOLVE (sequences and balance) and DRIFT (an ambient
+  mixer); TANGLE tangling the cables, CHAOS the pitches.
 - **With Expectation Reality:** in the middle the drums leave open, ducking under the kick, following one clock.
 - **The keys:** the voice played in the scale; randomisers on the black keys.

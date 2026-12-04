@@ -32,8 +32,10 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   110 Hz, or following either sequencer's melody) on one page, the patch drawn as cables above it.
 - **One voice, shaped.** One envelope (ENV, GATE, LEGATO, or DRONE: always open, even stopped) and a filter envelope
   wired to the low-pass, opened further by higher and harder notes (KEY).
-- **DRIFT and TANGLE.** DRIFT comes loose: pitches wobbling, cables tangling and untangling by themselves. TANGLE
-  sets how hard the cables bite. MOOD, ACTIVITY and EVOLVE as on its siblings.
+- **The macros, as on its siblings.** MOOD (12 o'clock as set, darker or brighter either way, the notes blurring
+  longer), ACTIVITY, EVOLVE (the sequences rewriting themselves, the balance shifting in sections) and DRIFT (After
+  Images' ambient mixer: the oscillators fading in and out, wandering round the stereo, morphing). TANGLE sets how hard
+  the cables bite and lets them tangle and untangle by themselves; CHAOS wobbles the pitches.
 - **Made for Expectation Reality.** It lives in the middle the drums leave open, ducks under its kick and answers its
   snare, sends the key's root for its FOLLOW, shares its tempos and personalities (FIZZ, BLOOM, SPORES, SWAMP with
   BRAINDANCE, FLOORS, CLOUDS, IMPLODE; and FERAL), and locks to its clock over USB, TRS or Bluetooth.
