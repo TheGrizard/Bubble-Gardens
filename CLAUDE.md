@@ -78,6 +78,10 @@ effects) shared by all four oscillators: one voice.
   wander to TANGLE, pitch wobble and loose timing to CHAOS. LEGATO: notes starting together (a step's two
   oscillators, a key's four) are one note (`on_tick`); the struck types are struck on every note, tied or slid too;
   a STRING's pluck blended in over ~1.5 ms.
+- v0.4 (the owner's, after the device): four personalities, FIZZ, BLOOM, TEMPLE (was SPORES: always DRONE), SWAMP
+  (FERAL gone; pers 4 read as FIZZ in settings_ok); each oscillator its own octave (-1..+2 shared, -1 to a hidden
+  modulator); cables dealt at most 10 (`patch_cab_max`); DENSITY dealt 10-25; MOOD's tails x12 at either end; the
+  leveller slower (peak held ~8 s, loudness over ~3 s, up over ~1.5 s) so sparse patches' notes don't hit the limiter.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,
   cutoff) in Expectation Reality's groups; HOME + the bottom four white keys mute A-D.
 - Expectation Reality: LISTEN CH 10 (its kick 36/35 ducks, its snare 38/40 rolls the next note); NOTES OUT on three

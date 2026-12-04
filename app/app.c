@@ -76,6 +76,9 @@ static int settings_ok(void)
     if (set.palette >= NPAL || set.style > 1 || set.usb_full > 3 || set.usb_lvl > 100 || set.bright > 100 || set.speed > 100) return 0;
     if (!patch_ok(&set.cur)) return 0;
     for (int i = 0; i < set.nsaved; i++) if (!patch_ok(&set.saved[i])) return 0;
+    /* (v0.1-0.3's fifth personality, FERAL, gone from v0.4: a patch of it read as FIZZ) */
+    if (set.cur.pers >= NUM_PERS) set.cur.pers = PERS_FIZZ;
+    for (int i = 0; i < NSAVED; i++) if (set.saved[i].pers >= NUM_PERS) set.saved[i].pers = PERS_FIZZ;
     return 1;
 }
 
@@ -309,7 +312,8 @@ static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_SEQ, 
     B_LFO, B_LFO, B_GLO, B_GLO, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_ARP };
 enum { K_NONE, K_PCT, K_TYPE, K_RATIO, K_OCT, K_PAN, K_GEN, K_LEN, K_RATE, K_VOICING, K_RANGE, K_LDST, K_OSCS, K_VCA,
        K_LOWCUT, K_SLOT, K_FROM, K_TO, K_AMT, K_LFO, K_LSHAPE, K_LRATE, K_PERS, K_STYLE, K_KEY, K_SCALE, K_TEMPO, K_ONOFF,
-       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_BT, K_BTDEV, K_BTLINK, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING };   /* (K_BT on: Bluetooth's) */
+       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING,
+       K_BT, K_BTDEV, K_BTLINK };   /* (Bluetooth's last: from K_BT on, knob_turn treats a knob as Bluetooth's) */
 /* where: 0 the patch, 1 the chosen oscillator, 2 the settings, 3 sequencer 1, 4 sequencer 2, 5 the matrix's slot,
  * 6 the chosen LFO */
 typedef struct { const char *name; uint8_t kind, where; uint16_t off; } Knob;
@@ -1498,6 +1502,13 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "evolve")) *got = set.cur.evolve;
     else if (!strcmp(what, "drift")) *got = set.cur.drift;
     else if (!strcmp(what, "tangle")) *got = set.cur.tangle;
+    else if (!strcmp(what, "drvtype")) *got = set.cur.drvtype;
+    else if (!strcmp(what, "lofitype")) *got = set.cur.lofitype;
+    else if (!strcmp(what, "cmptype")) *got = set.cur.cmptype;
+    else if (!strcmp(what, "panning")) *got = set.cur.panning;
+    else if (!strcmp(what, "fattack")) *got = set.cur.fattack;
+    else if (!strcmp(what, "keytrk")) *got = set.cur.keytrk;
+    else if (!strcmp(what, "vca")) *got = set.cur.vca;
     else if (!strcmp(what, "pers")) *got = set.cur.pers;
     else if (!strcmp(what, "clean")) *got = eng.clean;
     else if (!strcmp(what, "style")) *got = set.style;

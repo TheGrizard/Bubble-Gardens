@@ -555,7 +555,8 @@ The same four as After Images and Expectation Reality:
 | K3 | **EVOLVE** | the sequences loop exactly, the balance as set (0) | the sequences rewrite themselves, the balance shifts in sections (below) |
 | K4 | **DRIFT** | everything as you set it (0) | the ambient mixer: the sound always drifting (below) |
 
-**MOOD.** At **12 o'clock** the patch is exactly as set. Turned either way the notes lengthen (softer attacks, longer
+**MOOD.** At **12 o'clock** the patch is exactly as set. Turned either way the notes lengthen (up to about twelve
+times as long at either end: softer attacks, longer
 DECAY, and the filter envelope's too), so they blur together; to the left the sound gets darker (the low-pass
 lower), to the right brighter (the low-pass higher, SQUELCH deeper).
 
@@ -585,11 +586,20 @@ What REC deals. Each is made to sit with one of Expectation Reality's, at its te
 |---|---|---|---|
 | **FIZZ** | BRAINDANCE | 140 | FM, SYNC, BITS, PING, sines and folds; GLITCH, RATCHET, TURING, PROB, LIFE and MUTANT; quick 1/16 and 1/32 steps on odd lengths; three to six cables, FM and PM mostly; random LFOs, fast ones too; short notes |
 | **BLOOM** | FLOORS | 130 | ANALOG squelch, FM, FOLD, PING and SUB; ACID, EUCLID, ARP and TURING; the first sequencer holding the bar (16 or 8 steps), the second on an odd length against it; three to five cables, into SHAPE and the filter; slow sweeping LFOs; SQUELCH and RESO up |
-| **SPORES** | CLOUDS | 65 | sines, folds, FM, strings, pings and voices; BOUNCE, CHIMES, ORBITS, LORENZ and PHASE; slow steps; two to four gentle cables; slow wandering LFOs; long notes and drones |
+| **TEMPLE** | CLOUDS | 65 | always **DRONE** (the voice open, the filter envelope shaping each note); sines, folds, FM, strings, pings and voices; BOUNCE, CHIMES, ORBITS, LORENZ and PHASE; slow steps; two to four cables; slow wandering LFOs; long rings |
 | **SWAMP** | IMPLODE | 85 | FM, VOICE, ANALOG and SUB; MARKOV, MELODY, MUTANT and DRUNK; swung; three to five cables; wandering LFOs; warm drive and lo-fi |
-| **FERAL** | anything | 112 | anything at all: any oscillator, any sequencer, four to six cables, audio-rate LFOs, deep drive and crush |
 
 Choosing a personality changes what the **next** REC deals; the patch playing stays. Stopped, it brings its tempo.
+
+Whatever the personality, every roll starts **gentle**, for you to push:
+
+- **Each oscillator its own octave**: -1, 0, +1 and +2 shared out between the four, so they layer across the registers
+  (the lowest to a hidden modulator when there is one, keeping the drums' low end clear).
+- **The cables at 10 or under** (out of 100): you hear them colour the sound rather than bury it in noise. Turn one up
+  on the MATRIX page, or all of them with TANGLE (MOTION).
+- **The sequencers sparse**: DENSITY 10 to 25, so ACTIVITY (GLO) has room to fill them up. DENSITY goes to 100 by hand.
+
+(Patches saved as FERAL, the fifth personality before v0.4, come back as FIZZ.)
 
 ### VISUALS (GLO three times)
 
@@ -693,7 +703,8 @@ stopped, at once. The popup shows its name, key, scale and how many cables it ha
 | **HOME held + REC** | the cables (how many, from where to where, how deep) and where the LFOs go and how deep | everything else, the LFOs' shapes and rates too |
 
 Every roll chains the oscillators so they interact: one into the next one's pitch (FM or PM), often back again (a
-loop), across into a third, the rest at random; how many depends on the personality. A noise oscillator never goes
+loop), across into a third, the rest at random; how many depends on the personality, each dealt gently (at most 10:
+turn them up by hand or with TANGLE). A noise oscillator never goes
 into a pitch or a level (it would wash the notes away), only into a timbre or a cutoff.
 
 **HOME held + OCT- / OCT+** goes back and forward through the last twelve patches REC replaced, at the next two-bar
@@ -775,7 +786,7 @@ USB, or with TRS MIDI cables.
   second and third, **each sequencer's notes**: Expectation Reality's LINK answers them.
 - **One clock**: tied LFOs and the two sequencers line up with Expectation Reality's bars.
 
-The personalities pair up at the same tempos: **FIZZ** with BRAINDANCE (140), **BLOOM** with FLOORS (130), **SPORES**
+The personalities pair up at the same tempos: **FIZZ** with BRAINDANCE (140), **BLOOM** with FLOORS (130), **TEMPLE**
 with CLOUDS (65), **SWAMP** with IMPLODE (85).
 
 ## 18. MIDI reference

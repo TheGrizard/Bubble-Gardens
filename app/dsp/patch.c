@@ -15,8 +15,9 @@ const char *const LRATE_NAME[NUM_LRATES] = { "4 BARS", "2 BARS", "1 BAR", "1/2",
                                              "0.05 HZ", "0.1 HZ", "0.25 HZ", "0.6 HZ", "1.5 HZ", "4 HZ", "9 HZ", "20 HZ", "45 HZ", "110 HZ" };
 const float LRATE_VAL[NUM_LRATES] = { 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 0.666667f, 0.333333f, 0.166667f,
                                       0.05f, 0.1f, 0.25f, 0.6f, 1.5f, 4.0f, 9.0f, 20.0f, 45.0f, 110.0f };
-const char *const PERS_NAME[NUM_PERS] = { "FIZZ", "BLOOM", "SPORES", "SWAMP", "FERAL" };
-const uint8_t PERS_TEMPO[NUM_PERS] = { 140, 130, 65, 85, 112 };   /* (Expectation Reality's: BRAINDANCE, FLOORS, CLOUDS, IMPLODE) */
+const char *const PERS_NAME[NUM_PERS] = { "FIZZ", "BLOOM", "TEMPLE", "SWAMP" };
+const uint8_t PERS_TEMPO[NUM_PERS] = { 140, 130, 65, 85 };
+int patch_cab_max = 10;   /* (Expectation Reality's: BRAINDANCE, FLOORS, CLOUDS, IMPLODE) */
 const char *const LOWCUT_NAME[NUM_LOWCUTS] = { "OFF", "60 HZ", "90 HZ", "120 HZ", "160 HZ", "220 HZ" };
 const float LOWCUT_HZ[NUM_LOWCUTS] = { 20.0f, 60.0f, 90.0f, 120.0f, 160.0f, 220.0f };
 
@@ -88,14 +89,15 @@ static const Prof PROF[NUM_PERS] = {
         { 4, 3, 3, 0, 0, 2, 0, 0, 1, 0, 0, 1 },
         15, 50, 0, 6, 40, 5, 16, 70, 85, 95, 7,
         { 25, 55, 0, 15, 40, 70, 35, 55 } },
-    {   /* SPORES, beside CLOUDS: slow bubbling, drones and chimes, gentle cables and long rings */
+    {   /* TEMPLE, beside CLOUDS: always a DRONE (the voice open, the filter envelope shaping each note): slow, resonant,
+         * chimes and bells and long rings, gentle cables */
         { 2, 5, 4, 4, 1, 1, 3, 3, 2, 2, 3, 0 }, { 1, 5, 2, 2, 0, 1, 0, 0, 2, 0, 0, 0 },
         { 1, 0, 0, 3, 5, 4, 0, 5, 3, 2, 2, 0, 1, 0, 0, 0, 1 },
         { 2, 1, 4, 1, 2, 2, 0, 0 },
         2, 4, { 3, 4, 3, 2, 3, 1 },
         { 2, 2, 2, 1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 2, 1, 0, 0, 0, 0, 0 },
         { 2, 1, 0, 0, 0, 3, 7, 1, 1 },
-        45, 92, 45, { 5, 2, 3, 2 }, { 4, 1, 4, 3, 2, 0 },
+        45, 92, 45, { 0, 0, 1, 0 }, { 4, 1, 4, 3, 2, 0 },
         { 0, 2, 0, 2, 3, 1, 3, 0, 0, 2, 3, 0 },
         0, 20, 0, 10, 35, 6, 24, 40, 40, 50, 9,
         { 5, 25, 0, 20, 20, 45, 30, 50 } },
@@ -110,17 +112,6 @@ static const Prof PROF[NUM_PERS] = {
         { 3, 4, 0, 0, 0, 3, 0, 0, 2, 0, 0, 2 },
         10, 40, 20, 55, 40, 8, 16, 20, 60, 70, 7,
         { 20, 45, 15, 50, 30, 60, 30, 50 } },
-    {   /* FERAL: anything goes: any source, any sequencer, deep tangles and audio-rate LFOs */
-        { 2, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 2 }, { 2, 2, 2, 2, 2, 2, 0, 1, 2, 1, 1, 2 },
-        { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
-        { 1, 1, 2, 2, 2, 3, 2, 2 },
-        4, 6, { 4, 4, 3, 2, 3, 2 },
-        { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
-        { 1, 1, 1, 1, 1, 4, 4, 1, 1 },
-        10, 90, 40, { 4, 3, 2, 2 }, { 3, 1, 2, 1, 1, 1 },
-        { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
-        0, 70, 0, 30, 50, 3, 32, 50, 90, 90, 7,
-        { 10, 70, 0, 60, 20, 80, 25, 70 } },
 };
 
 static int pick(Rng *r, const uint8_t *w, int n)
@@ -162,7 +153,8 @@ static int cable_exists(const Patch *p, int n, int from, int to)
 static void add_cable(Patch *p, int *n, int from, int dst, int amt)
 {
     if (*n >= NCAB || cable_exists(p, *n, from, dst)) return;
-    Cable *c = &p->c[(*n)++]; c->on = 1; c->from = (uint8_t)from; c->to = (uint8_t)dst; c->amt = (uint8_t)amt;
+    Cable *c = &p->c[(*n)++]; c->on = 1; c->from = (uint8_t)from; c->to = (uint8_t)dst;
+    c->amt = (uint8_t)clampi((amt * patch_cab_max + 42) / 85, 1, patch_cab_max);   /* (dealt gentle: up to patch_cab_max) */
 }
 
 /* the cables. Every roll an interacting instrument, not four oscillators side by side: each hidden modulator into
@@ -273,6 +265,17 @@ static void deal_instrument(Patch *p, Rng *r)
         nmod += m;
         deal_source(p, r, s, m);
     }
+    /* each its own octave: -1, 0, +1, +2 shared out (its own dice, so nothing else dealt moves), the lowest to a hidden
+     * modulator when there is one (heard, a sub-octave is the drums' ground), never a SUB's (an octave down already) */
+    {   Rng o; rng_seed(&o, p->seed ^ 0x0C7A7Eu);
+        int8_t oc[NSRC] = { -1, 0, 1, 2 };
+        for (int i = NSRC - 1; i > 0; i--) { int j = rng_int(&o, i + 1); int8_t t = oc[i]; oc[i] = oc[j]; oc[j] = t; }
+        for (int s = 0; s < NSRC; s++) if (hidden(p, s)) for (int k = 0; k < NSRC; k++) if (oc[k] == -1) { int8_t t = oc[s]; oc[s] = oc[k]; oc[k] = t; }
+        for (int s = 0; s < NSRC; s++) if (p->s[s].type == T_SUB && !hidden(p, s) && oc[s] < 0) {   /* (a heard SUB) */
+            for (int k = 0; k < NSRC; k++) if (k != s && p->s[k].type != T_SUB && !hidden(p, k) && oc[k] >= 0) { int8_t t = oc[s]; oc[s] = oc[k]; oc[k] = t; break; }
+        }
+        for (int s = 0; s < NSRC; s++) p->s[s].octave = oc[s];
+    }
     deal_voice(p, r);
     deal_cables(p, r);
     deal_lfos(p, r, 1);
@@ -299,7 +302,7 @@ static void deal_patterns(Patch *p, Rng *r)
             while ((q->len == a || q->len % a == 0 || a % q->len == 0) && guard++ < 20) q->len = (uint8_t)clampi(rr(r, pf->len_lo, pf->len_hi) | 1, MINLEN, MAXLEN);
             if (q->len == a) q->len = (uint8_t)(a < MAXLEN ? a + 1 : a - 1);
         }
-        q->density = (uint8_t)rr(r, 30, 75);
+        q->density = (uint8_t)rr(r, 10, 25);   /* (dealt sparse: ACTIVITY to fill it up; DENSITY up to 100 by hand) */
         q->rate = (uint8_t)pick(r, pf->rates, NUM_RATES);
         q->voicing = (uint8_t)pick(r, pf->voicing, NUM_VOICINGS);
         q->range = (uint8_t)clampi(rr(r, sn, sn + sn / 2 + 3), 3, 14);
@@ -400,7 +403,7 @@ int patch_ok(const Patch *p)
     if (p->mood > 100 || p->activity > 100 || p->evolve > 100 || p->drift > 100) return 0;
     if (p->link > 100 || p->tangle > 100 || p->flow > 100 || p->chaos > 100) return 0;
     if (p->key > 11 || p->scale >= NUM_SCALES || p->swing > 100 || p->tempo > 160) return 0;
-    if (p->pers >= NUM_PERS || p->drive > 100 || p->lofi > 100 || p->comp > 100 || p->lowcut >= NUM_LOWCUTS || p->width > 100) return 0;
+    if (p->pers > 4 || p->drive > 100 || p->lofi > 100 || p->comp > 100 || p->lowcut >= NUM_LOWCUTS || p->width > 100) return 0;
     if (p->vca >= NUM_VCA || p->attack > 100 || p->decay > 100 || p->squelch > 100 || p->lp > 100 || p->reso > 100 || p->hp > 100
         || p->fattack > 100 || p->fdecay > 100 || p->keytrk > 100
         || p->drvtype > 100 || p->lofitype > 100 || p->cmptype > 100 || p->panning > 100) return 0;

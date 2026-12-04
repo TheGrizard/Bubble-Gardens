@@ -37,8 +37,8 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   Images' ambient mixer: the oscillators fading in and out, wandering round the stereo, morphing). TANGLE sets how hard
   the cables bite and lets them tangle and untangle by themselves; CHAOS wobbles the pitches.
 - **Made for Expectation Reality.** It lives in the middle the drums leave open, ducks under its kick and answers its
-  snare, sends the key's root for its FOLLOW, shares its tempos and personalities (FIZZ, BLOOM, SPORES, SWAMP with
-  BRAINDANCE, FLOORS, CLOUDS, IMPLODE; and FERAL), and locks to its clock over USB, TRS or Bluetooth.
+  snare, sends the key's root for its FOLLOW, shares its tempos and personalities (FIZZ, BLOOM, TEMPLE, SWAMP with
+  BRAINDANCE, FLOORS, CLOUDS, IMPLODE), and locks to its clock over USB, TRS or Bluetooth.
 - **Played and steered by hand.** The white keys play the voice in the scale; the black keys throw random shapes, notes
   and cutoffs; drive (tape, tube, wavefolder, fuzz), lo-fi (tape wow and flutter to digital crunch) and compression
   (glue to pump) on the output, swept; panning from a fixed spread to a random panner.

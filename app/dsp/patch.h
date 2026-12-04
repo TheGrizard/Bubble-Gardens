@@ -71,7 +71,8 @@ extern const char *const LRATE_NAME[NUM_LRATES];
 extern const float LRATE_VAL[NUM_LRATES];  /* beats a cycle (tied), or Hz (free) */
 
 /* PERSONALITY: what REC deals, each made to sit with one of Expectation Reality's */
-enum { PERS_FIZZ, PERS_BLOOM, PERS_SPORES, PERS_SWAMP, PERS_FERAL, NUM_PERS };
+enum { PERS_FIZZ, PERS_BLOOM, PERS_TEMPLE, PERS_SWAMP, NUM_PERS };   /* (v0.1-0.3 had a fifth, FERAL (4): read as FIZZ) */
+extern int patch_cab_max;              /* the cables' greatest dealt AMOUNT (the rolls start gentle; turned up by hand) */
 extern const char *const PERS_NAME[NUM_PERS];
 extern const uint8_t PERS_TEMPO[NUM_PERS];
 

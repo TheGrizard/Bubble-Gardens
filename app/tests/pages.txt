@@ -1,0 +1,38 @@
+# every page's knobs move what they say (EFFECTS 2's once did nothing: its kinds were numbered among Bluetooth's)
+wait 2000
+tap FX
+wait 200
+tap FX
+wait 200
+expect page 12
+turn K1 -60
+turn K2 -60
+turn K3 -60
+turn K4 -60
+expect drvtype 0
+expect lofitype 0
+expect cmptype 0
+expect panning 0
+turn K1 10
+turn K2 10
+turn K3 10
+turn K4 10
+expect drvtype 20
+expect lofitype 20
+expect cmptype 20
+expect panning 20
+tap ENV
+wait 200
+expect page 8
+turn K1 -10
+turn K1 3
+expect vca 3
+tap ENV
+tap ENV
+wait 200
+expect page 10
+turn K1 -60
+turn K4 -60
+turn K4 5
+expect fattack 0
+expect keytrk 10

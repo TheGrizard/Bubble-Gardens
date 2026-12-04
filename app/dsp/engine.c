@@ -583,7 +583,7 @@ static void control_voice(Engine *e)
     float m = (float)p->mood * 0.01f, mo = fm_fabsf(m - 0.5f) * 2.0f;
     float ta = fm_maxf(0.002f, 0.0012f * fm_exp2f((float)p->attack * 0.01f * 10.0f + mo * 1.2f));   /* (2 ms at
                                                   * least: never a click) */
-    float td = 0.015f * fm_exp2f((float)p->decay * 0.01f * 8.0f + mo * 2.2f);
+    float td = 0.015f * fm_exp2f((float)p->decay * 0.01f * 8.0f + mo * 3.6f);   /* (at either end ~12 times as long) */
     e->att_k = 1.0f - fm_expf(-1.0f / (ta * SR));
     e->dec_k = fm_expf(-6.9f / (td * SR));
     float key = 0; int nk = 0;                   /* (the heard oscillators' pitch, for the cutoff to follow) */
@@ -593,7 +593,7 @@ static void control_voice(Engine *e)
     float kt = (float)p->keytrk * 0.01f;        /* KEY: 0 none, 50 half an octave an octave (as before), 100 a full octave */
     float fc = 60.0f * fm_exp2f(lp * 8.0f + (key - 60.0f) * kt * (1.0f / 12.0f) + (m - 0.5f) * 2.5f + e->l_lp + e->rnd_lp);
     float fta = fm_maxf(0.002f, 0.0012f * fm_exp2f((float)p->fattack * 0.01f * 10.0f + mo * 1.2f));
-    float ftd = 0.015f * fm_exp2f((float)p->fdecay * 0.01f * 8.0f + mo * 2.2f);
+    float ftd = 0.015f * fm_exp2f((float)p->fdecay * 0.01f * 8.0f + mo * 3.6f);
     e->fatt_k = 1.0f - fm_expf(-1.0f / (fta * SR));
     e->fdec_k = fm_expf(-6.9f / (ftd * SR));
     float hc = 20.0f * fm_exp2f(hp * 7.0f + e->l_hp);
@@ -987,8 +987,8 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
                 dg_ += (dg - dg_) * (dg < dg_ ? 0.02f : 0.0015f);
                 du *= 0.99975f;
                 float l = t0 * dg_, r = t1 * dg_;
-                ss += (0.5f * (l * l + r * r) - ss) * 0.00002f;
-                float m = fm_maxf(fm_fabsf(l), fm_fabsf(r)); pk = m > pk ? m : pk * 0.99998f;
+                ss += (0.5f * (l * l + r * r) - ss) * 0.000008f;   /* (~3 s of loudness) */
+                float m = fm_maxf(fm_fabsf(l), fm_fabsf(r)); pk = m > pk ? m : pk * 0.999997f;   /* (a peak remembered ~8 s: a sparse patch's gaps never let its next note come up too loud) */
                 oL[j] = l * lg; oR[j] = r * lg;
             }
             e->top[0] = t0; e->top[1] = t1; e->duck_g = dg_; e->duck = du; e->lev_ss = ss; e->lev_pk = pk;
@@ -998,6 +998,6 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
     if (rms < 0.004f) want = e->lev_g;            /* (silence: left as it is) */
     want = fm_minf(want, 0.7f / (e->lev_pk + 1e-4f));   /* (a sparse patch's quiet stretches never pull its notes up past -3 dB) */
     if (engine_raw) want = e->lev_g = 1.0f;
-    e->lev_g += (want - e->lev_g) * (want < e->lev_g ? 0.05f : 0.01f);   /* (down quicker than up) */
+    e->lev_g += (want - e->lev_g) * (want < e->lev_g ? 0.05f : 0.004f);   /* (down quicker than up: up over ~1.5 s) */
     if (e->clock) e->cost_fx = (float)(e->clock() - c0);
 }

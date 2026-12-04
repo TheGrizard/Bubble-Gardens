@@ -144,6 +144,7 @@ static void start(void)
 
 int main(int argc, char **argv)
 {
+    if (getenv("CAP")) patch_cab_max = atoi(getenv("CAP"));   /* (the cables' greatest dealt AMOUNT) */
     dsp_init();
     if (argc < 2) { fprintf(stderr, "render SEED|default|types|bench ...\n"); return 1; }
     if (getenv("KICKS")) load_kicks(getenv("KICKS"));
@@ -171,7 +172,7 @@ int main(int argc, char **argv)
     }
     if (!strcmp(argv[1], "bench")) {            /* the cost: rolls at their busiest (six cables, CHAOS, every ghost) */
         double secs = argc > 2 ? atof(argv[2]) : 10.0;
-        patch_default(&pt); pt.pers = PERS_FERAL;
+        patch_default(&pt); pt.pers = PERS_FIZZ; pt.tangle = 100;   /* (the heaviest: FIZZ, every cable at twice) */
         clock_t t0 = clock(); double total = 0;
         for (int k = 0; k < 8; k++) {
             patch_roll(&pt, 1000u + (uint32_t)k * 7919u, 1);
