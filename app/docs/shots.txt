@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: MPL-2.0
+# the user guide's pictures: every page, the popups (bubble-gardens_host app/docs/shots.txt app/docs/img)
+wait 9000
+shot home.png
+turn K1 2
+wait 300
+shot levels.png
+wait 2500
+press HOME
+wait 100
+turn K3 1
+wait 300
+shot octaves.png
+turn K3 -1
+release HOME
+wait 2500
+tap HOME
+wait 300
+shot info.png
+wait 3600
+tap EDIT
+wait 300
+turn K2 1
+turn K2 -1
+wait 200
+shot osc.png
+tap EDIT
+wait 2800
+shot tune.png
+tap SEQ
+wait 2800
+shot seq1.png
+tap SEQ
+wait 2800
+shot play1.png
+tap SEQ
+wait 2800
+shot seq2.png
+tap SEQ
+wait 2800
+shot play2.png
+tap SEQ
+wait 2800
+shot lanes.png
+tap ENV
+wait 2800
+shot env.png
+tap ENV
+wait 2800
+shot filter.png
+tap FX
+wait 2800
+shot fx.png
+tap LFO
+wait 2800
+shot matrix.png
+turn SELECT 7
+wait 400
+shot matrix_lfo.png
+turn SELECT -7
+tap LFO
+wait 2800
+shot lfos.png
+tap LFO
+wait 2800
+shot motion.png
+tap GLO
+wait 2800
+shot macros.png
+tap GLO
+wait 2800
+shot pers.png
+tap GLO
+wait 2800
+shot visuals.png
+tap GLO
+wait 2800
+shot scale.png
+tap ARP
+wait 2800
+shot midi.png
+tap ARP
+wait 2800
+shot channels.png
+tap ARP
+wait 2800
+shot usb.png
+tap ARP
+wait 2800
+shot bt.png
+tap HOME
+wait 2000
+tap REC
+wait 300
+shot rec.png
+wait 7000
+shot home_after.png
+tap SEL
+wait 300
+shot select.png
+wait 2000
+key b0 down 110
+wait 300
+shot random.png
+key b0 up
+wait 1200
+tap OCT+
+wait 200
+shot keysoct.png
+tap OCT-
+wait 1000
+tap GLO
+tap GLO
+tap GLO
+turn K1 1
+tap HOME
+wait 3000
+shot home_patch.png
+tap GLO
+tap GLO
+tap GLO
+turn K1 -1
+tap HOME
+wait 1500
+tap PLAY
+wait 2500
+shot stopped.png
+tap PLAY
+wait 1000

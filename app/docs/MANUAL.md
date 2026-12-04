@@ -1,32 +1,38 @@
 # User guide
 
-Bubble Gardens turns the M-VAVE FM-1 into a wild, generative, modular-style synth. It is one voice built like a small
-modular: four oscillators patched into each other with cables, one filter, one envelope, six LFOs and two
-sequencers. Press REC and it re-patches itself: new oscillators, new cables, new sequences, so every roll is a
-different instrument playing a different piece. It is made to play with
-[Expectation Reality](https://TheGrizard.github.io/Expectation-Reality/): the drums take the low end and the hits,
-the garden the bubbling, tangled tones around and above them.
+Bubble Gardens turns the M-VAVE FM-1 into a wild, generative, modular-style synth. It is **one voice built like a
+small modular**: four oscillators patched into each other with cables, one filter, one envelope, six LFOs and two
+sequencers running on lengths of their own. Press **REC** and it re-patches itself: new oscillators, new cables, new
+sequences, so every roll is a different instrument playing a different piece, from strange-but-gentle to tangled and
+alien, always in key.
+
+It is made to play with [Expectation Reality](https://TheGrizard.github.io/Expectation-Reality/): the drums take the
+low end and the hits, the garden the bubbling, tangled tones in the middle. They follow one clock, the garden dips
+under the kick and answers the snare, and the drums play in the garden's key.
 
 ## Contents
 
 1. Quick reference
 2. Installing
 3. The first five minutes
-4. The screen
-5. How the voice is patched
-6. The oscillators
-7. The cables and the LFOs: the matrix
-8. The sequencers
-9. The filter and the envelope
-10. Effects
-11. The macros and MOTION
-12. Personality, key and tempo
-13. The keys
-14. Saving your patches
-15. Playing with Expectation Reality
-16. MIDI, sync and recording
-17. Bluetooth MIDI
-18. When something's not right
+4. How the voice is patched
+5. The screen
+6. HOME: levels and octaves
+7. EDIT: the oscillators
+8. SEQ: the sequencers
+9. ENV: the envelope and the filter
+10. FX: the effects
+11. LFO: the matrix, the LFOs and MOTION
+12. GLO: macros, personality, visuals, scale
+13. ARP: MIDI, channels, USB audio, Bluetooth
+14. REC: re-patching
+15. The keys
+16. Saving your patches
+17. Playing with Expectation Reality
+18. MIDI reference
+19. Keeping it safe: loudness, feedback, the processor
+20. When something's not right
+21. Words used in this guide
 
 ---
 
@@ -36,29 +42,34 @@ the garden the bubbling, tangled tones around and above them.
 |---|---|
 | K1 to K4 at home | the four oscillators' levels: A, B, C, D |
 | HOME held + K1 to K4 | the four oscillators' octaves |
-| HOME tapped at home | the FM-1's health: CPU, drops, saving |
-| HOME elsewhere | back home |
-| REC | a new patch: new oscillators, cables, LFOs, sequences and key, at the next two-bar line |
-| REC held | new sequencers on the same instrument |
+| HOME tapped at home | the FM-1's health: CPU, drops, cores, saving |
+| HOME on any other page | back home |
+| REC | a new patch: everything new, at the next two-bar line |
+| REC held (about a second) | new sequencers on the same instrument |
 | SEL held + REC | a new instrument playing the same sequences |
 | HOME held + REC | the cables and LFOs rewired |
 | HOME held + OCT- / OCT+ | back and forward through the patches REC replaced |
 | OCT- / OCT+ | the keys' octave |
-| SAVE | keep the patch |
-| ALGORITHM knob | step through saved patches |
+| SAVE | keep the patch (16 places) |
+| ALGORITHM knob | step through your saved patches |
 | PLAY | stop and start |
-| SEL, or SELECT knob | choose the oscillator (on the MATRIX page: the slot) |
-| PRESET knob | the chosen oscillator's type |
-| EDIT, again | OSCILLATOR, TUNING |
-| SEQ, again, again, again, again | SEQUENCER 1, SEQ 1 PLAYS, SEQUENCER 2, SEQ 2 PLAYS, LANES |
-| ENV, again | ENVELOPE, FILTER |
-| FX | EFFECTS |
-| LFO, again, again | MATRIX, LFOS, MOTION |
-| GLO, twice, three, four times | MACROS, PERSONALITY, VISUALS, SCALE |
-| ARP, twice, three, four times | MIDI, CHANNELS, USB AUDIO, BLUETOOTH |
+| SEL, or the SELECT knob | choose the oscillator (on the MATRIX page: the slot) |
+| PRESET knob | the chosen oscillator's type, from any page |
 | white keys | play the voice in the scale |
-| black keys | randomisers (section 13) |
+| black keys | randomisers, held |
 | HOME held + the bottom four white keys | mute and unmute A, B, C, D |
+
+The pages, one button each, pressed again for the next:
+
+| Button | Pages |
+|---|---|
+| EDIT | OSCILLATOR, TUNING |
+| SEQ | SEQUENCER 1, SEQ 1 PLAYS, SEQUENCER 2, SEQ 2 PLAYS, LANES |
+| ENV | ENVELOPE, FILTER |
+| FX | EFFECTS |
+| LFO | MATRIX, LFOS, MOTION |
+| GLO | MACROS, PERSONALITY, VISUALS, SCALE |
+| ARP | MIDI, CHANNELS, USB AUDIO, BLUETOOTH |
 
 ## 2. Installing
 
@@ -69,288 +80,694 @@ You need a computer with **Chrome or Edge** and a USB cable for the FM-1.
 3. When it restarts, Bubble Gardens plays.
 
 To go back to the original firmware, or to After Images or Expectation Reality, install that the same way. Each
-firmware keeps its own settings.
+firmware keeps its own settings, so switching back and forth loses nothing.
+
+You can also try it without an FM-1 in the [browser emulator](../emu/).
 
 ## 3. The first five minutes
 
-1. **Listen.** It starts playing a patch. Turn **K1 to K4** for the four oscillators' levels.
-2. **Hold HOME and turn K1 to K4**: each oscillator up or down an octave. Lower ones growl into the others; higher
-   ones sparkle and bite.
+1. **Listen.** It starts playing a patch, at 100 BPM. Turn **K1 to K4**: the four oscillators' levels.
+2. **Hold HOME and turn K1 to K4**: each oscillator up or down an octave. A lower one growls into the others; a higher
+   one sparkles and bites.
 3. **Press REC.** At the next two-bar line a new instrument comes in, playing a new piece. Press it a few times: some
-   rolls are gentle, a cable or two; some are tangled and alien.
+   rolls are gentle, a few cables; some are tangled and alien.
 4. **Hold REC** for a second: the same instrument plays new sequences. **Hold SEL and press REC**: the same sequences
-   on a new instrument.
+   on a new instrument. **Hold HOME and press REC**: the same instrument, rewired.
 5. **Press GLO** and turn **K4 (DRIFT)** up: the patch comes loose, pitches wobbling, the cables tangling and
    untangling by themselves.
 6. **Press LFO** to see the patch: the four oscillators round the filter, the cables between them.
-7. **Play the white keys**: the whole voice, in the scale.
+7. **Play the white keys**: the whole voice, in the scale, over the sequencers.
 8. **SAVE** a patch you like. Stop with **PLAY** before switching off, and wait a few seconds: it keeps your settings.
 
-## 4. The screen
+## 4. How the voice is patched
+
+Bubble Gardens is one voice, wired as a small modular synth. This is the whole patch:
+
+```
+   SEQUENCER 1 ──┐                     ┌── SEQUENCER 2         (each plays two of the oscillators,
+                 │                     │                        on a length of its own)
+      ┌──────────┴──┬──────────┬───────┴──┬──────────┐
+      ▼             ▼          ▼          ▼          │
+   ┌─────┐      ┌─────┐    ┌─────┐    ┌─────┐        │
+   │  A  │◄────►│  B  │◄──►│  C  │◄──►│  D  │   ◄── up to 6 CABLES between them (FM, PM, SHAPE,
+   └──┬──┘      └──┬──┘    └──┬──┘    └──┬──┘         RING, SYNC, the cutoffs)
+      │ LEVEL, PAN │          │          │
+      └────────────┴────┬─────┴──────────┘
+                        ▼
+              FILTER: LOW PASS, RESO, HIGH PASS   ◄── 6 LFOs, 2 LANES, DRIFT, SQUELCH
+                        ▼
+              ENVELOPE (opened by every note and every key)
+                        ▼
+              EFFECTS: DRIVE, LO-FI, COMP
+                        ▼
+              LOW CUT, the dip under Expectation Reality's kick, the leveller, the limiter
+                        ▼
+                     OUTPUT
+```
+
+- **Four oscillators**, A, B, C and D, each one of twelve types. They run all the time, so the cables between them
+  are always alive, even when the envelope is closed: what you hear when a note opens it is whatever they're doing to
+  each other at that moment.
+- **Cables**: up to six. Each carries one oscillator's sound into another's input at audio rate (or into its own:
+  feedback), or into the filter's cutoff. Every roll chains them so they interact: one into the next one's pitch,
+  often back again, and across into a third.
+- **Their mix**, each at its LEVEL and PAN, goes through **one filter** (low-pass and high-pass) and **one envelope**.
+  Every note from either sequencer, and every key you play, opens it.
+- **The effects** on the whole voice: drive, lo-fi, compression.
+- **Six LFOs**, the sequencers' two **lanes** and **DRIFT** move the oscillators, the filter, the pans and the levels.
+
+An oscillator turned to level 0 is a **hidden modulator**: you don't hear it, only what it does to the others through
+its cables (HID on the home levels). The roll deals one now and then.
+
+## 5. The screen
 
 ![Home: the matrix](img/home.png)
 
 At home the whole screen is a **matrix of coloured lines**: a grid of shapes, each drawn in lines and joined to its
-neighbours, in the four oscillators' colours (A, B, C, D). Each shape morphs between a circle and a square (and
-turns into a diamond), swells with its oscillator's sound until it overlaps its neighbours, and mutates now and then
-into another shape. Every note splits a cell into smaller shapes, and those again, a fractal, which merge back as the
-sound dies away. REC lays the grid out anew in a new palette, from Expectation Reality's deck of sixteen.
+neighbours, in the four oscillators' colours (A, B, C, D, as on the header's four lights).
 
-VISUALS (GLO three times): **STYLE** MATRIX, or PATCH (the patch itself, as on the MATRIX page); **SPEED** (how fast
-the shapes mutate); **BRIGHT**.
+- Each shape morphs between a **circle** and a **square**, and turns into a **diamond** and back.
+- Each **swells with its oscillator's sound** until it overlaps its neighbours, filling the gaps.
+- **Every note splits a cell** into four smaller shapes, the opposite of their parent (a circle's children square),
+  and those again: a fractal, joined to its parent by lines. They merge back as the sound dies away.
+- Every so often a shape **mutates** into another; VISUALS' SPEED sets how often.
+- **REC** lays the grid out anew, in a new palette from Expectation Reality's deck of sixteen.
 
-On the other pages the top shows the patch's name, its tempo and four lights (the oscillators, as they sound), and in
-the top right corner a square that flashes on every beat. The bottom shows the page's four settings: the one you turn
-last shows big.
+![After a REC: a new palette](img/home_after.png)
 
-## 5. How the voice is patched
+VISUALS (GLO three times) has **STYLE**: MATRIX, or PATCH, which draws the patch itself at home, as on the MATRIX
+page:
 
-Bubble Gardens is one voice, wired as a small modular synth:
+![STYLE PATCH](img/home_patch.png)
 
-- **Four oscillators**, A, B, C and D, each one of twelve types. They run all the time.
-- **Cables**: up to six, each carrying one oscillator's sound into another's input at audio rate (or into its own:
-  feedback), or into the filter. Every roll chains them so they interact: one into the next's pitch, often back
-  again, across into a third.
-- **Their mix** (each at its LEVEL and PAN) goes through **one filter**, low-pass and high-pass, and **one envelope**:
-  every note from either sequencer, and every key you play, opens it.
-- **The output's effects**: drive, lo-fi, compression.
-- **Six LFOs** and the sequencers' **lanes** move the oscillators, the filter, the pans and the levels.
+On the other pages the top of the screen keeps the matrix, small; above it the **header**: the patch's name (a star
+when you've changed it since saving), its tempo (BPM IN when following a clock), four lights (the oscillators as they
+sound), and in the top right corner a square that flashes on every beat (in A's colour on the bar). The bottom shows
+the page's four settings, a bar under each; the one you turned last shows big.
 
-An oscillator turned to level 0 (HID on the home levels) is a **hidden modulator**: you don't hear it, only what it
-does to the others through its cables. The roll deals one now and then.
+Stopped, the screen says so:
 
-## 6. The oscillators
+![Stopped](img/stopped.png)
+
+## 6. HOME: levels and octaves
+
+![Levels](img/levels.png)
+
+At home, **K1 to K4** are the four oscillators' **levels**, 0 to 100. Turning one shows the four together: each
+oscillator's letter and type, its level, and a meter of how loud it is right now.
+
+- A level of **0** makes it a **hidden modulator** (HID): silent, but still working on the others through its cables.
+- A muted oscillator shows **MUTE** (HOME + its white key, section 15).
+
+**Hold HOME** and K1 to K4 are the four **octaves**, -2 to +2, each turn one octave:
+
+![Octaves](img/octaves.png)
+
+Tap **HOME** at home for the FM-1's health: the processor's load, **2 CORES** (both working, as they should), any
+**DROPS** (moments the sound couldn't keep up), and whether saving works:
+
+![Info](img/info.png)
+
+## 7. EDIT: the oscillators
+
+Choose the oscillator with **SEL** (A, B, C, D in turn) or the **SELECT** knob. Its letter and type show for a moment:
+
+![Choosing an oscillator](img/select.png)
+
+### OSCILLATOR (EDIT)
 
 ![OSCILLATOR](img/osc.png)
 
-Choose the oscillator with **SEL** or the SELECT knob, then:
-
-**EDIT: OSCILLATOR**: TYPE · SHAPE · RATIO · DRIVE.
-
-- **TYPE** (also the PRESET knob, from any page):
-
-| Type | What it is | SHAPE turns it |
+| Knob | Setting | Range |
 |---|---|---|
-| ANALOG | a saw turning into a pulse, its width moving (PWM) | saw, square, thin pulse |
-| SINE | a sine, fed back on itself | pure to edged |
-| FOLD | a sine through a wavefolder | the folds |
-| FM | two operators, the index falling with the note | the index |
-| SYNC | a saw hard-synced to its own pitch | the slave's pitch |
-| NOISE | noise rung through a resonance at the note | hiss to whistle |
-| STRING | a plucked string (Karplus-Strong) | dull and short to bright and long |
-| PING | a resonant filter struck at each note | how long it rings |
-| SUB | a square and a sine an octave down | square to sine |
-| BUBBLE | a sine whose pitch blips at each note | down to up |
-| VOICE | a pulse through two formants | the vowel |
-| BITS | a crushed square or saw | the sample rate down |
+| K1 | **TYPE** (also the PRESET knob, from any page) | twelve types, below |
+| K2 | **SHAPE**: what it does depends on the type | 0 to 100 |
+| K3 | **RATIO**: its pitch against the note | twelve ratios, below |
+| K4 | **DRIVE**: its own saturation, before the mix | 0 to 100 |
 
-- **RATIO**: its pitch against the note: 1:1, octaves (2:1, 1:2), 3:1, 4:1, a fifth (3:2), a fourth, a third, a
-  seventh, and three inharmonic ones (1.41, 2.76, 3.53) for clangs and bells, mostly on modulators.
-- **DRIVE**: its own saturation, before the mix.
+**The twelve types:**
 
-**EDIT again: TUNING**: OCTAVE (-2 to +2; also HOME held + its knob) · GLIDE · PAN · LEVEL.
+| Type | What it is | SHAPE turns it | Good for |
+|---|---|---|---|
+| **ANALOG** | a saw turning into a pulse, its width moving (PWM) | saw (0), square (50), thin pulse (100) | basses, acid, buzzing carriers |
+| **SINE** | a sine, fed back on itself | pure (0) to edged (100) | clean FM carriers and modulators |
+| **FOLD** | a sine through a wavefolder | the folds: smooth to glassy | rich carriers, metallic sweeps |
+| **FM** | two operators of its own (a hidden ratio), the index falling as the note does | the index: soft to bright and clangy | bells, e-pianos, plucked FM |
+| **SYNC** | a saw hard-synced to its own pitch | the synced saw's pitch: the sweep | tearing leads, sync sweeps |
+| **NOISE** | noise rung through a resonance at the note | hiss (0) to a whistle (100) | wind, breath, pitched noise |
+| **STRING** | a plucked string (Karplus-Strong), plucked at each note | dull and short to bright and long | plucks, harps, kalimbas |
+| **PING** | a resonant filter struck at each note | how long it rings | bubbles, drops, blips |
+| **SUB** | a square and a sine an octave down | square (0) to sine (100) | weight under the others |
+| **BUBBLE** | a sine whose pitch blips at each note | down from above (0) to up from below (100) | bloops, chirps |
+| **VOICE** | a pulse through two formants | the vowel: a, e, i, o, u | gurgling, talking, throat sounds |
+| **BITS** | a square (or a saw) crushed: fewer samples, fewer bits | the sample rate down | chiptune, aliasing, glitch |
 
-## 7. The cables and the LFOs: the matrix
+Cables can move any of them: an FM cable bends their pitch, PM pushes their phase, a SHAPE cable sweeps the SHAPE
+above at audio rate (a VOICE's vowel gurgling, a FOLD's folds shimmering), and a SYNC cable restarts them (PING,
+BUBBLE and the struck types struck again).
 
-![MATRIX](img/matrix.png)
+**The twelve ratios:** 1:1 (the note), 2:1 (an octave up), 3:1 (an octave and a fifth), 4:1 (two octaves), 1:2 (an
+octave down), 3:2 (a fifth), 4:3 (a fourth), 5:4 (a major third), 7:4 (a seventh), and three inharmonic ones, 1.41,
+2.76 and 3.53, for clangs and bells. The roll gives the oscillators you hear 1:1 mostly, now and then an octave or a
+fifth (so they stay in key); the inharmonic ones go mostly to hidden modulators, where they colour without clashing.
 
-**LFO: MATRIX** shows the patch: the four oscillators round the filter (F), each cable a curve in its source's
-colour, brighter as it bites. The knobs: **SLOT** (also the SELECT knob), **FROM**, **TO**, **AMOUNT**. The chosen
-slot is drawn white.
+### TUNING (EDIT again)
 
-- **Slots 1 to 6 are the cables.** FROM: OFF, or the oscillator it carries (A to D). TO: another oscillator's input,
-  or its own:
-  - **FM**: its frequency pushed (FM, the classic growl and clang);
-  - **PM**: its phase pushed (cleaner, glassier FM);
-  - **SHAPE**: its timbre swept at audio rate;
-  - **RING**: its level multiplied (ring modulation; AM at lower amounts);
-  - **SYNC**: its phase reset at each cycle of the source (the struck types struck again);
-  - or the **LOW-PASS** or **HIGH-PASS** cutoff, at audio rate.
-  AMOUNT: how deep. A cable into its own oscillator is feedback, held back from running away.
-- **Slots 7 to 12 are the six LFOs.** FROM shows its shape; TO any oscillator's FM, PM, SHAPE, RING or SYNC, the
-  LOW-PASS, HIGH-PASS or RESONANCE, an oscillator's PAN or LEVEL; AMOUNT its depth. An LFO into a pitch moves it in
-  the scale's notes (RANDOM and SQUARE) or drifts it (the smooth shapes; growls at audio rates).
+![TUNING](img/tune.png)
 
-**LFO again: LFOS**: LFO (which, 1 to 6) · SHAPE · RATE.
+| Knob | Setting | Range |
+|---|---|---|
+| K1 | **OCTAVE** (also HOME held + its knob) | -2 to +2 |
+| K2 | **GLIDE**: sliding from note to note | 0 (none) to 100 (about half a second) |
+| K3 | **PAN** | L50, C, R50 |
+| K4 | **LEVEL** (as at home) | 0 to 100 |
 
-- **SHAPE**: SINE, TRIANGLE, RAMP, SAW, SQUARE, RANDOM (sample and hold) or SMOOTH (random wander). The rolls favour
-  RANDOM and SMOOTH.
-- **RATE**: tied to the tempo (4 BARS down to 1/16T, in phase with the bars, and with Expectation Reality on the same
-  clock) or free (0.05 Hz up to 110 Hz, into audio rates for chaos).
+GLIDE is rare in the rolls, and short. Some sequencer steps carry a **slide** of their own (ACID's especially): those
+glide quickly into the next note without opening the envelope again, as on a 303.
 
-## 8. The sequencers
+## 8. SEQ: the sequencers
+
+Two sequencers, each on a **length and rate of its own**, so they drift against each other (polymeters) and meet
+again: a 16-step sequencer against a 13-step one comes back round together every 208 steps. Each is patched to **two of
+the oscillators**, dealt at random; every note from either opens the envelope.
+
+### SEQUENCER 1 (SEQ) and SEQUENCER 2 (SEQ three times)
 
 ![SEQUENCER 1](img/seq1.png)
 
-Two sequencers, each on a length and rate of its own, so they drift against each other (polymeters) and meet again.
-Each is patched to two of the oscillators, dealt at random; every note from either opens the envelope.
+| Knob | Setting | Range |
+|---|---|---|
+| K1 | **TYPE**: how it writes its notes | seventeen types, below |
+| K2 | **LENGTH** | 3 to 32 steps |
+| K3 | **RATE**: one step every | 1/4, 1/4T, 1/8, 3/16, 1/8T, 1/16, 1/16T, 1/32 |
+| K4 | **DENSITY**: busier or sparser as it writes | 0 to 100 |
 
-**SEQ: SEQUENCER 1** (and SEQ three times, SEQUENCER 2): TYPE · LENGTH · RATE · DENSITY.
+REC never deals the two the same length, nor one a multiple of the other, so they always drift.
 
-- **TYPE**: After Images' eleven: EUCLID, TURING, MARKOV, LORENZ, BOUNCE (bouncing balls), ORBITS, LIFE, CHIMES,
-  PHASE, DRUNK (a random walk), MELODY; and six wilder ones: **ACID** (a 303's line: slides, accents, octave jumps),
-  **ARP** (the scale's chord, up, down, inwards or scattered), **PROB** (every step a note with its own chance),
-  **RATCHET** (notes rolled into bursts), **GLITCH** (a cell stuttered and thrown), **MUTANT** (a fragment mutating
-  each time round).
-- **LENGTH**: 3 to 32 steps. REC never deals the two the same length, nor one a multiple of the other.
-- **RATE**: 1/4, 1/4T, 1/8, 3/16, 1/8T, 1/16, 1/16T, 1/32.
-- **DENSITY**: busier or sparser as written.
+**The seventeen types.** After Images' eleven, each a small system with rules, run for the sequence's length and
+caught on its steps:
 
-**SEQ again: SEQ 1 PLAYS** (and SEQ four times): PLAYS · VOICING · RANGE · ROOT.
+| Type | What it is |
+|---|---|
+| **EUCLID** | a short melody on a Euclidean rhythm: the hits spread as evenly as they'll go |
+| **TURING** | a Turing machine: a looping shift register whose bits become notes |
+| **MARKOV** | each note chosen from the last, stepwise moves likeliest |
+| **LORENZ** | the Lorenz attractor: notes where the butterfly turns |
+| **BOUNCE** | bouncing balls: notes on each bounce, quicker and quieter as they settle |
+| **ORBITS** | up to four planets, each a note when it comes round |
+| **LIFE** | a ring of cells living and dying (a cellular automaton): notes where they live |
+| **CHIMES** | wind chimes: gusts of notes, stronger and weaker winds |
+| **PHASE** | a melody against itself, slightly faster: Steve Reich's phasing |
+| **DRUNK** | a random walk: up and down by small steps |
+| **MELODY** | a written tune: a motif, its answer, a turn, the motif coming home |
 
-- **PLAYS**: the two oscillators it plays: A + B, A + C ... C + D.
-- **VOICING**: how it plays them: UNISON (both every note), HOCKET (turn about), HARMONY (the second a third or a
-  fifth above), DRONE (the second holding the root), CANON (the second a few steps behind), SPLIT (low notes to one,
-  high to the other).
-- **RANGE**: how many of the scale's notes it spans. **ROOT**: how far above the key's root it sits.
+And six wilder ones of Bubble Gardens' own:
 
-**SEQ five times: LANES**: each sequencer's modulation lane, a value on every step, into one destination: LANE 1 TO,
-LANE 1 (how much), LANE 2 TO, LANE 2.
+| Type | What it is |
+|---|---|
+| **ACID** | a 303's line: root, fifth and seventh, octave jumps, accents and slides |
+| **ARP** | the scale's chord arpeggiated: up, down, up and down, inwards, or scattered |
+| **PROB** | every step a note, each with its own chance of playing (when EVOLVE is past 25) |
+| **RATCHET** | sparse notes, each rolled into a burst of two to four |
+| **GLITCH** | a cell of two to four steps stuttered, reversed, thrown an octave, broken by gaps |
+| **MUTANT** | a fragment of three to five notes, a little mutated each time round: moved, bent, displaced |
 
-Each step also carries a ratchet, a chance and a slide, written by its type. ACTIVITY (the macros) brings in the
-quieter steps; EVOLVE rewrites them.
+Every step also carries a velocity (louder steps open the envelope wider), a gate length, a ratchet, a chance, a
+slide and a value on the **lane** (below), all written by its type. Between the written notes are **ghosts**: quiet
+notes near their neighbours, which ACTIVITY past 50 brings in.
 
-## 9. The filter and the envelope
+### SEQ 1 PLAYS (SEQ twice) and SEQ 2 PLAYS (SEQ four times)
 
-**ENV: ENVELOPE**: VCA · ATTACK · DECAY · SQUELCH. One envelope for the whole voice.
+![SEQ 1 PLAYS](img/play1.png)
 
-- **VCA**: ENV (each note an attack and a decay), GATE (held while the note lasts), DRONE (always open: the
-  oscillators and their cables never stop).
-- **SQUELCH**: the envelope opening the low-pass on each note: the acid squelch.
+| Knob | Setting | Range |
+|---|---|---|
+| K1 | **PLAYS**: the two oscillators it plays | A + B, A + C, A + D, B + C, B + D, C + D |
+| K2 | **VOICING**: how it plays them | six, below |
+| K3 | **RANGE**: how many of the scale's notes it spans | 3 to 14 |
+| K4 | **ROOT**: how far above the key's root it sits, in the scale's notes | 0 to 14 |
 
-**ENV again: FILTER**: LOW PASS · RESO · HIGH PASS · LOW CUT.
+**The six voicings:**
 
-- **LOW PASS**: the cutoff (it follows the notes a little; MOOD, the LFOs and the cables move it).
-- **RESO**: its resonance.
-- **HIGH PASS**: OPEN at 0, then rising.
-- **LOW CUT**: a steep cut under everything (OFF, 60 to 220 Hz; 120 Hz as it starts), keeping the garden off
-  Expectation Reality's kick.
+| Voicing | The two oscillators |
+|---|---|
+| **UNISON** | both play every note: one layered sound |
+| **HOCKET** | turn about: one note each |
+| **HARMONY** | the second a third or a fifth above (sometimes a fourth or a sixth) |
+| **DRONE** | the second holds the sequence's root through each loop |
+| **CANON** | the second plays the same notes one to three steps behind |
+| **SPLIT** | low notes to the first, high notes to the second |
 
-## 10. Effects
+A hidden modulator always plays every note, whatever the voicing, so its FM keeps to its partner's pitch.
 
-**FX: EFFECTS**: DRIVE · LO-FI · COMP · WIDTH, on the whole voice:
+Both sequencers can play the same oscillator (SEQ 1 on A + B, SEQ 2 on A + C): then A takes whichever note came last.
 
-- **DRIVE**: tape-like, uneven saturation: warmth to fuzz.
-- **LO-FI**: fewer samples and fewer bits: grit to crunch.
-- **COMP**: a compressor squeezing the voice together: glue to pumping.
-- **WIDTH**: how far apart the oscillators' pans spread.
+### LANES (SEQ five times)
 
-There is no reverb or echo: the garden stays dry and close, and sits in the same space as the drums. At the very
-end a soft limiter holds the output under -1 dBFS, and a leveller keeps every patch at about the same loudness,
-however tangled.
+![LANES](img/lanes.png)
 
-## 11. The macros and MOTION
+Each sequencer has a **modulation lane**: a value on every step, sliding from one to the next, into one destination.
+
+| Knob | Setting |
+|---|---|
+| K1 | **LANE 1 TO**: where sequencer 1's lane goes |
+| K2 | **LANE 1**: how much (0 is off) |
+| K3 | **LANE 2 TO** |
+| K4 | **LANE 2** |
+
+The destinations are the same as an LFO's (section 11): any oscillator's FM, PM, SHAPE or RING, the LOW-PASS,
+HIGH-PASS or RESONANCE, an oscillator's PAN or LEVEL. Into a pitch, a lane moves in the scale's notes. The roll sends
+each lane to one of its own sequencer's oscillators, mostly its SHAPE, or to the LOW-PASS: the timbre moving with the
+melody.
+
+## 9. ENV: the envelope and the filter
+
+### ENVELOPE (ENV)
+
+![ENVELOPE](img/env.png)
+
+One envelope for the whole voice, opened by every note and every key.
+
+| Knob | Setting | Range |
+|---|---|---|
+| K1 | **VCA**: what the envelope does | ENV, GATE, DRONE |
+| K2 | **ATTACK** | 0 (2 ms, never a click) to 100 (over a second) |
+| K3 | **DECAY** (and the release) | 0 (15 ms) to 100 (about four seconds) |
+| K4 | **SQUELCH**: the envelope opening the low-pass | 0 to 100 |
+
+- **ENV**: each note an attack, then a decay to silence.
+- **GATE**: held while the note lasts, then released.
+- **DRONE**: always open while it plays: the oscillators and their cables never stop; the notes just move them.
+
+MOOD stretches ATTACK and DECAY (longer to the left, shorter to the right). Each note opens the envelope from wherever
+it is, never from silence with a jump, so nothing clicks.
+
+**SQUELCH** sweeps the low-pass open on each note and closed as it decays: with RESO up, the acid squelch.
+
+### FILTER (ENV again)
+
+![FILTER](img/filter.png)
+
+One filter for the whole voice.
+
+| Knob | Setting | Range |
+|---|---|---|
+| K1 | **LOW PASS**: the cutoff | 0 (about 60 Hz) to 100 (open) |
+| K2 | **RESO**: its resonance | 0 to 100 (singing) |
+| K3 | **HIGH PASS** | OPEN at 0, then up to about 2.5 kHz |
+| K4 | **LOW CUT**: a steep cut under everything | OFF, 60, 90, 120, 160, 220 Hz |
+
+- The low-pass **follows the notes** a little (half an octave for each octave they move), so high notes stay bright.
+- **MOOD** moves it (darker to the left), and so can the LFOs, the lanes, DRIFT, a black key and the cables: a cable
+  into LOW-PASS sweeps it at audio rate, a growl and a squelch of its own.
+- **LOW CUT** is steep (24 dB an octave) and starts at 120 Hz: it keeps the garden off Expectation Reality's kick and
+  takes out any rumble or offset the tangles make.
+
+## 10. FX: the effects
+
+![EFFECTS](img/fx.png)
+
+| Knob | Setting | Range |
+|---|---|---|
+| K1 | **DRIVE**: tape-like, uneven saturation | warmth to fuzz |
+| K2 | **LO-FI**: fewer samples, fewer bits | grit to crunch |
+| K3 | **COMP**: a compressor squeezing the voice together | glue to pumping |
+| K4 | **WIDTH**: how far apart the oscillators' pans spread | mono to wide |
+
+They work on the whole voice, after the envelope. There is no reverb or echo: the garden stays dry and close, and sits
+in the same space as the drums. (Each oscillator has a DRIVE of its own too, on the OSCILLATOR page, before the mix:
+grit inside the patch, where the cables pick it up.)
+
+## 11. LFO: the matrix, the LFOs and MOTION
+
+### MATRIX (LFO)
+
+![MATRIX](img/matrix.png)
+
+The matrix shows the patch: the four oscillators round the filter (**F**), each cable a curve sagging between them in
+its source's colour, brighter as it bites; a cable into its own oscillator is a small loop above it. Each oscillator's
+circle swells as it sounds; a hidden one is dim. The chosen slot is drawn white.
+
+The matrix has **twelve slots**: six cables and six LFOs. Choose one with **K1 (SLOT)** or the **SELECT** knob.
+
+| Knob | A cable (slots 1 to 6) | An LFO (slots 7 to 12) |
+|---|---|---|
+| K1 **SLOT** | CABLE 1 to CABLE 6 | LFO 1 to LFO 6 |
+| K2 **FROM** | OFF, or the oscillator it carries: A, B, C, D | its shape |
+| K3 **TO** | another oscillator's input, or its own, or a cutoff | any destination |
+| K4 **AMOUNT** | how deep, 0 to 100 | its depth, 0 to 100 |
+
+![An LFO's slot](img/matrix_lfo.png)
+
+**A cable's inputs** (TO), on any of A, B, C, D:
+
+| Input | What the cable does to it |
+|---|---|
+| **FM** | pushes its frequency up and down at audio rate: frequency modulation, the classic growl, clang and bell |
+| **PM** | pushes its phase: phase modulation, cleaner and glassier than FM, its pitch steadier |
+| **SHAPE** | sweeps its SHAPE at audio rate: buzzing PWM, shimmering folds, gurgling vowels |
+| **RING** | multiplies its level: ring modulation at full, metallic and inharmonic; AM (tremolo, rough at audio rate) below |
+| **SYNC** | restarts it each time the source's wave rises through zero: hard sync's tearing; the struck types struck again |
+
+or the voice's **LOW-PASS** or **HIGH-PASS** cutoff, at audio rate.
+
+A cable into **its own** oscillator is feedback (an FM or PM into itself: a sine grows a saw's edge, then noise); its
+depth is held back so it can't run away. **TANGLE** (MOTION, below) scales every cable together, and **DRIFT** makes
+their depths wander.
+
+**An LFO's destinations** (TO): any oscillator's **FM**, **PM**, **SHAPE**, **RING** or **SYNC**, the **LOW-PASS**,
+**HIGH-PASS** or **RESONANCE**, any oscillator's **PAN** or **LEVEL**. What each does:
+
+| Destination | An LFO there |
+|---|---|
+| FM or PM (a pitch) | RANDOM and SQUARE move it in the scale's notes (up to seven either way): melodies; the smooth shapes drift it a little; at audio rates (20 Hz and up) a growl up to three semitones |
+| SHAPE | sweeps the timbre, half its range either way |
+| RING | dips its level: tremolo |
+| SYNC | each rising edge strikes it again: an LFO playing rhythms on PING, BUBBLE, STRING |
+| LOW-PASS, HIGH-PASS | sweeps the cutoff, up to two and a half octaves either way |
+| RESONANCE | moves the resonance |
+| PAN | moves it across the stereo |
+| LEVEL | fades it in and out |
+
+### LFOS (LFO again)
+
+![LFOS](img/lfos.png)
+
+| Knob | Setting |
+|---|---|
+| K1 | **LFO**: which, 1 to 6 |
+| K2 | **SHAPE** |
+| K3 | **RATE** |
+
+**The seven shapes:** SINE, TRIANGLE, RAMP (rising), SAW (falling), SQUARE, **RANDOM** (sample and hold: a new random
+value each cycle, held) and **SMOOTH** (random wander: a new random value each cycle, slid to). The rolls favour
+RANDOM and SMOOTH.
+
+**The twenty rates:** tied to the tempo, **4 BARS, 2 BARS, 1 BAR, 1/2, 1/4, 1/8, 1/16, 1/4T, 1/8T, 1/16T** (in
+phase with the bars, and with Expectation Reality when they share a clock); or free, **0.05, 0.1, 0.25, 0.6, 1.5, 4,
+9, 20, 45 and 110 Hz**, the last few at audio rates, for chaos.
+
+### MOTION (LFO three times)
+
+![MOTION](img/motion.png)
+
+| Knob | Setting | What it does |
+|---|---|---|
+| K1 | **LINK** | how much Expectation Reality steers it: the garden dipping under its kick (up to about 7 dB, back within an eighth), its snare rolling the next note into three |
+| K2 | **TANGLE** | how hard every cable bites: 0 untangled (four clean oscillators), 50 as dealt, 100 twice as deep |
+| K3 | **FLOW** | how much the LFOs move things: 0 still, 50 as dealt, 100 twice |
+| K4 | **CHAOS** | at random, on every step: skipped notes, rolls of two to four, octave throws, a note played again, a stray note from the scale |
+
+TANGLE is the fastest way to hear what the cables do: turn it to 0 and back.
+
+## 12. GLO: macros, personality, visuals, scale
+
+### MACROS (GLO)
 
 ![MACROS](img/macros.png)
 
-**GLO: MACROS**: MOOD · ACTIVITY · EVOLVE · DRIFT, the same four as After Images and Expectation Reality:
+The same four as After Images and Expectation Reality:
 
-- **MOOD**: dark, long and soft to the left; bright, short and squelchy to the right.
-- **ACTIVITY**: how busy the sequencers are: their strongest notes at 0, as written at 50, every ghost at 100.
-- **EVOLVE**: at 0 the sequences loop exactly. Turned up they rewrite themselves at each loop's end, a note at a
-  time; past 25 their chances come in; past 60 the sequencers wander a degree or two. SAVE keeps the rewrites.
-- **DRIFT**: the patch destabilised: each oscillator's pitch wandering (a few cents, to most of a semitone at the
-  top), timbres swaying, the filter breathing, and every cable's depth wandering on its own, so the patch tangles and
-  untangles by itself.
+| Knob | Macro | Left | Right |
+|---|---|---|---|
+| K1 | **MOOD** | dark, long, soft: the filter lower, the envelope slower | bright, short, squelchy: the filter higher, the envelope quicker, SQUELCH stronger |
+| K2 | **ACTIVITY** | only each sequence's strongest notes (0) | every ghost (100); 50 plays them as written |
+| K3 | **EVOLVE** | the sequences loop exactly (0) | they rewrite themselves (below) |
+| K4 | **DRIFT** | everything steady (0) | the patch come loose (below) |
 
-**LFO three times: MOTION**: LINK · TANGLE · FLOW · CHAOS:
+**EVOLVE.** Turned up, each sequence rewrites itself at its loop's end, now and then (more often as you turn it up),
+a note at a time: moved a step or two, a note growing from a ghost or fading into one, a roll added or taken away,
+an octave thrown, two steps swapped, a slide. **Past 25** the steps' own chances come in (PROB's especially). **Past
+60** each sequencer wanders a degree or two up or down the scale, and back. SAVE keeps the rewrites: a saved patch
+comes back exactly as it had become.
 
-- **LINK**: how much Expectation Reality steers it: the garden dipping under its kick, its snare rolling the next
-  note (section 15).
-- **TANGLE**: how hard every cable bites: 0 untangled (four clean oscillators), 50 as dealt, 100 twice as deep.
-- **FLOW**: how much the LFOs move things: 0 none, 50 as dealt, 100 twice.
-- **CHAOS**: rolls, skips, octave throws, repeated and stray notes, at random.
+**DRIFT.** The patch destabilised, like an old modular warming up: each oscillator's pitch wanders on its own (a few
+cents, up to most of a semitone at 100), each timbre sways, the filter breathes, and **every cable's depth wanders on
+its own**, so the patch tangles and untangles by itself. A little of it loosens the timing too.
 
-## 12. Personality, key and tempo
+### PERSONALITY (GLO twice)
 
-**GLO twice: PERSONALITY**: what REC deals, each made to sit with one of Expectation Reality's:
+![PERSONALITY](img/pers.png)
 
-- **FIZZ** (with BRAINDANCE, 140 BPM): FM, sync, bits and pings, glitch, ratchet and Turing sequences, quick and
-  tangled.
-- **BLOOM** (with FLOORS, 130 BPM): analogue squelch and filter pings, acid, Euclid and arpeggio lines, the first
-  sequencer holding the bar, the second on an odd length.
-- **SPORES** (with CLOUDS, 65 BPM): sines, folds, strings, slow bouncing, chiming and orbiting sequences, drones,
-  gentle cables.
-- **SWAMP** (with IMPLODE, 85 BPM): voices, FM and warm pulses, gurgling, Markov, melody and mutant sequences, swung.
-- **FERAL**: anything goes: any oscillator, any sequencer, every cable, audio-rate LFOs.
+What REC deals. Each is made to sit with one of Expectation Reality's, at its tempo:
 
-**GLO four times: SCALE**: KEY · SCALE · SWING · TEMPO. The scales are Expectation Reality's eight (in its order) and
-four more. TEMPO is 100 BPM at every power-on, and REC never changes it while it plays. Stopped, REC and choosing a
-personality bring the personality's tempo.
+| Personality | With | BPM | It deals |
+|---|---|---|---|
+| **FIZZ** | BRAINDANCE | 140 | FM, SYNC, BITS, PING, sines and folds; GLITCH, RATCHET, TURING, PROB, LIFE and MUTANT; quick 1/16 and 1/32 steps on odd lengths; three to six cables, FM and PM mostly; random LFOs, fast ones too; short notes |
+| **BLOOM** | FLOORS | 130 | ANALOG squelch, FM, FOLD, PING and SUB; ACID, EUCLID, ARP and TURING; the first sequencer holding the bar (16 or 8 steps), the second on an odd length against it; three to five cables, into SHAPE and the filter; slow sweeping LFOs; SQUELCH and RESO up |
+| **SPORES** | CLOUDS | 65 | sines, folds, FM, strings, pings and voices; BOUNCE, CHIMES, ORBITS, LORENZ and PHASE; slow steps; two to four gentle cables; slow wandering LFOs; long notes and drones |
+| **SWAMP** | IMPLODE | 85 | FM, VOICE, ANALOG and SUB; MARKOV, MELODY, MUTANT and DRUNK; swung; three to five cables; wandering LFOs; warm drive and lo-fi |
+| **FERAL** | anything | 112 | anything at all: any oscillator, any sequencer, four to six cables, audio-rate LFOs, deep drive and crush |
 
-## 13. The keys
+Choosing a personality changes what the **next** REC deals; the patch playing stays. Stopped, it brings its tempo.
 
-**The white keys play the voice in the scale**: bottom to top, the scale's notes from the key's root up. Every
-oscillator plays the note at its own octave and ratio, and the envelope opens (held while a key is down). The
-sequencers carry on: play over them. **OCT- / OCT+** move the keys by octaves.
+### VISUALS (GLO three times)
 
-**The black keys are randomisers.** While you hold one, each note of its oscillator takes a new random value
-(sample and hold); press harder for wilder values. By the black keys' groups, low to high:
+![VISUALS](img/visuals.png)
+
+| Knob | Setting |
+|---|---|
+| K1 | **STYLE**: MATRIX (the lines, circles and squares) or PATCH (the patch, as on the MATRIX page) |
+| K2 | **SPEED**: how fast the shapes mutate and the splits fall back |
+| K3 | **BRIGHT** |
+
+### SCALE (GLO four times)
+
+![SCALE](img/scale.png)
+
+| Knob | Setting | Range |
+|---|---|---|
+| K1 | **KEY** | C to B |
+| K2 | **SCALE** | twelve, below |
+| K3 | **SWING**: the off-beat sixteenths (or eighths) later | 0 to 100 (a third of a step) |
+| K4 | **TEMPO** | 40 to 200 BPM (BPM IN when following a clock) |
+
+**The scales:** MINOR, DORIAN, PHRYGIAN, MAJOR, LYDIAN, MIN PENTA, MAJ PENTA, WHOLE TONE (Expectation Reality's
+eight, in its order), HARM MINOR, HIRAJOSHI, SUSPENDED, HEXATONIC. Everything that plays is locked to the scale:
+the sequencers, the keys, the stepped LFOs, CHAOS's stray notes, the black keys' random notes.
+
+**The register.** The key's root sits between C3 and B3; the second sequencer usually a third to a fifth above the
+first, so the two layer rather than sit apart. OCTAVE moves each oscillator from there.
+
+**The tempo** is 100 BPM at every power-on (as on Expectation Reality), and REC never changes it while it plays.
+Stopped, REC and choosing a personality bring the personality's tempo.
+
+## 13. ARP: MIDI, channels, USB audio, Bluetooth
+
+### MIDI (ARP)
+
+![MIDI](img/midi.png)
+
+| Knob | Setting | Choices |
+|---|---|---|
+| K1 | **CLOCK** | INT, IN, OUT, THRU |
+| K2 | **NOTES OUT** | ON, OFF |
+| K3 | **LISTEN** | ON, OFF |
+| K4 | **CC IN** | ON, OFF |
+
+- **CLOCK INT**: its own tempo. **IN**: following another clock, locked to its beats and bars, not just its tempo;
+  Start and Stop obeyed (it waits for Start). **OUT**: leading: clock, Start and Stop out. **THRU**: following, and
+  passing the clock on to USB and Bluetooth (never back where it came from).
+- **NOTES OUT**: the key's root and the sequencers' notes out (section 17).
+- **LISTEN**: Expectation Reality heard.
+- **CC IN**: the controls below (section 18).
+
+### CHANNELS (ARP twice)
+
+![CHANNELS](img/channels.png)
+
+| Knob | Setting | Default |
+|---|---|---|
+| K1 | **LISTEN CH**: the channel Expectation Reality's notes arrive on (its OUT CH) | 10 |
+| K2 | **OUT CH**: the first of the three channels NOTES OUT uses | 1-3 |
+
+### USB AUDIO (ARP three times)
+
+![USB AUDIO](img/usb.png)
+
+Plugged into a computer, the FM-1 is a stereo audio input: record the garden straight in.
+
+| Knob | Setting |
+|---|---|
+| K1 | **OUTPUT**: MIX (all of it), or CLEAN (without the output's drive, lo-fi and compression) |
+| K3 | **CONTROL**: MASTER (the volume knob sets the recording's level too), or FIXED (GAIN does) |
+| K4 | **GAIN**: the recording's level, when FIXED |
+
+### BLUETOOTH (ARP four times)
+
+![BLUETOOTH](img/bt.png)
+
+As After Images' and Expectation Reality's:
+
+| Knob | Setting |
+|---|---|
+| K1 | **BT MIDI**: OFF (the default: the radio quiet), FIND ME (found by an iPad, a Mac or another FM-1), HOST (it connects to a device itself) |
+| K2 | **DEVICE**: on HOST, the device to connect to (turn to choose) |
+| K4 | **CONNECT**: on HOST, turn right to connect, left to let go |
+
+One connection at a time; nothing to pair. Connected, it works like USB: clock, Start and Stop, notes and CCs both
+ways. The line under the page's name says what it's doing (its name on FIND ME, WAITING, CONNECTED).
+
+## 14. REC: re-patching
+
+![REC](img/rec.png)
+
+REC re-deals the patch. While it plays, the new one comes in at the **next two-bar line** (the popup says NEXT BAR);
+stopped, at once. The popup shows its name, key, scale and how many cables it has.
+
+| Press | What's new | What's kept |
+|---|---|---|
+| **REC** | everything: the oscillators, the envelope and filter, the cables, the LFOs, the sequencers, the effects, the swing, the key and scale (unless following a clock), the palette | the macros, MOTION, the tempo |
+| **REC held** (about a second) | the sequencers: their types, lengths, rates, densities, which oscillators they play, their voicings, ranges, roots and lanes; the swing | the instrument, the key and scale, the effects |
+| **SEL held + REC** | the instrument: the oscillators' types, shapes, ratios, octaves, drives, levels and pans, the envelope and filter, the cables and LFOs | the sequencers, the key and scale, the effects |
+| **HOME held + REC** | the cables (how many, from where to where, how deep) and where the LFOs go and how deep | everything else, the LFOs' shapes and rates too |
+
+Every roll chains the oscillators so they interact: one into the next one's pitch (FM or PM), often back again (a
+loop), across into a third, the rest at random; how many depends on the personality. A noise oscillator never goes
+into a pitch or a level (it would wash the notes away), only into a timbre or a cutoff.
+
+**HOME held + OCT- / OCT+** goes back and forward through the last twelve patches REC replaced, at the next two-bar
+line.
+
+## 15. The keys
+
+**The white keys play the voice in the scale**: bottom to top, the scale's notes from the key's root up (sixteen
+notes: two octaves and two notes in a seven-note scale, three in a pentatonic). Every oscillator plays the key's note
+at its own octave and ratio, and the envelope opens, held while a key is down (on GATE and DRONE; on ENV each key is a
+note's attack and decay). Play harder, louder. The sequencers carry on: play over them, or stop with PLAY and play
+alone.
+
+**OCT- / OCT+** move the keys by octaves, -2 to +2:
+
+![The keys' octave](img/keysoct.png)
+
+**The black keys are randomisers.** While you hold one, each note of its oscillator takes a new random value (sample
+and hold); press harder for wilder values. In the black keys' groups, low to high:
 
 | Keys | Randomise |
 |---|---|
-| the first three | A's SHAPE, NOTE, the CUTOFF |
-| the next two | B's SHAPE, NOTE |
-| the next three | C's SHAPE, NOTE, the CUTOFF |
-| the next two | D's SHAPE, NOTE |
+| the first three | A's SHAPE, A's NOTE, the CUTOFF (on A's notes) |
+| the next two | B's SHAPE, B's NOTE |
+| the next three | C's SHAPE, C's NOTE, the CUTOFF (on C's notes) |
+| the next two | D's SHAPE, D's NOTE |
 | the last one | every oscillator's SHAPE, NOTE and the CUTOFF |
 
-**Mutes.** Hold **HOME** and the bottom four white keys mute and unmute A, B, C and D (lit while playing).
+![A randomiser](img/random.png)
 
-## 14. Saving your patches
+A random NOTE stays in the scale: a few of its notes up or down.
 
-**SAVE** keeps the patch playing (up to 16); **ALGORITHM** steps through them, coming in at the next two-bar line
-while it plays (at once when stopped). HOME held + OCT- / OCT+ goes back and forward through the patches REC
-replaced. A patch you've changed since saving shows a star. Your settings and the patch playing are kept by
-themselves once you stop with PLAY: after a few seconds of silence (writing to the FM-1's memory interrupts the sound,
-so it never does it while playing). Updates keep everything you've saved.
+**Mutes.** Hold **HOME** and the bottom four white keys mute and unmute A, B, C and D. While HOME is held they light
+for the oscillators playing. A muted oscillator fades out, and its notes no longer open the envelope; its cables carry
+on.
 
-## 15. Playing with Expectation Reality
+## 16. Saving your patches
 
-Bubble Gardens is made to play with Expectation Reality, as one record:
+- **SAVE** keeps the patch playing, its sequences, mutes aside. Up to **16**; when all 16 are full, SAVE writes over
+  the last.
+- **ALGORITHM** steps through them, showing the list; the one you land on comes in at the next two-bar line while it
+  plays (at once when stopped).
+- The header's name shows a **star** when you've changed the patch since saving it.
+- **EVOLVE's rewrites are kept**: a saved patch comes back exactly as it had become.
+- **Your settings and the patch playing are kept by themselves** once you stop with PLAY: after a few seconds of
+  silence. Writing to the FM-1's memory interrupts the sound for a moment, so it never does it while playing (SAVE
+  while playing fades out for a moment, saves, and comes back).
+- **Updates keep everything**: your saved patches and settings survive every update.
 
-- **Room for each other.** The garden lives in the middle (its notes from C3 up, a steep LOW CUT under it, the very
-  top rolled off), where Expectation Reality leaves room between its kick and perc below 250 Hz and its hats above
-  2 kHz.
-- **It hears the drums** (ARP: MIDI, LISTEN on; CHANNELS, LISTEN CH 10, Expectation Reality's OUT CH): its kick dips
-  the garden (up to 7 dB, back within an eighth: LINK), its snare rolls the next note.
-- **The drums hear it** (ARP: MIDI, NOTES OUT on): the key's root on the first of its three OUT CH channels each bar,
-  which Expectation Reality's FOLLOW takes its perc's key from; the two sequencers' notes on the next two, which its
-  LINK answers. On Expectation Reality: LISTEN on, LISTEN CH 1-4, FOLLOW on.
-- **One clock.** One leads (CLOCK OUT), the other follows (CLOCK IN), over Bluetooth (one on FIND ME, the other on
-  HOST), USB through a computer or iPad, or both following a third clock. The personalities share Expectation
-  Reality's tempos.
+## 17. Playing with Expectation Reality
 
-## 16. MIDI, sync and recording
+Bubble Gardens is made to play with Expectation Reality, as one record.
 
-**ARP: MIDI**: CLOCK · NOTES OUT · LISTEN · CC IN.
+**Room for each other.** Expectation Reality's energy sits below 250 Hz (its kick, its perc in C2 to B2) and above
+2 kHz (its hats). The garden lives in between: its notes from C3 up, LOW CUT under it, the very top gently rolled
+off, no reverb.
 
-- **CLOCK**: INT, IN (following another clock, locked to its beats and bars; Start and Stop obeyed), OUT (leading),
-  or THRU (following, and passing the clock on to USB and Bluetooth, never back where it came from).
-- **NOTES OUT**: the root and the sequencers' notes, as above.
-- **LISTEN**: Expectation Reality heard.
-- **CC IN**: CC 20-23 the macros (MOOD, ACTIVITY, EVOLVE, DRIFT), 24-27 DRIVE, LO-FI, COMP and LOW PASS, 28-31
-  MOTION (LINK, TANGLE, FLOW, CHAOS).
+**Setting the two up:**
 
-**ARP again: CHANNELS**: LISTEN CH (10) and OUT CH (the first of three: 1-3).
+| | Bubble Gardens | Expectation Reality |
+|---|---|---|
+| ARP: MIDI | NOTES OUT **ON**, LISTEN **ON** | NOTES OUT **ON**, LISTEN **ON** |
+| ARP: CHANNELS | LISTEN CH **10**, OUT CH **1-3** | OUT CH **10**, LISTEN CH **1-4** |
+| FOLLOW | | **ON** |
+| CLOCK | one leads (**OUT**), the other follows (**IN**) | |
 
-**ARP a third time: USB AUDIO**: OUTPUT (MIX, or CLEAN: without the output's effects), CONTROL (MASTER or FIXED),
-GAIN. Plugged into a computer the FM-1 is a stereo audio input.
+Then connect them: over **Bluetooth** (one on FIND ME, the other on HOST, connected), through a computer or iPad over
+USB, or with TRS MIDI cables.
 
-## 17. Bluetooth MIDI
+**What each hears:**
 
-ARP's fourth page, **BLUETOOTH**, as After Images' and Expectation Reality's: **BT MIDI** OFF (the default), FIND ME
-(found by an iPad, a Mac or another FM-1 on HOST) or HOST (it connects to a device itself: choose it under DEVICE,
-turn CONNECT right). One connection at a time. Connected, it works like USB: clock, start and stop and notes both
-ways.
+- **The garden hears the drums** (LISTEN, on LISTEN CH): Expectation Reality's **kick** (notes 35 and 36) dips the
+  garden, up to about 7 dB, back within an eighth (LINK sets how much); its **snare** (38 and 40) now and then rolls
+  the next note into three.
+- **The drums hear the garden** (NOTES OUT): on the first of its three OUT CH channels, the **key's root** (C2 to B2)
+  at the top of every bar: Expectation Reality's FOLLOW plays its perc in that key, and its kick leans into it. On the
+  second and third, **each sequencer's notes**: Expectation Reality's LINK answers them.
+- **One clock**: tied LFOs and the two sequencers line up with Expectation Reality's bars.
 
-## 18. When something's not right
+The personalities pair up at the same tempos: **FIZZ** with BRAINDANCE (140), **BLOOM** with FLOORS (130), **SPORES**
+with CLOUDS (65), **SWAMP** with IMPLODE (85).
 
-- **No sound**: is it stopped? Press PLAY. Are the levels up? A level at 0 is a hidden modulator (HID).
-- **A patch is too quiet, or just one oscillator**: some rolls hide an oscillator as a modulator, or a sequencer is
-  sparse: turn ACTIVITY up, or press REC.
+## 18. MIDI reference
+
+| Message | In | Out |
+|---|---|---|
+| Clock, Start, Stop | CLOCK IN or THRU (THRU passes them on) | CLOCK OUT |
+| Notes on LISTEN CH (10) | Expectation Reality's: kick 35/36, snare 38/40 heard | |
+| Notes on OUT CH (1) | | the key's root, C2 to B2, each bar, a beat long, velocity 90 |
+| Notes on OUT CH + 1 (2) | | sequencer 1's notes |
+| Notes on OUT CH + 2 (3) | | sequencer 2's notes |
+| CC 20, 21, 22, 23 | MOOD, ACTIVITY, EVOLVE, DRIFT | |
+| CC 24, 25, 26, 27 | DRIVE, LO-FI, COMP, LOW PASS | |
+| CC 28, 29, 30, 31 | LINK, TANGLE, FLOW, CHAOS | |
+
+The CCs work on any channel, with CC IN on. Notes in don't play the voice yet: use the keys.
+
+## 19. Keeping it safe: loudness, feedback, the processor
+
+Wild doesn't mean unusable. Bubble Gardens keeps itself in hand:
+
+- **Loudness.** Every type is balanced to the same loudness, and a **leveller** keeps every patch at about the same
+  level however tangled, a little under Expectation Reality's, so the drums sit on top. It never pulls a sparse
+  patch's quiet stretches up so far that its notes come out loud.
+- **The limiter.** At the very end a soft limiter holds the output under -1 dBFS: neither the speaker, the line out
+  nor a recorder is ever driven past full scale.
+- **Feedback.** A cable into its own oscillator is held back, any oscillator's output is softly held within bounds,
+  and the filter pulls itself back if a loop makes it scream.
+- **Clicks.** Every setting glides a sample at a time; every note opens the envelope from wherever it is (2 ms at
+  least); the struck types are struck softly; mutes fade.
+- **Aliasing and rumble.** The harsh edges (SYNC's, BITS') are softened, the very top rolled off gently, and LOW CUT
+  takes out the lows and any offset the tangles make.
+- **The processor.** The four oscillators, their cables and the filter run on one of the FM-1's two cores, the
+  effects on the other. Tap HOME at home to see the load and whether anything dropped.
+
+## 20. When something's not right
+
+- **No sound**: is it stopped? Press PLAY. Are the levels up? A level at 0 is a hidden modulator (HID). Is something
+  muted (HOME held shows which)? Is the envelope on ENV with a very short DECAY and ACTIVITY at 0?
+- **Too quiet, or only one oscillator**: some rolls hide an oscillator as a modulator, or a sequence is sparse: turn
+  ACTIVITY up, or press REC.
+- **Too harsh**: turn TANGLE down (MOTION), MOOD left, or the LOW PASS down.
+- **Too static**: turn DRIFT and EVOLVE up, or FLOW.
 - **Following a clock and nothing plays**: with CLOCK IN it waits for the leader's Start.
-- **Crackles or drops**: tap HOME at home: it shows the processor's load, any drops, and 2 CORES or 1 CORE. Power off
+- **Expectation Reality isn't following the key**: on it, LISTEN on, LISTEN CH 1-4, FOLLOW on; on Bubble Gardens,
+  NOTES OUT on, OUT CH 1-3.
+- **Crackles or drops**: tap HOME at home. It shows the processor's load, any drops, and 2 CORES or 1 CORE. Power off
   and on for both cores. Tell me what it shows, and the patch.
+
+## 21. Words used in this guide
+
+- **Oscillator**: a sound source: a wave at a pitch.
+- **Cable**: a connection carrying one oscillator's sound into another's input.
+- **FM (frequency modulation)**: one sound pushing another's pitch up and down very fast: new tones appear, from
+  warm to bell-like to metallic.
+- **PM (phase modulation)**: like FM, pushing the wave's position rather than its speed: cleaner, the pitch steadier.
+- **Ring modulation**: two sounds multiplied: metallic, inharmonic tones.
+- **Hard sync**: one wave restarted by another: a tearing, vocal sweep.
+- **Hidden modulator**: an oscillator you don't hear, used only to change the others.
+- **LFO**: a slow wave (or a fast one) moving a setting.
+- **Sample and hold (RANDOM)**: a random value picked and held until the next.
+- **Polymeter**: patterns of different lengths playing together, drifting apart and meeting again.
+- **Envelope**: how a note's level rises and falls.
+- **Resonance**: the filter ringing at its cutoff.
+- **Squelch**: the filter swept open by the envelope, with resonance: the acid sound.
 
 Bubble Gardens is free and open source (MPL-2.0), by TheGrizard, built on fm1-base by Charles Vestal.
