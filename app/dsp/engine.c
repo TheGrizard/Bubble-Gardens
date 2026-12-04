@@ -704,6 +704,7 @@ void engine_block_patch(Engine *e)
                     if (ax > 1.0f) { float o = ax - 1.0f; o = 1.0f + 0.5f * o / (0.5f + o); x = x < 0 ? -o : o; }
                 }
                 S->last2 = S->last; S->last = x;
+                S->wb[j] = x;                    /* (kept for the screen's wave, below) */
                 sumL += x * S->gl; sumR += x * S->gr;
                 float ax = fm_fabsf(x * (S->gl + S->gr)); if (ax > S->meter) S->meter = ax;
                 S->inc += S->inc_d; S->shp += S->shp_d; S->gl += S->gl_d; S->gr += S->gr_d;
@@ -725,6 +726,16 @@ void engine_block_patch(Engine *e)
             int i = sb * BLK + j;
             oL[i] = sumL * g; oR[i] = sumR * g;
             e->lpf += e->lpf_d; e->hpf += e->hpf_d;
+        }
+        /* the screen's waves: each oscillator's samples laid on one cycle at its pitch's phase, from the block's first
+         * sub-block only (each block catching a different stretch of the cycle, so it fills within a few blocks); the
+         * phase carried on through the rest */
+        for (int s = 0; s < NSRC; s++) {
+            Src *S = &e->S[s];
+            uint32_t step = (uint32_t)(S->inc * 4294967296.0f);   /* (the phase in 32-bit fixed point: wrapping by itself) */
+            if (sb) { S->wp += step * (uint32_t)BLK; continue; }
+            int8_t *w = e->wave[s];
+            for (int j = 0; j < BLK; j++) { S->wp += step; w[S->wp >> 26] = (int8_t)(S->wb[j] * 80.0f); }   /* (64 bins: the top 6 bits) */
         }
     }
     int w = 0; for (int i = ei; i < e->nq; i++) e->q[w++] = e->q[i];

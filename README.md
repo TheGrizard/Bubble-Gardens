@@ -37,8 +37,8 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   BRAINDANCE, FLOORS, CLOUDS, IMPLODE; and FERAL), and locks to its clock over USB, TRS or Bluetooth.
 - **Played and steered by hand.** The white keys play the voice in the scale; the black keys throw random shapes, notes
   and cutoffs; drive, lo-fi and compression on the output.
-- **A mutating matrix on the screen.** Coloured lines forming circles and squares, overlapping, splitting into smaller
-  ones with every note, morphing into other shapes.
+- **A mutating matrix on the screen.** Coloured lines forming circles and squares, each edged with its oscillator's
+  waveform as it sounds, overlapping, splitting into smaller ones with every note, morphing into other shapes.
 
 ## Building
 

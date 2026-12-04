@@ -24,6 +24,7 @@ extern const char *const PU_NAME[NUM_PU];
 
 typedef struct { uint32_t tick; float sub; uint8_t src, vel, flags; int8_t deg; uint16_t gate; } Ev;   /* a note: gate in
                                                   * ticks; flags: SF_SLIDE */
+#define WAVE_N 64
 typedef struct { uint8_t src, note, vel; } UiNote;   /* the screen's: a note played */
 
 typedef struct {
@@ -38,6 +39,8 @@ typedef struct {
     float note, note_t;                  /* the pitch now and where it's going (MIDI, gliding) */
     int deg; float glide_k;              /* its scale degree (an LFO's stepped notes add to it) */
     float meter;
+    uint32_t wp;                         /* the screen's: a steady phase at its pitch, to catch one cycle of its wave */
+    float wb[BLK];                       /* (this sub-block's samples, for it) */
     float rnd_shp, rnd_f; int rnd_deg;   /* the black keys': held till the next note */
     float mute_g;                        /* muted: faded */
     float l_semi, l_shp, l_amp, l_pan, l_lvl; int l_deg;   /* the LFOs' and lanes' sum this control step */
@@ -112,6 +115,7 @@ struct Engine {
     /* the screen's */
     UiNote uiq[UI_Q]; volatile uint32_t uiq_head;
     float meter[NSRC], env_s[NSRC], cab_lvl[NCAB]; int events[NSRC];
+    int8_t wave[NSRC][WAVE_N];           /* the screen's: one cycle of each oscillator's wave, as it sounds now */
     uint32_t mutated;
 };
 

@@ -148,6 +148,9 @@ neighbours, in the four oscillators' colours (A, B, C, D, as on the header's fou
 
 - Each shape morphs between a **circle** and a **square**, and turns into a **diamond** and back.
 - Each **swells with its oscillator's sound** until it overlaps its neighbours, filling the gaps.
+- Each shape's **edge is its oscillator's wave**, as it sounds right now: a sine a soft ripple, a square a stepped,
+  castle-like edge, FM and sync spiky, the tangled patches changing as their cables bite. Two cycles go round a big
+  shape, one round a small one. Quiet, the ripples are gentle; loud notes push them deeper, so hits burst into stars.
 - **Every note splits a cell** into four smaller shapes, the opposite of their parent (a circle's children square),
   and those again: a fractal, joined to its parent by lines. They merge back as the sound dies away.
 - Every so often a shape **mutates** into another; VISUALS' SPEED sets how often.
@@ -156,7 +159,7 @@ neighbours, in the four oscillators' colours (A, B, C, D, as on the header's fou
 ![After a REC: a new palette](img/home_after.png)
 
 VISUALS (GLO three times) has **STYLE**: MATRIX, or PATCH, which draws the patch itself at home, as on the MATRIX
-page:
+page, each oscillator ringed by its wave:
 
 ![STYLE PATCH](img/home_patch.png)
 
@@ -406,7 +409,7 @@ grit inside the patch, where the cables pick it up.)
 
 The matrix shows the patch: the four oscillators round the filter (**F**), each cable a curve sagging between them in
 its source's colour, brighter as it bites; a cable into its own oscillator is a small loop above it. Each oscillator's
-circle swells as it sounds; a hidden one is dim. The chosen slot is drawn white.
+circle is ringed by its wave and swells as it sounds; a hidden one is dim. The chosen slot is drawn white.
 
 The matrix has **twelve slots**: six cables and six LFOs. Choose one with **K1 (SLOT)** or the **SELECT** knob.
 

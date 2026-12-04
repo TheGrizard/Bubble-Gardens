@@ -58,6 +58,8 @@ effects) shared by all four oscillators: one voice.
 - Register: the key's root C3-B3 (`root_note`); the roll never deals the heard oscillators far down.
 - REC: tapped everything (a new key unless following a clock); held new sequencers; SEL + REC a new instrument; HOME +
   REC the cables and LFOs rewired. Patches switch at the next two-bar line while playing.
+- Screen: each shape's edge is its oscillator's wave (`eng.wave`: 64 bins, caught at the pitch's phase from each
+  block's first sub-block; ~0.8 M instructions a second), two cycles round a big shape, one round a small.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,
   cutoff) in Expectation Reality's groups; HOME + the bottom four white keys mute A-D.
 - Expectation Reality: LISTEN CH 10 (its kick 36/35 ducks, its snare 38/40 rolls the next note); NOTES OUT on three

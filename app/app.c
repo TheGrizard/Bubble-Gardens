@@ -1062,17 +1062,21 @@ static void vis_step(float dt)
         }
 }
 
-/* a shape in lines: a circle (m 0) to a square (m 1), turned by rot (0..0.5: a square to a diamond), radius r */
-static void shape(int cx, int cy, float r, float m, float rot, uint16_t col)
+/* a shape in lines: a circle (m 0) to a square (m 1), turned by rot (0..0.5: a square to a diamond), radius r; its edge
+ * the wave w (an oscillator's, as it sounds: cyc cycles round it, amt deep), or plain (w NULL) */
+static void shape_w(int cx, int cy, float r, float m, float rot, uint16_t col, const int8_t *w, float amt, int cyc)
 {
     if (r < 1.5f) return;
     if (cy + (int)r + 2 + cv_oy < cv_y0 || cy - (int)r - 2 + cv_oy >= cv_y1) return;   /* (outside this band: nothing) */
     int px = 0, py = 0;
-    const int N = r > 18.0f ? 20 : 12;
+    const int N = !w ? (r > 18.0f ? 20 : 12) : r > 18.0f ? 16 * cyc + 16 : r > 9.0f ? 12 * cyc + 8 : 8 * cyc + 4;
+    if (w) r *= 1.0f - 0.5f * amt;           /* (the wave round a slightly smaller shape, so it swells no further out) */
+    const float wk = amt * r * (1.0f / 80.0f);
     for (int k = 0; k <= N; k++) {
         float a = (float)k / (float)N, c = sine_c(a + 0.25f), s = sine_c(a);
         float mx = fm_maxf(fm_fabsf(c), fm_fabsf(s)), sq = 1.0f / (mx > 0.01f ? mx : 0.01f);
         float rr = r * (1.0f + (sq - 1.0f) * m);   /* (the square's corners reached as m comes to 1) */
+        if (w) rr += wk * (float)w[(k == N ? 0 : (k * cyc * WAVE_N) / N) & (WAVE_N - 1)];   /* (the edge: the wave) */
         float ra = a + rot * 0.25f, cx2 = sine_c(ra + 0.25f), sy2 = sine_c(ra);
         int x = cx + (int)(rr * cx2), y = cy + (int)(rr * sy2);
         if (k) cv_line(px, py, x, y, col);
@@ -1080,12 +1084,15 @@ static void shape(int cx, int cy, float r, float m, float rot, uint16_t col)
     }
 }
 
+static void shape(int cx, int cy, float r, float m, float rot, uint16_t col) { shape_w(cx, cy, r, m, rot, col, 0, 0.0f, 1); }
+
 static void draw_cell(int x0, int y0, int sz, const VCell *c, float lvl, float br, int depth)
 {
     int cx = x0 + sz / 2, cy = y0 + sz / 2;
     uint16_t col = dim(OSC_C[c->osc % NSRC], br * (0.45f + 0.55f * clamp01(lvl + c->glow)));
     float r = (float)sz * (0.3f + 0.28f * clamp01(lvl * 1.5f + c->glow));   /* (past half a cell: overlapping) */
-    shape(cx, cy, r, c->m, c->rot, col);
+    /* its edge its oscillator's wave, rippling deeper as it sounds (two cycles round a big shape, one round a small) */
+    shape_w(cx, cy, r, c->m, c->rot, col, eng.wave[c->osc % NSRC], 0.08f + 0.2f * clamp01(lvl * 2.0f + c->glow), depth ? 2 : 3);
     if (depth >= 2) return;
     for (int q = 0; q < 4; q++) {
         if (c->split[q] < 0.3f) continue;
@@ -1151,7 +1158,8 @@ static void draw_patch(int bx, int by, int bw, int bh)
         int x, y; node_xy(i, bx, by, bw, bh, &x, &y);
         uint16_t col = i < NSRC ? dim(OSC_C[i], br * (set.cur.s[i].level ? 1.0f : 0.45f)) : dim(C_TXT, br);
         float rr = (float)r * (i < NSRC ? 1.0f + 0.4f * eng.meter[i] : 0.8f + 0.5f * eng.env_s[0]);
-        shape(x, y, rr, i < NSRC ? 0.0f : 1.0f, i < NSRC ? 0.0f : 0.5f, col);
+        if (i < NSRC) shape_w(x, y, rr, 0.0f, 0.0f, col, eng.wave[i], 0.3f, 1);   /* (each oscillator ringed by its wave) */
+        else shape(x, y, rr, 1.0f, 0.5f, col);
         const char *t = i < NSRC ? SRC_NAME[i] : "F";
         if (y - 6 + cv_oy >= cv_y0 - 12 && y - 6 + cv_oy < cv_y1) cv_text(x - text_w(&FONT_B, t) / 2, y - 7, &FONT_B, t, col);
         if (i < NSRC && r > 14) { const char *tn = TYPE_SHORT[set.cur.s[i].type % NUM_TYPES]; cv_text(x - text_w(&FONT_XS, tn) / 2, y + (int)rr + 2, &FONT_XS, tn, dim(col, 0.8f)); }

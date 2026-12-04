@@ -5,7 +5,7 @@ filter, one envelope, six random LFOs, two polymetric sequencers. Press REC and 
 different instrument playing a different piece. Made to play with
 [Expectation Reality](https://TheGrizard.github.io/Expectation-Reality/).
 
-![Bubble Gardens on the FM-1's screen: a matrix of coloured lines, circles and squares](img/screen.png)
+![Bubble Gardens on the FM-1's screen: a matrix of coloured lines, circles and squares edged with their waves](img/screen.png)
 
 **Version {{VERSION}}** · **[Install it](install/)** · **[User guide](manual/)** · [Play it in your browser](emu/) ·
 [Source](https://github.com/TheGrizard/Bubble-Gardens)
