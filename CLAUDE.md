@@ -86,7 +86,8 @@ effects) shared by all four oscillators: one voice.
   allows for that block and audio_ahead's (`LATE_BLOCKS`).
 - Processor (callgrind on tools/render, worst rolls: every cable, DRIFT, CHAOS and ACTIVITY up): the voice ~38 M
   instructions a second, the effects ~14 M. Expectation Reality's calibration: device % ~ 4 + 2.3 x (M / 255 M), so
-  about 38% and 17%: to be confirmed on the device.
+  about 38% and 17%. On the device (v0.3, the owner's reading on HOME's info, 4 December 2026): 33%, no clicks or
+  dropouts reported.
 - Measuring: `app/tools/render types` (each type's loudness: TGAIN, BS.1770), `render SEED SECS OUT` (PERS, the macros
   from the environment), KICKS= Expectation Reality's render hit log for renders of the two together.
 
