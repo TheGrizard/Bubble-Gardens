@@ -51,7 +51,7 @@ extern const char *const KIND_NAME[NKINDS];
 #define DST_LEVEL (DST_PAN + NSRC)
 #define NLDST (DST_LEVEL + NSRC)          /* an LFO's or a lane's 31 */
 
-enum { V_ENV, V_GATE, V_DRONE, NUM_VCA };        /* ENV's VCA: a note's envelope, held as long as the note, always on */
+enum { V_ENV, V_GATE, V_DRONE, V_LEGATO, NUM_VCA };   /* LEGATO: as GATE, but a note while one sounds doesn't restart it */        /* ENV's VCA: a note's envelope, held as long as the note, always on */
 extern const char *const VCA_NAME[NUM_VCA];
 #define NUM_RATIOS 12
 extern const char *const RATIO_NAME[NUM_RATIOS];
@@ -62,7 +62,8 @@ enum { VO_UNISON, VO_HOCKET, VO_HARMONY, VO_DRONE, VO_CANON, VO_SPLIT, NUM_VOICI
 extern const char *const VOICING_NAME[NUM_VOICINGS];
 
 /* the LFOs' shapes and rates */
-enum { LS_SINE, LS_TRI, LS_RAMP, LS_SAW, LS_SQUARE, LS_RANDOM, LS_SMOOTH, NUM_LSHAPES };
+enum { LS_SINE, LS_TRI, LS_RAMP, LS_SAW, LS_SQUARE, LS_RANDOM, LS_SMOOTH, LS_SEQ1, LS_SEQ2, NUM_LSHAPES };   /* SEQ 1, SEQ 2: a
+                                                  * sequencer's melody as a source, stepping with its notes */
 extern const char *const LSHAPE_NAME[NUM_LSHAPES];
 #define NUM_LRATES 20                     /* the first ten tied to the tempo, the rest free (up to an audio-ish 110 Hz) */
 #define LR_FREE 10
@@ -101,18 +102,26 @@ typedef struct {
     uint8_t lowcut, width, vca, attack;  /* LOW CUT (index), WIDTH; ENV: VCA_*, ATTACK */
     uint8_t decay, squelch, lp, reso;    /* ENV: DECAY, SQUELCH (the envelope into the cutoff); FILTER: LOW-PASS (100 open),
                                           * RESONANCE */
-    uint8_t hp, spare0, spare1, spare2;  /* FILTER: HIGH-PASS (0 open) */
+    uint8_t hp, fattack, fdecay, keytrk; /* FILTER: HIGH-PASS (0 open); FILTER ENV: its ATTACK, DECAY, and KEY (how far the
+                                          * note's pitch opens the low-pass: 50 half an octave an octave, as before) (spare
+                                          * bytes before settings version 2: brought forward in settings_load) */
     SrcP s[NSRC];
     Cable c[NCAB];
     LfoP l[NLFO];
     SeqP q[NSEQ];
+    /* settings version 2 on (v0.3): */
+    uint8_t drvtype, lofitype, cmptype, panning;   /* FX twice: DRIVE TYPE (TAPE, TUBE, FOLD, FUZZ, swept), LO-FI TYPE
+                                          * (TAPE .. DIGITAL), COMP TYPE (GLUE .. PUMP), PANNING (0 SPREAD, 50 AS SET, 100 MOVING) */
+    uint8_t reserve[12];                 /* (room for what comes later: zero) */
 } Patch;
+#define PATCH_V1_SIZE (sizeof(Patch) - 16)   /* a patch as v0.1-0.2 saved it: all of this but the last 16 bytes */
 
 #define NUM_LOWCUTS 6
 extern const char *const LOWCUT_NAME[NUM_LOWCUTS];
 extern const float LOWCUT_HZ[NUM_LOWCUTS];
 
 void patch_default(Patch *p);
+void patch_bring(Patch *p);          /* a patch from settings version 1 (v0.1, v0.2) brought forward */
 int patch_ok(const Patch *p);
 /* REC and its parts. Each keeps the macros, MOTION and the tempo; all: a new key too */
 void patch_roll(Patch *p, uint32_t seed, int all);          /* everything */

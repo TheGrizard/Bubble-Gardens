@@ -48,9 +48,15 @@ shot env.png
 tap ENV
 wait 2800
 shot filter.png
+tap ENV
+wait 2800
+shot fenv.png
 tap FX
 wait 2800
 shot fx.png
+tap FX
+wait 2800
+shot fx2.png
 tap LFO
 wait 2800
 shot matrix.png

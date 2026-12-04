@@ -7,7 +7,10 @@
  *   render bench SECONDS                  the cost: the busiest patches, timed
  * Settings from the environment: PERS, MOOD ACT EVO DRIFT LINK TANGLE FLOW CHAOS (0..100), BPM, KEY, SCALE,
  * ROLL=patterns|instrument|cables (REC's kinds, from SEED2), KICKS=FILE (Expectation Reality's hits: its render's
- * hit log, "tick part" a line: its kicks and snares heard, as over MIDI), CLEAN=1. */
+ * hit log, "tick part" a line: its kicks and snares heard, as over MIDI), CLEAN=1.
+ * SET="field=value,..." any of the patch's own settings by name (vca attack decay squelch lp reso hp fattack fdecay keytrk
+ * drive lofi comp width drvtype lofitype cmptype panning lowcut), LFO0..LFO5="shape,rate,to,depth", STOP=SECONDS (PLAY
+ * stopped then), SWEEP="field,from,to" (turned steadily across the render). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -55,6 +58,14 @@ static void wav_close(Wav *w, const char *name)
             w->frames ? sqrt(w->ss / (double)(w->frames * 2)) : 0.0, w->jumps, w->nans, (double)w->quiet_max / 44100.0);
 }
 
+static uint8_t *field(Patch *p, const char *k)
+{
+#define M(x) if (!strcmp(k, #x)) return &p->x;
+    M(vca) M(attack) M(decay) M(squelch) M(lp) M(reso) M(hp) M(fattack) M(fdecay) M(keytrk) M(drive) M(lofi) M(comp)
+    M(width) M(drvtype) M(lofitype) M(cmptype) M(panning) M(lowcut) M(mood) M(drift) M(tangle) M(chaos) M(flow)
+#undef M
+    return 0;
+}
 static int env_i(const char *k, int def) { const char *v = getenv(k); return v ? atoi(v) : def; }
 static void apply_env(Patch *p)
 {
@@ -65,6 +76,17 @@ static void apply_env(Patch *p)
     if (getenv("BPM")) p->tempo = (uint8_t)(atoi(getenv("BPM")) - 40);
     if (getenv("KEY")) p->key = (uint8_t)(atoi(getenv("KEY")) % 12);
     if (getenv("SCALE")) p->scale = (uint8_t)(atoi(getenv("SCALE")) % NUM_SCALES);
+    const char *set = getenv("SET");
+    while (set && *set) {
+        char k[16]; int v, n = 0;
+        if (sscanf(set, "%15[a-z]=%d%n", k, &v, &n) < 2) break;
+        uint8_t *f = field(p, k); if (f) *f = (uint8_t)v; else fprintf(stderr, "SET: no %s\n", k);
+        set += n; if (*set == ',') set++;
+    }
+    for (int i = 0; i < NLFO; i++) {
+        char k[8]; snprintf(k, sizeof k, "LFO%d", i);
+        int a, b, c, d; if (getenv(k) && sscanf(getenv(k), "%d,%d,%d,%d", &a, &b, &c, &d) == 4) { p->l[i].shape = (uint8_t)a; p->l[i].rate = (uint8_t)b; p->l[i].to = (uint8_t)c; p->l[i].depth = (uint8_t)d; }
+    }
 }
 
 static void describe(const Patch *p)
@@ -104,6 +126,12 @@ static void run(Wav *w, double seconds)
         engine_block_mix(&eng, L, R);
         engine_block_end(&eng);
         if (w) for (int i = 0; i < BLKN; i++) wav_put(w, L[i], R[i]);
+        double t = (double)(b + 1) * BLKN / 44100.0;
+        if (getenv("STOP") && eng.playing && t >= atof(getenv("STOP"))) { eng.playing = 0; engine_all_off(&eng); }
+        if (getenv("SWEEP")) {                   /* (a knob turned steadily across the render) */
+            char k[16]; int a, z;
+            if (sscanf(getenv("SWEEP"), "%15[a-z],%d,%d", k, &a, &z) == 3) { uint8_t *f = field(&pt, k); if (f) *f = (uint8_t)(a + (double)(z - a) * t / seconds + 0.5); }
+        }
     }
 }
 

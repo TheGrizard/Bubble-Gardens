@@ -45,11 +45,11 @@ expect page 9
 shot filter.png
 tap FX
 wait 200
-expect page 10
+expect page 11
 shot fx.png
 tap LFO
 wait 200
-expect page 11
+expect page 13
 shot matrix.png
 turn SELECT 7
 wait 200
@@ -57,34 +57,34 @@ expect slot 7
 shot matrix_lfo.png
 tap LFO
 wait 200
-expect page 12
+expect page 14
 tap LFO
 wait 200
-expect page 13
+expect page 15
 shot motion.png
 tap GLO
 wait 200
-expect page 14
+expect page 16
 shot macros.png
 turn K4 5
 wait 200
 expect drift 50
 tap GLO
 wait 200
-expect page 15
+expect page 17
 tap GLO
 wait 200
-expect page 16
+expect page 18
 turn K1 1
 wait 300
 shot patchview.png
 turn K1 -1
 tap GLO
 wait 200
-expect page 17
+expect page 19
 tap ARP
 wait 200
-expect page 18
+expect page 20
 tap HOME
 wait 300
 expect page 0

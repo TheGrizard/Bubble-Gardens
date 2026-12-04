@@ -28,7 +28,7 @@ static Engine eng PLAT_POOL;
 
 /* ------------------------------------------------------------------ settings */
 #define SET_MAGIC 0x42474731u            /* "BGG1" */
-#define SET_VER 1                        /* the settings' version: each update that adds to them moves this on, and
+#define SET_VER 2                        /* the settings' version: each update that adds to them moves this on, and
                                           * settings_load brings an older one's forward (nothing saved is ever lost) */
 #define NSAVED 16
 typedef struct {
@@ -88,6 +88,21 @@ static void settings_load(void)
     uint32_t magic = n >= 4 ? *(const uint32_t *)raw : 0;
     int ver = n >= 5 ? raw[4] : 0;
     if (magic == SET_MAGIC && ver == SET_VER && n == (int)sizeof set) memcpy(&set, raw, sizeof set);
+    else if (magic == SET_MAGIC && ver == 1 && n == (int)(__builtin_offsetof(settings_t, cur) + (1 + NSAVED) * PATCH_V1_SIZE)) {
+        /* v0.1-0.2's: each patch 16 bytes shorter (the effects' characters new at its end), the FILTER ENV new in three
+         * spare bytes (zero): brought forward, every saved patch kept, each sounding as it did */
+        static Patch old;
+        memset(&set, 0, sizeof set);
+        memcpy(&set, raw, __builtin_offsetof(settings_t, cur));
+        for (int i = 0; i <= NSAVED; i++) {
+            memset(&old, 0, sizeof old);
+            memcpy(&old, raw + __builtin_offsetof(settings_t, cur) + (uint32_t)i * (uint32_t)PATCH_V1_SIZE, PATCH_V1_SIZE);
+            patch_bring(&old);
+            if (i == 0) set.cur = old; else set.saved[i - 1] = old;
+        }
+        set.ver = SET_VER;
+        store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
+    }
     else n = -1;
     if (set.bt_on > 7u || (set.bt_on & 3u) > 2u) set.bt_on = 0;
     if (n < 0 || !settings_ok()) {
@@ -283,16 +298,16 @@ static void int_text(int32_t v, char *b)
 static const char *const NOTE_NAME[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
 
 /* ------------------------------------------------------------------ the pages */
-enum { PG_HOME, PG_OSC, PG_TUNE, PG_SEQ1, PG_PLAY1, PG_SEQ2, PG_PLAY2, PG_LANES, PG_ENV, PG_FILTER, PG_FX, PG_MATRIX,
+enum { PG_HOME, PG_OSC, PG_TUNE, PG_SEQ1, PG_PLAY1, PG_SEQ2, PG_PLAY2, PG_LANES, PG_ENV, PG_FILTER, PG_FENV, PG_FX, PG_FX2, PG_MATRIX,
        PG_LFOS, PG_MOTION, PG_MACROS, PG_PERS, PG_VISUALS, PG_SCALE, PG_MIDI, PG_CHAN, PG_USB, PG_BT, NPAGES };
 static const char *const PAGE_NAME[NPAGES] = { "HOME", "OSCILLATOR", "TUNING", "SEQUENCER 1", "SEQ 1 PLAYS", "SEQUENCER 2",
-    "SEQ 2 PLAYS", "LANES", "ENVELOPE", "FILTER", "EFFECTS", "MATRIX", "LFOS", "MOTION", "MACROS", "PERSONALITY", "VISUALS",
+    "SEQ 2 PLAYS", "LANES", "ENVELOPE", "FILTER", "FILTER ENV", "EFFECTS", "EFFECTS 2", "MATRIX", "LFOS", "MOTION", "MACROS", "PERSONALITY", "VISUALS",
     "SCALE", "MIDI", "CHANNELS", "USB AUDIO", "BLUETOOTH" };
-static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_ENV, B_ENV, B_FX, B_LFO,
+static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_ENV, B_ENV, B_ENV, B_FX, B_FX, B_LFO,
     B_LFO, B_LFO, B_GLO, B_GLO, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_ARP };
 enum { K_NONE, K_PCT, K_TYPE, K_RATIO, K_OCT, K_PAN, K_GEN, K_LEN, K_RATE, K_VOICING, K_RANGE, K_LDST, K_OSCS, K_VCA,
        K_LOWCUT, K_SLOT, K_FROM, K_TO, K_AMT, K_LFO, K_LSHAPE, K_LRATE, K_PERS, K_STYLE, K_KEY, K_SCALE, K_TEMPO, K_ONOFF,
-       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_BT, K_BTDEV, K_BTLINK };   /* (K_BT on: Bluetooth's) */
+       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_BT, K_BTDEV, K_BTLINK, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING };   /* (K_BT on: Bluetooth's) */
 /* where: 0 the patch, 1 the chosen oscillator, 2 the settings, 3 sequencer 1, 4 sequencer 2, 5 the matrix's slot,
  * 6 the chosen LFO */
 typedef struct { const char *name; uint8_t kind, where; uint16_t off; } Knob;
@@ -310,9 +325,11 @@ static const Knob PAGES[NPAGES][4] = {
     { { "TYPE", K_GEN, 4, QO(gen) }, { "LENGTH", K_LEN, 4, QO(len) }, { "RATE", K_RATE, 4, QO(rate) }, { "DENSITY", K_PCT, 4, QO(density) } },
     { { "PLAYS", K_OSCS, 4, QO(to) }, { "VOICING", K_VOICING, 4, QO(voicing) }, { "RANGE", K_RANGE, 4, QO(range) }, { "ROOT", K_RANGE, 4, QO(root) } },
     { { "LANE 1 TO", K_LDST, 3, QO(lane_to) }, { "LANE 1", K_PCT, 3, QO(lane_amt) }, { "LANE 2 TO", K_LDST, 4, QO(lane_to) }, { "LANE 2", K_PCT, 4, QO(lane_amt) } },
-    { { "VCA", K_VCA, 0, PO(vca) }, { "ATTACK", K_PCT, 0, PO(attack) }, { "DECAY", K_PCT, 0, PO(decay) }, { "SQUELCH", K_PCT, 0, PO(squelch) } },
+    { { "VCA", K_VCA, 0, PO(vca) }, { "ATTACK", K_PCT, 0, PO(attack) }, { "DECAY", K_PCT, 0, PO(decay) }, { "", K_NONE, 0, 0 } },
     { { "LOW PASS", K_PCT, 0, PO(lp) }, { "RESO", K_PCT, 0, PO(reso) }, { "HIGH PASS", K_HP, 0, PO(hp) }, { "LOW CUT", K_LOWCUT, 0, PO(lowcut) } },
+    { { "ATTACK", K_PCT, 0, PO(fattack) }, { "DECAY", K_PCT, 0, PO(fdecay) }, { "SQUELCH", K_PCT, 0, PO(squelch) }, { "KEY", K_PCT, 0, PO(keytrk) } },
     { { "DRIVE", K_PCT, 0, PO(drive) }, { "LO-FI", K_PCT, 0, PO(lofi) }, { "COMP", K_PCT, 0, PO(comp) }, { "WIDTH", K_PCT, 0, PO(width) } },
+    { { "DRIVE", K_DTYPE, 0, PO(drvtype) }, { "LO-FI", K_LTYPE, 0, PO(lofitype) }, { "COMP", K_CTYPE, 0, PO(cmptype) }, { "PANNING", K_PANNING, 0, PO(panning) } },
     { { "SLOT", K_SLOT, 5, 0 }, { "FROM", K_FROM, 5, 0 }, { "TO", K_TO, 5, 0 }, { "AMOUNT", K_AMT, 5, 0 } },
     { { "LFO", K_LFO, 6, 0 }, { "SHAPE", K_LSHAPE, 6, LO(shape) }, { "RATE", K_LRATE, 6, LO(rate) }, { "", K_NONE, 6, 0 } },
     { { "LINK", K_PCT, 0, PO(link) }, { "TANGLE", K_PCT, 0, PO(tangle) }, { "FLOW", K_PCT, 0, PO(flow) }, { "CHAOS", K_PCT, 0, PO(chaos) } },
@@ -478,7 +495,7 @@ static void knob_text(int pg, int k, char *s)
     case K_AMT: int_text(slot_is_lfo() ? slot_lfo()->depth : slot_cab()->amt, s); break;
     case K_LFO: int_text(ui.lfo + 1, s); break;
     case K_LSHAPE: text_cat(s, LSHAPE_NAME[v % NUM_LSHAPES]); break;
-    case K_LRATE: text_cat(s, LRATE_NAME[v % NUM_LRATES]); break;
+    case K_LRATE: text_cat(s, set.cur.l[ui.lfo].shape >= LS_SEQ1 ? "ITS NOTES" : LRATE_NAME[v % NUM_LRATES]); break;
     case K_PERS: text_cat(s, PERS_NAME[v % NUM_PERS]); break;
     case K_ULVL: int_text(v, s); break;
     case K_CLOCK: text_cat(s, SYNC_NAME[CLK_THRU ? NSYNC : v % NSYNC]); break;
@@ -489,6 +506,17 @@ static void knob_text(int pg, int k, char *s)
     case K_BT: text_cat(s, BT_MODE == BT_HOST ? "HOST" : BT_MODE == BT_FINDME ? "FIND ME" : "OFF"); break;
     case K_BTDEV: bt_dev_text(s); break;
     case K_BTLINK: text_cat(s, BT_MODE != BT_HOST ? "-" : btdev_ready() ? "ON" : btdev_busy() ? "WAIT" : "OFF"); break;
+    case K_DTYPE: {                              /* (a sweep: the curve it's at, or the two it's between) */
+        static const char *const DT[4] = { "TAPE", "TUBE", "FOLD", "FUZZ" };
+        text_cat(s, DT[(v * 3 + 50) / 100 > 3 ? 3 : (v * 3 + 50) / 100]);   /* (the nearest: the bar shows how far between) */
+        break;
+    }
+    case K_LTYPE: text_cat(s, v < 34 ? "TAPE" : v <= 66 ? "BOTH" : "DIGITAL"); break;
+    case K_CTYPE: text_cat(s, v < 30 ? "GLUE" : v <= 70 ? "MEDIUM" : "PUMP"); break;
+    case K_PANNING:
+        if (v < 8) text_cat(s, "SPREAD"); else if (v < 44) text_cat(s, "BLEND"); else if (v <= 56) text_cat(s, "AS SET");
+        else { text_cat(s, "MOVE "); char t[4]; int_text((v - 50) * 2, t); text_cat(s, t); }
+        break;
     case K_LCH: int_text(v + 1, s); break;
     case K_CH: { int_text(v + 1, s); text_cat(s, "-"); char t[4]; int_text(v + 3, t); text_cat(s, t); break; }
     default: int_text(v, s); break;
@@ -1311,7 +1339,7 @@ static void draw_panel_rows(int y0)
         static const char *const HINT[NPAGES] = {
             "", "SELECT CHOOSES THE OSCILLATOR", "SELECT CHOOSES THE OSCILLATOR", "ITS OWN LENGTH: POLYMETERS", "WHICH TWO IT PLAYS, AND HOW",
             "ITS OWN LENGTH: POLYMETERS", "WHICH TWO IT PLAYS, AND HOW", "EACH SEQUENCER'S MODULATION LANE", "THE ONE ENVELOPE FOR ALL FOUR",
-            "THE ONE FILTER FOR ALL FOUR", "THE OUTPUT'S EFFECTS", "CABLES 1-6, LFOS 7-12: SELECT TOO", "THE LFOS' SHAPES AND RATES",
+            "THE ONE FILTER FOR ALL FOUR", "EACH NOTE OPENS THE LOW PASS", "THE OUTPUT'S EFFECTS", "EACH EFFECT'S CHARACTER, PANNING", "CABLES 1-6, LFOS 7-12: SELECT TOO", "THE LFOS' SHAPES AND RATES",
             "TANGLE: HOW HARD THE CABLES BITE", "WHERE IT GOES", "WHAT REC DEALS", "THE SCREEN", "THE NOTES, THE TEMPO",
             "SYNC, AND EXPECTATION REALITY HEARD", "HEARD ON ONE, OUT ON THREE", "THE RECORDING'S LEVEL", "" };
         const char *h = pg == PG_BT ? bt_hint() : HINT[pg];

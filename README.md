@@ -29,14 +29,17 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   Images' eleven types (Euclid, Turing, Markov, Lorenz, bouncing balls, orbits, Life, chimes, phase, drunk, melody)
   and six wilder ones (acid, arpeggio, probability, ratchet, glitch, mutant), each with a modulation lane.
 - **A mod matrix.** The cables and six LFOs (mostly sample-and-hold and random wander, tied to the tempo or free up to
-  110 Hz) on one page, the patch drawn as cables above it.
+  110 Hz, or following either sequencer's melody) on one page, the patch drawn as cables above it.
+- **One voice, shaped.** One envelope (ENV, GATE, LEGATO, or DRONE: always open, even stopped) and a filter envelope
+  wired to the low-pass, opened further by higher and harder notes (KEY).
 - **DRIFT and TANGLE.** DRIFT comes loose: pitches wobbling, cables tangling and untangling by themselves. TANGLE
   sets how hard the cables bite. MOOD, ACTIVITY and EVOLVE as on its siblings.
 - **Made for Expectation Reality.** It lives in the middle the drums leave open, ducks under its kick and answers its
   snare, sends the key's root for its FOLLOW, shares its tempos and personalities (FIZZ, BLOOM, SPORES, SWAMP with
   BRAINDANCE, FLOORS, CLOUDS, IMPLODE; and FERAL), and locks to its clock over USB, TRS or Bluetooth.
 - **Played and steered by hand.** The white keys play the voice in the scale; the black keys throw random shapes, notes
-  and cutoffs; drive, lo-fi and compression on the output.
+  and cutoffs; drive (tape, tube, wavefolder, fuzz), lo-fi (tape wow and flutter to digital crunch) and compression
+  (glue to pump) on the output, swept; panning from a fixed spread to a random panner.
 - **A mutating matrix on the screen.** Coloured lines forming circles and squares, each edged with its oscillator's
   waveform as it sounds, overlapping, splitting into smaller ones with every note, morphing into other shapes.
 

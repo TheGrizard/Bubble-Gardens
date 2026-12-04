@@ -65,8 +65,8 @@ The pages, one button each, pressed again for the next:
 |---|---|
 | EDIT | OSCILLATOR, TUNING |
 | SEQ | SEQUENCER 1, SEQ 1 PLAYS, SEQUENCER 2, SEQ 2 PLAYS, LANES |
-| ENV | ENVELOPE, FILTER |
-| FX | EFFECTS |
+| ENV | ENVELOPE, FILTER, FILTER ENV |
+| FX | EFFECTS, EFFECTS 2 |
 | LFO | MATRIX, LFOS, MOTION |
 | GLO | MACROS, PERSONALITY, VISUALS, SCALE |
 | ARP | MIDI, CHANNELS, USB AUDIO, BLUETOOTH |
@@ -114,11 +114,11 @@ Bubble Gardens is one voice, wired as a small modular synth. This is the whole p
       │ LEVEL, PAN │          │          │
       └────────────┴────┬─────┴──────────┘
                         ▼
-              FILTER: LOW PASS, RESO, HIGH PASS   ◄── 6 LFOs, 2 LANES, DRIFT, SQUELCH
+              FILTER: LOW PASS, RESO, HIGH PASS   ◄── FILTER ENV (each note), 6 LFOs, 2 LANES, DRIFT
                         ▼
               ENVELOPE (opened by every note and every key)
                         ▼
-              EFFECTS: DRIVE, LO-FI, COMP
+              EFFECTS: DRIVE, LO-FI, COMP, PANNING
                         ▼
               LOW CUT, the dip under Expectation Reality's kick, the leveller, the limiter
                         ▼
@@ -353,19 +353,22 @@ One envelope for the whole voice, opened by every note and every key.
 
 | Knob | Setting | Range |
 |---|---|---|
-| K1 | **VCA**: what the envelope does | ENV, GATE, DRONE |
+| K1 | **VCA**: what the envelope does | ENV, GATE, DRONE, LEGATO |
 | K2 | **ATTACK** | 0 (2 ms, never a click) to 100 (over a second) |
 | K3 | **DECAY** (and the release) | 0 (15 ms) to 100 (about four seconds) |
-| K4 | **SQUELCH**: the envelope opening the low-pass | 0 to 100 |
 
-- **ENV**: each note an attack, then a decay to silence.
-- **GATE**: held while the note lasts, then released.
-- **DRONE**: always open while it plays: the oscillators and their cables never stop; the notes just move them.
+- **ENV**: each note an attack, then a decay to silence, however long the note.
+- **GATE**: each note an attack, held while the note lasts (the step's gate, or while you hold a key), then released
+  (DECAY). Rests are silent.
+- **DRONE**: no attack and no release: the voice is always open, **playing or stopped**. The four oscillators and their
+  cables sound all the time; notes and keys just move their pitch (and the FILTER ENV, below, shapes each one). The only
+  fade is a short one when DRONE is first switched on. Stop with PLAY and it keeps sounding: play the keys over it.
+- **LEGATO**: as GATE, but a note that comes while the last one still sounds (held, or let go less than a sixteenth
+  ago) doesn't start again: no new attack and no new filter envelope, just the new pitch. Runs of notes flow as one
+  phrase; a rest starts the next one fresh.
 
 MOOD stretches ATTACK and DECAY (longer to the left, shorter to the right). Each note opens the envelope from wherever
-it is, never from silence with a jump, so nothing clicks.
-
-**SQUELCH** sweeps the low-pass open on each note and closed as it decays: with RESO up, the acid squelch.
+it is, never from silence with a jump, and a new note's loudness glides in rather than jumping, so nothing clicks.
 
 ### FILTER (ENV again)
 
@@ -380,11 +383,33 @@ One filter for the whole voice.
 | K3 | **HIGH PASS** | OPEN at 0, then up to about 2.5 kHz |
 | K4 | **LOW CUT**: a steep cut under everything | OFF, 60, 90, 120, 160, 220 Hz |
 
-- The low-pass **follows the notes** a little (half an octave for each octave they move), so high notes stay bright.
+- The low-pass **follows the notes** as much as FILTER ENV's **KEY** says (below): at 50, half an octave for each octave
+  they move, so high notes stay bright.
 - **MOOD** moves it (darker to the left), and so can the LFOs, the lanes, DRIFT, a black key and the cables: a cable
   into LOW-PASS sweeps it at audio rate, a growl and a squelch of its own.
 - **LOW CUT** is steep (24 dB an octave) and starts at 120 Hz: it keeps the garden off Expectation Reality's kick and
   takes out any rumble or offset the tangles make.
+
+### FILTER ENV (ENV three times)
+
+![FILTER ENV](img/fenv.png)
+
+The low-pass has an envelope of its own, wired straight to it: every note (and every key) starts it again, sweeping the
+low-pass open and letting it close. With RESO up, that's the acid squelch; with the volume always open (DRONE), it's what
+shapes each note.
+
+| Knob | Setting | Range |
+|---|---|---|
+| K1 | **ATTACK**: how quickly it opens | 0 (2 ms: a snap) to 100 (over a second: a slow swell) |
+| K2 | **DECAY**: how quickly it closes again | 0 (15 ms: a blip) to 100 (about four seconds) |
+| K3 | **SQUELCH**: how far it opens | 0 (no sweep) to 100 |
+| K4 | **KEY**: how far the note's pitch opens the filter | 0 (every note the same) to 100 (a full octave for each octave) |
+
+- **KEY** moves the low-pass with the notes (at 50, half an octave for each octave, as Bubble Gardens always did; at 100
+  it follows them exactly) and deepens the sweep for higher notes: high notes open brighter, low ones stay dark.
+- **Harder notes** open it further too.
+- MOOD stretches ATTACK and DECAY, as the envelope's.
+- On **LEGATO**, a tied note doesn't start it again: the sweep carries on through the phrase.
 
 ## 10. FX: the effects
 
@@ -392,14 +417,39 @@ One filter for the whole voice.
 
 | Knob | Setting | Range |
 |---|---|---|
-| K1 | **DRIVE**: tape-like, uneven saturation | warmth to fuzz |
-| K2 | **LO-FI**: fewer samples, fewer bits | grit to crunch |
+| K1 | **DRIVE**: saturation, of the kind EFFECTS 2 says | warmth to fuzz |
+| K2 | **LO-FI**: tape, digital or both, as EFFECTS 2 says | grit to crunch |
 | K3 | **COMP**: a compressor squeezing the voice together | glue to pumping |
 | K4 | **WIDTH**: how far apart the oscillators' pans spread | mono to wide |
 
 They work on the whole voice, after the envelope. There is no reverb or echo: the garden stays dry and close, and sits
 in the same space as the drums. (Each oscillator has a DRIVE of its own too, on the OSCILLATOR page, before the mix:
 grit inside the patch, where the cables pick it up.)
+
+### EFFECTS 2 (FX again)
+
+![EFFECTS 2](img/fx2.png)
+
+Each effect's character, swept: the amounts stay on EFFECTS. Every one blends smoothly as you turn, so you can stop
+anywhere between.
+
+| Knob | Setting | Sweeps |
+|---|---|---|
+| K1 | **DRIVE**: the kind of saturation | TAPE (soft, uneven: warm) → TUBE (fatter, rounder) → FOLD (a wavefolder: the wave folding back on itself, glassy and metallic) → FUZZ (squared off, buzzing) |
+| K2 | **LO-FI**: the kind of lo-fi | TAPE (wow and flutter: the pitch wobbling slowly and quickly, the top softened, a little squeeze) → BOTH → DIGITAL (fewer samples and fewer bits: crunch and aliasing) |
+| K3 | **COMP**: the compressor's speed | GLUE (slow, gentle, holding it together) → MEDIUM → PUMP (fast and deeper: the voice breathing) |
+| K4 | **PANNING**: where the oscillators sit | SPREAD → BLEND → AS SET → MOVE |
+
+**PANNING:**
+
+- **SPREAD** (all the way left): the four at fixed places, A hard left, B left of centre, C right of centre, D hard
+  right.
+- **AS SET** (the middle): each at its own PAN (TUNING).
+- **MOVE** (right of the middle): a random panner. Each oscillator is thrown somewhere new on each of its notes and
+  glides there: a gentle drift just past the middle, quick wide jumps at the top.
+- In between, it blends. WIDTH (EFFECTS) still scales all of it.
+
+Patches from before v0.3 come in with TAPE drive, DIGITAL lo-fi, MEDIUM comp and AS SET: as they always sounded.
 
 ## 11. LFO: the matrix, the LFOs and MOTION
 
@@ -462,9 +512,14 @@ their depths wander.
 | K2 | **SHAPE** |
 | K3 | **RATE** |
 
-**The seven shapes:** SINE, TRIANGLE, RAMP (rising), SAW (falling), SQUARE, **RANDOM** (sample and hold: a new random
-value each cycle, held) and **SMOOTH** (random wander: a new random value each cycle, slid to). The rolls favour
-RANDOM and SMOOTH.
+**The nine shapes:** SINE, TRIANGLE, RAMP (rising), SAW (falling), SQUARE, **RANDOM** (sample and hold: a new random
+value each cycle, held), **SMOOTH** (random wander: a new random value each cycle, slid to), and **SEQ 1** and
+**SEQ 2**: a sequencer as a source. The rolls favour RANDOM and SMOOTH.
+
+**SEQ 1 and SEQ 2** follow that sequencer's melody: low notes low, high notes high, a new value with each of its notes
+(its RATE shows ITS NOTES). Into an oscillator's pitch (FM or PM) it steps in the scale's notes: one sequencer playing
+another oscillator's melody, transposed. Into anything else (a SHAPE, the LOW-PASS, a PAN, a LEVEL) it slides there over
+about 10 ms, so it never clicks: the timbre, the filter or the stereo moving with the tune.
 
 **The twenty rates:** tied to the tempo, **4 BARS, 2 BARS, 1 BAR, 1/2, 1/4, 1/8, 1/16, 1/4T, 1/8T, 1/16T** (in
 phase with the bars, and with Expectation Reality when they share a clock); or free, **0.05, 0.1, 0.25, 0.6, 1.5, 4,
@@ -636,8 +691,8 @@ line.
 
 **The white keys play the voice in the scale**: bottom to top, the scale's notes from the key's root up (sixteen
 notes: two octaves and two notes in a seven-note scale, three in a pentatonic). Every oscillator plays the key's note
-at its own octave and ratio, and the envelope opens, held while a key is down (on GATE and DRONE; on ENV each key is a
-note's attack and decay). Play harder, louder. The sequencers carry on: play over them, or stop with PLAY and play
+at its own octave and ratio, and the envelope opens, held while a key is down (on GATE and LEGATO; on ENV each key is a
+note's attack and decay; on DRONE the voice is always open and the key just moves it, the FILTER ENV shaping each). Play harder, louder. The sequencers carry on: play over them, or stop with PLAY and play
 alone.
 
 **OCT- / OCT+** move the keys by octaves, -2 to +2:
@@ -674,7 +729,9 @@ on.
 - **Your settings and the patch playing are kept by themselves** once you stop with PLAY: after a few seconds of
   silence. Writing to the FM-1's memory interrupts the sound for a moment, so it never does it while playing (SAVE
   while playing fades out for a moment, saves, and comes back).
-- **Updates keep everything**: your saved patches and settings survive every update.
+- **Updates keep everything**: your saved patches and settings survive every update. Patches saved before v0.3 come
+  in sounding as they did: their FILTER ENV following the envelope's ATTACK and DECAY, KEY at 50, the effects TAPE
+  drive, DIGITAL lo-fi, MEDIUM comp, PANNING AS SET.
 
 ## 17. Playing with Expectation Reality
 
@@ -736,9 +793,10 @@ Wild doesn't mean unusable. Bubble Gardens keeps itself in hand:
 - **Feedback.** A cable into its own oscillator is held back, any oscillator's output is softly held within bounds,
   and the filter pulls itself back if a loop makes it scream.
 - **Clicks.** Every setting glides a sample at a time; every note opens the envelope from wherever it is (2 ms at
-  least); the struck types are struck softly; mutes fade.
-- **Aliasing and rumble.** The harsh edges (SYNC's, BITS') are softened, the very top rolled off gently, and LOW CUT
-  takes out the lows and any offset the tangles make.
+  least) and its loudness glides in; the struck types are struck softly; mutes fade; the filters fade in and out
+  rather than switching when LOW PASS opens fully or HIGH PASS comes in (an LFO or DRIFT crossing that line).
+- **Aliasing and rumble.** The harsh edges (SYNC's, BITS') are softened, the very top rolled off gently, a DC blocker
+  takes out any offset the drive curves and tangles make (even with LOW CUT off), and LOW CUT the lows.
 - **The processor.** The four oscillators, their cables and the filter run on one of the FM-1's two cores, the
   effects on the other. Tap HOME at home to see the load and whether anything dropped.
 
@@ -746,6 +804,7 @@ Wild doesn't mean unusable. Bubble Gardens keeps itself in hand:
 
 - **No sound**: is it stopped? Press PLAY. Are the levels up? A level at 0 is a hidden modulator (HID). Is something
   muted (HOME held shows which)? Is the envelope on ENV with a very short DECAY and ACTIVITY at 0?
+- **It keeps sounding when stopped**: the VCA is on DRONE, always open. Turn the levels down, or choose another VCA.
 - **Too quiet, or only one oscillator**: some rolls hide an oscillator as a modulator, or a sequence is sparse: turn
   ACTIVITY up, or press REC.
 - **Too harsh**: turn TANGLE down (MOTION), MOOD left, or the LOW PASS down.

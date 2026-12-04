@@ -1,0 +1,19 @@
+# settings from v0.2 (settings version 1, saved by v0.2 itself: two saved patches, the second playing, then stopped):
+# brought forward on power-on, every patch kept (the FILTER ENV and the effects' characters new), and kept on
+flash_load app/tests/v02_flash.bin
+reboot
+wait 3000
+expect setver 2
+expect nsaved 2
+expect seed 893755494
+expect level0 58
+expect level1 0
+expect level2 77
+expect mood 40
+wait 3000
+reboot
+wait 3000
+expect setver 2
+expect nsaved 2
+expect seed 893755494
+expect level2 77

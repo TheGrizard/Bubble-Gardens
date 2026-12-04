@@ -60,6 +60,17 @@ effects) shared by all four oscillators: one voice.
   REC the cables and LFOs rewired. Patches switch at the next two-bar line while playing.
 - Screen: each shape's edge is its oscillator's wave (`eng.wave`: 64 bins, caught at the pitch's phase from each
   block's first sub-block; ~0.8 M instructions a second), two cycles round a big shape, one round a small.
+- v0.3 (the owner's asks): a FILTER ENV wired to the low-pass (its own ATTACK, DECAY, SQUELCH, KEY: how far the
+  pitch opens it, 50 = the old half-octave tracking), restarting each note; VCA LEGATO (a note while one sounds ties:
+  no attack, no filter envelope); DRONE always open, playing or stopped (no attack or release); LFO shapes SEQ 1 / SEQ 2
+  (a sequencer's melody, `Ev.qv`; stepped into pitch, slid ~10 ms elsewhere); EFFECTS 2: DRIVE TYPE (TAPE, TUBE, FOLD,
+  FUZZ, crossfaded), LO-FI TYPE (TAPE wow/flutter .. DIGITAL), COMP TYPE (GLUE .. PUMP), PANNING (SPREAD, AS SET, MOVE).
+  The note's velocity glides (`vel_t`); the filters always run, faded in and out (`lp_ow`, `hp_w`: an LFO crossing
+  the off point used to switch them with a jump); a DC blocker before LOW CUT. Settings version 2: the Patch grew 16
+  bytes at its end (`PATCH_V1_SIZE`), v0.1-0.2 settings brought forward (`patch_bring`), tested from a real v0.2 flash
+  (`app/tests/migrate.txt`). The output effects run as separate short passes over each 32 samples (one big loop spilled
+  its registers: twice the cost). Measured: the voice ~38 M a second, the effects ~13 M as before, ~21 M at their
+  heaviest (FOLD-FUZZ crossfade, tape and digital, PUMP).
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,
   cutoff) in Expectation Reality's groups; HOME + the bottom four white keys mute A-D.
 - Expectation Reality: LISTEN CH 10 (its kick 36/35 ducks, its snare 38/40 rolls the next note); NOTES OUT on three

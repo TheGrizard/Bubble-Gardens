@@ -17,7 +17,11 @@ different instrument playing a different piece. Made to play with
 - **REC re-patches:** everything; held, new sequencers; SEL held, a new instrument; HOME held, rewired.
 - **Polymeters:** two sequencers on lengths that never match, each patched to two oscillators at random, seventeen
   types from Euclid and Lorenz to acid, glitch and mutant.
-- **A mod matrix:** the cables and six sample-and-hold and wandering LFOs, the patch drawn as cables.
+- **A mod matrix:** the cables and six sample-and-hold and wandering LFOs (or the sequencers' melodies), the patch
+  drawn as cables.
+- **One voice, shaped:** ENV, GATE, LEGATO or DRONE; a filter envelope opened further by higher notes.
+- **Effects with character:** tape, tube, wavefolder or fuzz drive; tape or digital lo-fi; glue or pump; a fixed spread
+  or a random panner.
 - **DRIFT and TANGLE:** the patch coming loose, the cables biting harder.
 - **With Expectation Reality:** in the middle the drums leave open, ducking under the kick, following one clock.
 - **The keys:** the voice played in the scale; randomisers on the black keys.

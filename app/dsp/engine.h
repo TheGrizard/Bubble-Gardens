@@ -22,7 +22,9 @@ enum { PU_NONE, PU_HPF, PU_UNTANGLE, PU_TANGLE, PU_FREEZE, PU_STUTTER, PU_RATCHE
        PU_OCTUP, PU_SCATTER, PU_REVERSE, PU_BLIP, PU_SQUELCH, PU_SPACE, PU_LPF, NUM_PU };
 extern const char *const PU_NAME[NUM_PU];
 
-typedef struct { uint32_t tick; float sub; uint8_t src, vel, flags; int8_t deg; uint16_t gate; } Ev;   /* a note: gate in
+typedef struct { uint32_t tick; float sub; uint8_t src, vel, flags; int8_t deg; uint16_t gate; int8_t qv; } Ev;   /* qv: its
+                                                  * sequencer's melody, -100..100 (a SEQ 1 / SEQ 2 source), with EF_Q1 << q */
+#define EF_Q1 0x40   /* a note: gate in
                                                   * ticks; flags: SF_SLIDE */
 #define WAVE_N 64
 typedef struct { uint8_t src, note, vel; } UiNote;   /* the screen's: a note played */
@@ -39,6 +41,7 @@ typedef struct {
     float note, note_t;                  /* the pitch now and where it's going (MIDI, gliding) */
     int deg; float glide_k;              /* its scale degree (an LFO's stepped notes add to it) */
     float meter;
+    float pan_r, pan_rt;                 /* PANNING's MOVE: its random place now, and where it's going (each note anew) */
     uint32_t wp;                         /* the screen's: a steady phase at its pitch, to catch one cycle of its wave */
     float wb[BLK];                       /* (this sub-block's samples, for it) */
     float rnd_shp, rnd_f; int rnd_deg;   /* the black keys': held till the next note */
@@ -81,14 +84,23 @@ struct Engine {
     int nblk;
     /* the output's effects: TONE, DRIVE, LO-FI, COMP (each gliding), their state */
     float drv_v, lofi_v, cmp_v, lf_cnt, lf_h[2], cmp_env, cmp_g;
+    float dty_v, lty_v, cty_v;           /* the effects' characters, glided (DRIVE TYPE, LO-FI TYPE, COMP TYPE) */
+#define TAPE_N 256
+    float tp_buf[2][TAPE_N]; int tp_w;   /* LO-FI's tape: a short line, read wobbling (wow and flutter) */
+    float tp_amt, tp_wow, tp_flut, tp_d;
+    float tp_lp[2];
+    float dc_x[2], dc_y[2];              /* the DC blocker, before LOW CUT (which can be OFF) */
     Svf lc[4]; float lc_hz;              /* LOW CUT: the garden kept off the kick's floor (24 dB: two stages a side) */
     float top[2];                        /* the top's gentle slope */
     float duck, duck_g;                  /* Expectation Reality's kick: its dip */
     float lev_ss, lev_g, lev_pk;         /* the leveller: the loudness, its gain, the recent peak */
     /* the voice: one filter, one envelope */
     float env, vel, att_k, dec_k; int stage;   /* (stage: 0 rest, 1 attack, 2 decay or held, 3 release) */
+    float vel_t;                         /* the note's velocity, glided to a sample at a time (never a jump in level) */
+    float fenv, fatt_k, fdec_k, fkey; int fstage;   /* FILTER ENV: the low-pass's own (KEY: how far the pitch opens it) */
+    float qv[NSEQ], qv_s[NSEQ];          /* each sequencer's melody now (and slid), -1..1: SEQ 1, SEQ 2 as LFO shapes */
     uint32_t off_tick; uint8_t off_on;   /* when the last note's gate ends (GATE: released then) */
-    float lpf, lpf_d, hpf, hpf_d, lpq, sq, llp[2], lbp[2], hlp[2], hbp[2]; int lp_open, hp_on;
+    float lpf, lpf_d, hpf, hpf_d, lpq, sq, llp[2], lbp[2], hlp[2], hbp[2]; int lp_open, hp_on; float lp_ow, hp_w;
     float l_lp, l_hp, l_reso, rnd_lp; Drift df;  /* the LFOs', lanes' and DRIFT's on the cutoffs and resonance */
     float lfo_now[NLFO];                 /* (the screen's) */
     Drift cw[NCAB];                      /* DRIFT: each cable's depth wandering */

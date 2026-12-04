@@ -6,11 +6,11 @@ const char *const SRC_NAME[NSRC] = { "A", "B", "C", "D" };
 const char *const TYPE_NAME[NUM_TYPES] = { "ANALOG", "SINE", "FOLD", "FM", "SYNC", "NOISE", "STRING", "PING", "SUB", "BUBBLE", "VOICE", "BITS" };
 const char *const TYPE_SHORT[NUM_TYPES] = { "ANLG", "SINE", "FOLD", "FM", "SYNC", "NOIS", "STRG", "PING", "SUB", "BUBL", "VOX", "BITS" };
 const char *const KIND_NAME[NKINDS] = { "FM", "PM", "SHAPE", "RING", "SYNC" };
-const char *const VCA_NAME[NUM_VCA] = { "ENV", "GATE", "DRONE" };
+const char *const VCA_NAME[NUM_VCA] = { "ENV", "GATE", "DRONE", "LEGATO" };
 const char *const RATIO_NAME[NUM_RATIOS] = { "1:1", "2:1", "3:1", "4:1", "1:2", "3:2", "4:3", "5:4", "7:4", "1.41", "2.76", "3.53" };
 const float RATIO_MUL[NUM_RATIOS] = { 1.0f, 2.0f, 3.0f, 4.0f, 0.5f, 1.5f, 1.33333f, 1.25f, 1.75f, 1.41421f, 2.76f, 3.53f };
 const char *const VOICING_NAME[NUM_VOICINGS] = { "UNISON", "HOCKET", "HARMONY", "DRONE", "CANON", "SPLIT" };
-const char *const LSHAPE_NAME[NUM_LSHAPES] = { "SINE", "TRIANGLE", "RAMP", "SAW", "SQUARE", "RANDOM", "SMOOTH" };
+const char *const LSHAPE_NAME[NUM_LSHAPES] = { "SINE", "TRIANGLE", "RAMP", "SAW", "SQUARE", "RANDOM", "SMOOTH", "SEQ 1", "SEQ 2" };
 const char *const LRATE_NAME[NUM_LRATES] = { "4 BARS", "2 BARS", "1 BAR", "1/2", "1/4", "1/8", "1/16", "1/4T", "1/8T", "1/16T",
                                              "0.05 HZ", "0.1 HZ", "0.25 HZ", "0.6 HZ", "1.5 HZ", "4 HZ", "9 HZ", "20 HZ", "45 HZ", "110 HZ" };
 const float LRATE_VAL[NUM_LRATES] = { 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 0.666667f, 0.333333f, 0.166667f,
@@ -71,8 +71,8 @@ static const Prof PROF[NUM_PERS] = {
         3, 6, { 4, 4, 3, 2, 3, 2 },
         /* lrates: tied 4B 2B 1B 1/2 1/4 1/8 1/16 1/4T 1/8T 1/16T; free .05 .1 .25 .6 1.5 4 9 20 45 110 */
         { 0, 0, 1, 1, 2, 2, 3, 1, 1, 2, 0, 0, 0, 1, 1, 2, 2, 2, 2, 2 },
-        { 1, 0, 0, 1, 1, 6, 5 },
-        15, 50, 10, { 7, 3, 1 }, { 5, 2, 3, 1, 2, 1 },
+        { 1, 0, 0, 1, 1, 6, 5, 1, 1 },
+        15, 50, 10, { 7, 3, 1, 1 }, { 5, 2, 3, 1, 2, 1 },
         /* scales: MIN DOR PHR MAJ LYD MINP MAJP WHL HARM HIRA SUS HEX */
         { 2, 2, 3, 0, 1, 2, 0, 2, 1, 1, 0, 1 },
         10, 45, 0, 14, 45, 5, 16, 55, 80, 75, 7,
@@ -83,8 +83,8 @@ static const Prof PROF[NUM_PERS] = {
         { 0, 0, 2, 3, 0, 7, 1, 1 },
         3, 5, { 3, 3, 4, 4, 2, 2 },
         { 3, 3, 3, 2, 2, 1, 1, 0, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0 },
-        { 2, 1, 1, 1, 1, 4, 5 },
-        20, 55, 6, { 5, 5, 1 }, { 5, 1, 3, 2, 2, 1 },
+        { 2, 1, 1, 1, 1, 4, 5, 2, 1 },
+        20, 55, 6, { 5, 5, 1, 4 }, { 5, 1, 3, 2, 2, 1 },
         { 4, 3, 3, 0, 0, 2, 0, 0, 1, 0, 0, 1 },
         15, 50, 0, 6, 40, 5, 16, 70, 85, 95, 7,
         { 25, 55, 0, 15, 40, 70, 35, 55 } },
@@ -94,8 +94,8 @@ static const Prof PROF[NUM_PERS] = {
         { 2, 1, 4, 1, 2, 2, 0, 0 },
         2, 4, { 3, 4, 3, 2, 3, 1 },
         { 2, 2, 2, 1, 0, 0, 0, 0, 0, 0, 3, 3, 3, 2, 1, 0, 0, 0, 0, 0 },
-        { 2, 1, 0, 0, 0, 3, 7 },
-        45, 92, 45, { 5, 2, 3 }, { 4, 1, 4, 3, 2, 0 },
+        { 2, 1, 0, 0, 0, 3, 7, 1, 1 },
+        45, 92, 45, { 5, 2, 3, 2 }, { 4, 1, 4, 3, 2, 0 },
         { 0, 2, 0, 2, 3, 1, 3, 0, 0, 2, 3, 0 },
         0, 20, 0, 10, 35, 6, 24, 40, 40, 50, 9,
         { 5, 25, 0, 20, 20, 45, 30, 50 } },
@@ -105,8 +105,8 @@ static const Prof PROF[NUM_PERS] = {
         { 1, 0, 4, 1, 2, 4, 0, 0 },
         3, 5, { 3, 4, 4, 3, 2, 1 },
         { 0, 1, 2, 2, 2, 1, 0, 1, 0, 0, 0, 0, 1, 2, 2, 2, 1, 0, 0, 0 },
-        { 1, 1, 0, 0, 1, 4, 7 },
-        30, 70, 15, { 5, 4, 1 }, { 5, 1, 4, 1, 2, 0 },
+        { 1, 1, 0, 0, 1, 4, 7, 1, 2 },
+        30, 70, 15, { 5, 4, 1, 3 }, { 5, 1, 4, 1, 2, 0 },
         { 3, 4, 0, 0, 0, 3, 0, 0, 2, 0, 0, 2 },
         10, 40, 20, 55, 40, 8, 16, 20, 60, 70, 7,
         { 20, 45, 15, 50, 30, 60, 30, 50 } },
@@ -116,8 +116,8 @@ static const Prof PROF[NUM_PERS] = {
         { 1, 1, 2, 2, 2, 3, 2, 2 },
         4, 6, { 4, 4, 3, 2, 3, 2 },
         { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
-        { 1, 1, 1, 1, 1, 4, 4 },
-        10, 90, 40, { 4, 3, 2 }, { 3, 1, 2, 1, 1, 1 },
+        { 1, 1, 1, 1, 1, 4, 4, 1, 1 },
+        10, 90, 40, { 4, 3, 2, 2 }, { 3, 1, 2, 1, 1, 1 },
         { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
         0, 70, 0, 30, 50, 3, 32, 50, 90, 90, 7,
         { 10, 70, 0, 60, 20, 80, 25, 70 } },
@@ -256,6 +256,12 @@ static void deal_voice(Patch *p, Rng *r)
     p->lp = (uint8_t)rr(r, 28, 70);                  /* (mostly closed a good way: dark, not glassy) */
     p->reso = (uint8_t)rr(r, 5, pf->reso_hi * 8 / 10);
     p->hp = (uint8_t)(rng_chance(r, 0.6f) ? 0 : rr(r, 5, 35));
+    /* the filter's own envelope (its own dice, so nothing else dealt moves): quick to open, its decay near the voice's,
+     * often shorter (a pluck in the filter), and KEY mostly near half (the high notes a little brighter) */
+    Rng f; rng_seed(&f, p->seed ^ 0xF17E2u ^ ((uint32_t)p->decay << 8));
+    p->fattack = (uint8_t)(rng_chance(&f, 0.7f) ? rr(&f, 0, 8) : rr(&f, 5, pf->att_hi > 10 ? pf->att_hi : 10));
+    p->fdecay = (uint8_t)clampi(p->decay - rr(&f, 0, 25), 5, 100);
+    p->keytrk = (uint8_t)rr(&f, 35, 80);
 }
 
 static void deal_instrument(Patch *p, Rng *r)
@@ -318,6 +324,12 @@ static void deal_fx(Patch *p, Rng *r)
     p->lofi = (uint8_t)(rng_chance(r, 0.6f) ? rr(r, pf->fx[2], pf->fx[3]) : 0);
     p->comp = (uint8_t)rr(r, pf->fx[4], pf->fx[5]);
     p->swing = (uint8_t)rr(r, pf->swing_lo, pf->swing_hi);
+    /* the effects' characters (their own dice, so nothing else dealt moves) */
+    Rng f; rng_seed(&f, p->seed ^ 0xFC7A5u);
+    p->drvtype = (uint8_t)rr(&f, 0, 100);
+    p->lofitype = (uint8_t)rr(&f, 0, 100);
+    p->cmptype = (uint8_t)rr(&f, 20, 80);
+    p->panning = (uint8_t)(rng_chance(&f, 0.5f) ? 50 : rng_chance(&f, 0.4f) ? rr(&f, 0, 30) : rr(&f, 60, 85));
 }
 
 static void deal_key(Patch *p, Rng *r)
@@ -371,13 +383,26 @@ void patch_default(Patch *p)
     p->key = 9; p->scale = 0;                /* (A minor: Expectation Reality's own first key) */
 }
 
+/* a patch saved before settings version 2: its FILTER ENV (three spare bytes then, zero) set to follow the envelope, as
+ * SQUELCH did, and KEY at half an octave an octave, as the low-pass followed the notes */
+void patch_bring(Patch *p)
+{
+    p->drvtype = 0; p->lofitype = 100; p->cmptype = 50; p->panning = 50;   /* (the effects as they were: a tape drive, a
+                                                  * digital lo-fi, the compressor's old speed, no panner) */
+    for (int i = 0; i < 12; i++) p->reserve[i] = 0;
+    if (p->fattack || p->fdecay || p->keytrk) return;
+    p->fattack = p->attack; p->fdecay = p->decay; p->keytrk = 50;
+}
+
 int patch_ok(const Patch *p)
 {
     if (p->mood > 100 || p->activity > 100 || p->evolve > 100 || p->drift > 100) return 0;
     if (p->link > 100 || p->tangle > 100 || p->flow > 100 || p->chaos > 100) return 0;
     if (p->key > 11 || p->scale >= NUM_SCALES || p->swing > 100 || p->tempo > 160) return 0;
     if (p->pers >= NUM_PERS || p->drive > 100 || p->lofi > 100 || p->comp > 100 || p->lowcut >= NUM_LOWCUTS || p->width > 100) return 0;
-    if (p->vca >= NUM_VCA || p->attack > 100 || p->decay > 100 || p->squelch > 100 || p->lp > 100 || p->reso > 100 || p->hp > 100) return 0;
+    if (p->vca >= NUM_VCA || p->attack > 100 || p->decay > 100 || p->squelch > 100 || p->lp > 100 || p->reso > 100 || p->hp > 100
+        || p->fattack > 100 || p->fdecay > 100 || p->keytrk > 100
+        || p->drvtype > 100 || p->lofitype > 100 || p->cmptype > 100 || p->panning > 100) return 0;
     for (int s = 0; s < NSRC; s++) {
         const SrcP *q = &p->s[s];
         if (q->type >= NUM_TYPES || q->shape > 100 || q->drive > 100 || q->octave < -2 || q->octave > 2 || q->ratio >= NUM_RATIOS) return 0;

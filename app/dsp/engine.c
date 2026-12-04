@@ -90,7 +90,7 @@ static void midi_off_all(Engine *e)
 
 void engine_all_off(Engine *e)
 {
-    if (e->stage) e->stage = 3;
+    if (e->stage && e->p->vca != V_DRONE) e->stage = 3;   /* (a drone sounds on, stopped) */
     e->off_on = 0;
     e->nq = 0;
     midi_off_all(e);
@@ -127,7 +127,7 @@ static void push_ev(Engine *e, uint32_t tick, float sub, int src, int deg, int v
     if (e->nq >= EVQ) return;
     Ev *v = &e->q[e->nq++];
     v->tick = tick; v->sub = sub; v->src = (uint8_t)src; v->deg = (int8_t)clampi(deg, -40, 60); v->vel = (uint8_t)clampi(vel, 1, 127);
-    v->gate = (uint16_t)clampi(gate, 1, 4000); v->flags = (uint8_t)flags;
+    v->gate = (uint16_t)clampi(gate, 1, 4000); v->flags = (uint8_t)flags; v->qv = 0;
 }
 
 /* a step's note given to the sequencer's two oscillators (dealt at random), as its VOICING says (a hidden modulator
@@ -147,8 +147,15 @@ static void voice_note(Engine *e, int q, uint32_t t, float sub, int deg, int vel
     }
     if (bh) { to_b = 1; deg_b = deg; tb = t; }      /* (a hidden modulator: every note, with its carrier) */
     if (ah) { to_a = 1; }
+    int n0 = e->nq;
     if (to_a) push_ev(e, t, sub, a, deg, vel, gate, flags);
     if (to_b) push_ev(e, tb, sub, b, deg_b, vel, gate, flags);
+    if (e->nq > n0) {                            /* (the first of them carries the melody, for SEQ 1 / SEQ 2: where the note
+                                                  * sits in the sequencer's range, -1 bottom .. 1 top) */
+        int rg = sp->range > 1 ? sp->range - 1 : 1;
+        Ev *v = &e->q[n0]; v->flags |= (uint8_t)(EF_Q1 << q);
+        v->qv = (int8_t)clampi((int)((float)(deg - sp->root - Q->shift) * 200.0f / (float)rg) - 100, -100, 100);
+    }
 }
 
 static float gate_ticks(int g, uint32_t tps)
@@ -351,14 +358,22 @@ static void start_note(Engine *e, const Ev *v)
     e->rnd_lp = S->rnd_f;                        /* (a black key's cutoff: the voice's, till the next note) */
     S->deg = deg;
     S->note_t = (float)(root_note(p) + deg_note(sc, 0, deg));
-    int slide = (v->flags & SF_SLIDE) && e->stage && e->stage < 3;
+    for (int q = 0; q < NSEQ; q++) if (v->flags & (EF_Q1 << q)) e->qv[q] = (float)v->qv * 0.01f;
+    if (p->panning > 50) S->pan_rt = rng_bi(&e->rng) * 0.5f;   /* (PANNING's MOVE: a new place, up to all the way across) */
+    /* LEGATO: a note while one still sounds (held, or let go less than a sixteenth ago) ties to it: no new attack,
+     * nor filter envelope; DRONE: never an attack (the voice always open), the filter envelope still each note's */
+    int tie = p->vca == V_LEGATO && e->stage && (e->stage < 3 || (int32_t)(v->tick - e->off_tick) < (int32_t)(TPB / 4));
+    int slide = ((v->flags & SF_SLIDE) && e->stage && e->stage < 3) || tie;
     float gl = (float)sp->glide * 0.01f;
     if (slide) S->glide_k = 0.25f;               /* (a slide: a few milliseconds) */
     else if (gl > 0.0f) S->glide_k = clampf(1.0f - fm_expf(-1.0f / (gl * gl * 0.4f * SR / (float)BLK + 1.0f)), 0.002f, 1.0f);
     else { S->glide_k = 1.0f; S->note = S->note_t; }
     if (!slide && !e->mute[s]) {
         float v1 = 0.35f + 0.65f * vel;
-        e->stage = 1; e->vel = v1;                /* the one envelope, from wherever it is */
+        if (p->vca != V_DRONE) e->stage = 1;    /* the one envelope, from wherever it is */
+        e->vel_t = p->vca == V_DRONE ? 0.85f : v1;   /* (a drone: one level; the velocity in the filter envelope) */
+        if (e->env < 0.02f) e->vel = e->vel_t;    /* (from silence: at once, the attack's own) */
+        e->fstage = 1; e->fkey = 0.6f + 0.4f * vel;   /* FILTER ENV, from wherever it is; harder notes open it further */
         float f = src_freq(p, s, S->note_t);
         switch (sp->type) {
         case T_STRING: {                         /* plucked: the line filled with a burst, brighter as SHAPE turns up */
@@ -376,6 +391,7 @@ static void start_note(Engine *e, const Ev *v)
         default: break;
         }
     }
+    if (tie && e->stage == 3) e->stage = 2;    /* (tied in its release: held again, climbing back smoothly) */
     e->off_tick = v->tick + v->gate; e->off_on = 1;
     UiNote u = { (uint8_t)s, (uint8_t)clampi((int)S->note_t, 0, 127), v->vel };
     e->uiq[e->uiq_head % UI_Q] = u; e->uiq_head++;
@@ -400,6 +416,7 @@ static float lfo_value(Engine *e, int i, float beat, float dts)
     case LS_SAW: return 1.0f - 2.0f * ph;
     case LS_SQUARE: return ph < 0.5f ? 1.0f : -1.0f;
     case LS_RANDOM: if (wrapped) e->lrnd[i] = rng_bi(&e->rng); return e->lrnd[i];   /* sample and hold */
+    case LS_SEQ1: case LS_SEQ2: return e->qv[l->shape - LS_SEQ1];   /* a sequencer's melody, stepping with its notes */
     default: {                                   /* SMOOTH: a random value each cycle, slid to (wandering) */
         if (wrapped) { e->lval[i] = e->lrnd[i]; e->lrnd[i] = rng_bi(&e->rng); }
         float k = ph * ph * (3.0f - 2.0f * ph);
@@ -455,10 +472,14 @@ static void control_mods(Engine *e, float beat, float dts)
     for (int i = 0; i < NLFO; i++) {
         const LfoP *l = &p->l[i];
         float v = lfo_value(e, i, beat, dts), d = (float)l->depth * 0.01f * F;
+        if (l->shape >= LS_SEQ1 && !(l->to < DST_LP && (l->to % NKINDS == K_FM || l->to % NKINDS == K_PM)))
+            v = e->qv_s[l->shape - LS_SEQ1];     /* (a sequencer's melody into anything but a pitch: slid to over ~10 ms, as a
+                                                  * lane's; into a pitch it steps, note for note) */
         int r = l->rate % NUM_LRATES; float hz = r < LR_FREE ? e->bpm / 60.0f / LRATE_VAL[r] : LRATE_VAL[r];
         e->lfo_now[i] = v;
-        if (d > 0.0f) mod_to(e, l->to, v, d, l->shape == LS_RANDOM || l->shape == LS_SQUARE, hz);
+        if (d > 0.0f) mod_to(e, l->to, v, d, l->shape == LS_RANDOM || l->shape == LS_SQUARE || l->shape >= LS_SEQ1, hz);
     }
+    for (int q = 0; q < NSEQ; q++) e->qv_s[q] += (e->qv[q] - e->qv_s[q]) * 0.07f;
     for (int q = 0; q < NSEQ; q++) {             /* the lanes: each step's value, slid to over ~10 ms */
         SeqS *Q = &e->Q[q]; const SeqP *sp = &p->q[q];
         Q->lane += (Q->lane_t - Q->lane) * 0.07f;
@@ -485,7 +506,14 @@ static void control_src(Engine *e, int s)
     {   float d = (float)sp->drive * 0.01f; S->drv = 1.0f + d * d * 9.0f; S->drv_n = (1.0f + S->drv) / S->drv * (0.55f + 0.45f / (1.0f + d * 3.0f)); }
     float lvl = (float)sp->level * 0.01f; lvl *= lvl;
     float g = lvl * TGAIN[sp->type % NUM_TYPES] * S->l_lvl * S->l_amp * S->mute_g;
-    float pan = clamp01(0.5f + ((float)sp->pan * 0.01f - 0.5f) * (float)p->width * 0.02f + S->l_pan);
+    /* PANNING: 0 SPREAD (A hard left, B left of centre, C right of centre, D hard right), 50 AS SET (its own PAN), past 50
+     * MOVE (each note thrown somewhere new, glided to: slowly at first, quickly at the top); WIDTH scaling it all */
+    static const float SPREAD[NSRC] = { 0.0f, 0.333f, 0.667f, 1.0f };
+    float pg = (float)p->panning * 0.02f, mv = clamp01(pg - 1.0f);
+    float own = (float)sp->pan * 0.01f;
+    if (pg < 1.0f) own = SPREAD[s] + (own - SPREAD[s]) * pg;
+    S->pan_r += ((mv > 0.0f ? S->pan_rt * mv : 0.0f) - S->pan_r) * (0.0015f + 0.08f * mv * mv);
+    float pan = clamp01(0.5f + (clampf(own + S->pan_r, 0.0f, 1.0f) - 0.5f) * (float)p->width * 0.02f + S->l_pan);
     float gl = g * sine_c(0.25f - 0.25f * pan), gr = g * sine_c(0.25f * pan);
     const float k = 1.0f / (float)BLK;
     S->inc_d = (inc - S->inc) * k; if (fm_fabsf(inc - S->inc) > S->inc * 0.5f) { S->inc = inc; S->inc_d = 0; }   /* (a jump: at once) */
@@ -508,7 +536,12 @@ static void control_voice(Engine *e)
     for (int s = 0; s < NSRC; s++) if (p->s[s].level) { key += e->S[s].note; nk++; }
     key = nk ? key / (float)nk : 60.0f;
     float lp = (float)p->lp * 0.01f, hp = (float)p->hp * 0.01f;
-    float fc = 60.0f * fm_exp2f(lp * 8.0f + (key - 60.0f) * (1.0f / 24.0f) + (m - 0.5f) * 2.5f + e->l_lp + e->rnd_lp);
+    float kt = (float)p->keytrk * 0.01f;        /* KEY: 0 none, 50 half an octave an octave (as before), 100 a full octave */
+    float fc = 60.0f * fm_exp2f(lp * 8.0f + (key - 60.0f) * kt * (1.0f / 12.0f) + (m - 0.5f) * 2.5f + e->l_lp + e->rnd_lp);
+    float fta = fm_maxf(0.002f, 0.0012f * fm_exp2f((float)p->fattack * 0.01f * 10.0f + (0.5f - m) * 1.5f));
+    float ftd = 0.015f * fm_exp2f((float)p->fdecay * 0.01f * 8.0f + (0.5f - m) * 2.6f);
+    e->fatt_k = 1.0f - fm_expf(-1.0f / (fta * SR));
+    e->fdec_k = fm_expf(-6.9f / (ftd * SR));
     float hc = 20.0f * fm_exp2f(hp * 7.0f + e->l_hp);
     e->lp_open = p->lp >= 100 && e->l_lp + e->rnd_lp <= 0.0f && p->squelch == 0;
     e->hp_on = p->hp > 0 || e->l_hp > 0.05f;
@@ -516,7 +549,8 @@ static void control_voice(Engine *e)
     const float k = 1.0f / (float)BLK;
     e->lpf_d = (fo - e->lpf) * k; e->hpf_d = (ho - e->hpf) * k;
     e->lpq = 1.4f - 1.32f * clamp01((float)p->reso * 0.01f + e->l_reso);
-    e->sq = (float)p->squelch * 0.01f * (0.6f + 0.8f * m) * 5.0f;
+    /* SQUELCH: the filter envelope's depth, deeper for harder notes and, with KEY, for higher ones */
+    e->sq = (float)p->squelch * 0.01f * (0.6f + 0.8f * m) * 5.0f * e->fkey * fm_exp2f(clampf((key - 60.0f) * kt * (1.0f / 24.0f), -1.0f, 1.0f));
 }
 
 /* ------------------------------------------------------------------ a block: the patch, a sample at a time */
@@ -665,8 +699,7 @@ void engine_block_patch(Engine *e)
         float tnow = e->frac + e->rate * (float)((sb + 1) * BLK);   /* (in ticks from the block's start) */
         while (ei < e->nq && (float)(int32_t)(e->q[ei].tick - e->tick) + e->q[ei].sub <= tnow) { start_note(e, &e->q[ei]); ei++; }
         uint32_t tk = e->tick + (uint32_t)tnow;
-        if (e->off_on && (int32_t)(tk - e->off_tick) >= 0) { e->off_on = 0; if (p->vca == V_GATE && e->stage && e->stage < 3) e->stage = 3; }
-        if (!e->playing && p->vca == V_DRONE && e->stage && e->stage < 3) e->stage = 3;
+        if (e->off_on && (int32_t)(tk - e->off_tick) >= 0) { e->off_on = 0; if ((p->vca == V_GATE || p->vca == V_LEGATO) && e->stage && e->stage < 3) e->stage = 3; }
         for (int s = 0; s < NSRC; s++) { Src *S = &e->S[s]; float mt = e->mute[s] ? 0.0f : 1.0f; S->mute_g += (mt - S->mute_g) * 0.12f; }
         control_mods(e, beat, dts);
         for (int s = 0; s < NSRC; s++) control_src(e, s);
@@ -675,10 +708,15 @@ void engine_block_patch(Engine *e)
         for (int j = 0; j < BLK; j++) {
             /* the envelope, the voice's one */
             if (e->stage == 1) { e->env += e->att_k * (1.15f - e->env); if (e->env >= 1.0f) { e->env = 1.0f; e->stage = 2; } }
-            else if (e->stage == 2) { if (p->vca == V_ENV) e->env *= e->dec_k; else if (p->vca == V_GATE) e->env += (0.85f - e->env) * 0.0005f; else e->env += (1.0f - e->env) * 0.0005f; }
-            else if (e->stage == 3) e->env *= e->dec_k;
-            else if (p->vca == V_DRONE && e->playing) e->stage = 2;   /* (a drone: open while it plays) */
+            else if (e->stage == 2) { if (p->vca == V_ENV) e->env *= e->dec_k; else if (p->vca == V_DRONE) e->env += (1.0f - e->env) * 0.0005f; else e->env += (0.85f - e->env) * 0.0005f; }
+            else if (e->stage == 3) { if (p->vca == V_DRONE) e->stage = 2; else e->env *= e->dec_k; }
+            else if (p->vca == V_DRONE) { e->stage = 2; if (e->vel < 0.01f) e->vel_t = 0.85f; }   /* (a drone: always open, playing or
+                                                  * stopped; faded in over ~50 ms the first time) */
             if (e->env < 1e-5f && e->stage >= 2 && p->vca != V_DRONE) { e->env = 0; e->stage = 0; }
+            e->vel += (e->vel_t - e->vel) * 0.004f;  /* (~5 ms: a new note's level glided to, never stepped) */
+            /* FILTER ENV: the low-pass's own, each note's (a tied LEGATO note's aside) */
+            if (e->fstage == 1) { e->fenv += e->fatt_k * (1.15f - e->fenv); if (e->fenv >= 1.0f) { e->fenv = 1.0f; e->fstage = 2; } }
+            else if (e->fstage == 2) { e->fenv *= e->fdec_k; if (e->fenv < 1e-5f) { e->fenv = 0; e->fstage = 0; } }
             float env = e->env;
             /* the cables: each oscillator's inputs from the others' last sample (and the cutoffs') */
             float fmv[NSRC] = { 0, 0, 0, 0 }, pmv[NSRC] = { 0, 0, 0, 0 }, sh[NSRC] = { 0, 0, 0, 0 }, am[NSRC] = { 1, 1, 1, 1 }, lpm = 0, hpm = 0;
@@ -711,16 +749,20 @@ void engine_block_patch(Engine *e)
             }
             /* the voice's filter: the low-pass (its cutoff moved by the cables, the envelope (SQUELCH) and the LFOs), the
              * high-pass; then the envelope */
-            if (!e->lp_open) {
-                float fo = e->lpf * clampf(1.0f + lpm + e->sq * env, 0.08f, 12.0f); if (fo > 0.85f) fo = 0.85f;
-                e->llp[0] += fo * e->lbp[0]; float h0 = sumL - e->llp[0] - e->lpq * e->lbp[0]; e->lbp[0] += fo * h0; sumL = e->llp[0];
-                e->llp[1] += fo * e->lbp[1]; float h1 = sumR - e->llp[1] - e->lpq * e->lbp[1]; e->lbp[1] += fo * h1; sumR = e->llp[1];
+            /* (both always running, faded in and out over ~7 ms as LOW PASS opens fully or HIGH PASS comes in: an LFO or
+             * DRIFT crossing that line never switches them in with a jump) */
+            e->lp_ow += ((e->lp_open ? 1.0f : 0.0f) - e->lp_ow) * 0.003f;
+            e->hp_w += ((e->hp_on ? 1.0f : 0.0f) - e->hp_w) * 0.003f;
+            {   float fo = e->lpf * clampf(1.0f + lpm + e->sq * e->fenv, 0.08f, 12.0f); if (fo > 0.85f) fo = 0.85f;
+                e->llp[0] += fo * e->lbp[0]; float h0 = sumL - e->llp[0] - e->lpq * e->lbp[0]; e->lbp[0] += fo * h0;
+                e->llp[1] += fo * e->lbp[1]; float h1 = sumR - e->llp[1] - e->lpq * e->lbp[1]; e->lbp[1] += fo * h1;
                 for (int c = 0; c < 2; c++) if (e->llp[c] > 4.0f || e->llp[c] < -4.0f) { e->llp[c] *= 0.5f; e->lbp[c] *= 0.5f; }
+                sumL = e->llp[0] + (sumL - e->llp[0]) * e->lp_ow; sumR = e->llp[1] + (sumR - e->llp[1]) * e->lp_ow;
             }
-            if (e->hp_on) {
-                float ho = clampf(e->hpf * (1.0f + hpm), 0.0005f, 0.85f);
-                e->hlp[0] += ho * e->hbp[0]; float h0 = sumL - e->hlp[0] - 1.2f * e->hbp[0]; e->hbp[0] += ho * h0; sumL = h0;
-                e->hlp[1] += ho * e->hbp[1]; float h1 = sumR - e->hlp[1] - 1.2f * e->hbp[1]; e->hbp[1] += ho * h1; sumR = h1;
+            {   float ho = clampf(e->hpf * (1.0f + hpm), 0.0005f, 0.85f);
+                e->hlp[0] += ho * e->hbp[0]; float h0 = sumL - e->hlp[0] - 1.2f * e->hbp[0]; e->hbp[0] += ho * h0;
+                e->hlp[1] += ho * e->hbp[1]; float h1 = sumR - e->hlp[1] - 1.2f * e->hbp[1]; e->hbp[1] += ho * h1;
+                sumL += (h0 - sumL) * e->hp_w; sumR += (h1 - sumR) * e->hp_w;
             }
             float g = env * e->vel;
             int i = sb * BLK + j;
@@ -751,6 +793,19 @@ void engine_block_patch(Engine *e)
  * COMP (it squeezes the garden together: glue to pumping); then LOW CUT, the top's slope, the dip under Expectation
  * Reality's kick and the leveller. Their settings glide a control step at a time; DRIVE's unevenness leaves no DC
  * (LOW CUT takes it out after) */
+/* DRIVE TYPE's four curves, each keeping about its level: 0 TAPE (soft, uneven: as before), 1 TUBE (warmer, its even
+ * harmonics stronger), 2 FOLD (a wavefolder: folding back on itself, glassy), 3 FUZZ (squared off) */
+static inline float drive_curve(int c, float x, float g, float dv)
+{
+    switch (c) {
+    case 0: { float bias = 0.18f * dv, nb = soft_clip(bias); return (soft_clip(x * g + bias) - nb) * (1.0f + g) / g; }
+    case 1: { float u = x * g + 0.4f * dv, nb = soft_clip(0.4f * dv + 0.16f * dv * dv * 0.5f);
+              return (soft_clip(u + 0.5f * u * u * (u > 0.0f ? 1.0f : 0.25f)) - nb) * (1.0f + g) / g * 0.8f; }
+    case 2: { float u = x * (1.5f + dv * 5.0f); return sine_c(clampf(u, -8.0f, 8.0f) * 0.25f) * 0.75f; }
+    default: { float u = x * g * 3.0f; return soft_clip(u * (1.0f + fm_fabsf(u))) * 0.7f; }
+    }
+}
+
 void engine_block_mix(Engine *e, float *outL, float *outR)
 {
     Patch *p = e->p;
@@ -761,54 +816,126 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
     float L = (float)p->link * 0.01f;
     float clean_t = e->clean ? 0.0f : 1.0f;      /* (USB AUDIO's OUTPUT CLEAN: the output's effects out) */
     float drv_t = (float)p->drive * 0.01f, lofi_t = (float)p->lofi * 0.01f, cmp_t = (float)p->comp * 0.01f;
+    float dty_t = (float)p->drvtype * 0.03f, lty_t = (float)p->lofitype * 0.01f, cty_t = (float)p->cmptype * 0.01f;
     for (int sb = 0; sb < n / BLK; sb++) {
         float dk = 1.0f / (float)BLK;
         float drv0 = e->drv_v, lofi0 = e->lofi_v, cmp0 = e->cmp_v;
         e->drv_v += (drv_t * e->clean_g - e->drv_v) * 0.05f; e->lofi_v += (lofi_t * e->clean_g - e->lofi_v) * 0.05f; e->cmp_v += (cmp_t * e->clean_g - e->cmp_v) * 0.05f;
+        e->dty_v += (dty_t - e->dty_v) * 0.05f; e->lty_v += (lty_t - e->lty_v) * 0.05f; e->cty_v += (cty_t - e->cty_v) * 0.05f;
+        /* DRIVE TYPE: between two neighbouring curves of the four (TAPE, TUBE, FOLD, FUZZ), crossfaded */
+        int dc0 = (int)e->dty_v; if (dc0 > 2) dc0 = 2; if (dc0 < 0) dc0 = 0;
+        float dfr = clamp01(e->dty_v - (float)dc0);
+        /* LO-FI TYPE: TAPE to the left, DIGITAL to the right, both in the middle; the tape's depth glided slowly (the
+         * line's length follows it, so turning it is a little tape's pitch sag, never a jump) */
+        float tape_t = e->lofi_v * clamp01(2.0f - 2.0f * e->lty_v), digk = clamp01(2.0f * e->lty_v);
+        float tp0 = e->tp_amt; e->tp_amt += (tape_t - e->tp_amt) * 0.03f;
+        /* its line's length this control step and the next (wow and flutter are slow beside 32 samples: ramped between) */
+        float td0 = e->tp_d, td1 = 0.0f;
+        if (e->tp_amt > 0.0005f) {
+            e->tp_wow += 0.55f * (float)BLK / SR; e->tp_wow -= fm_floorf(e->tp_wow);
+            e->tp_flut += 6.3f * (float)BLK / SR; e->tp_flut -= fm_floorf(e->tp_flut);
+            td1 = e->tp_amt * (1.0f + 55.0f * (1.0f + sine_c(e->tp_wow) * (0.8f + 0.2f * sine_c(e->tp_wow * 3.0f + 0.3f))) + 7.0f * (1.0f + sine_c(e->tp_flut)));
+        }
+        e->tp_d = td1;
+        float td_d = (td1 - td0) * dk;
+        float t_a = 1.0f - 0.8f * e->tp_amt, t_sq = 1.0f + 2.0f * e->tp_amt, t_mk = (1.0f + t_sq) / t_sq;
+        /* COMP TYPE: GLUE (slow, gentle) to PUMP (fast, deeper); 50 as before */
+        float ct = e->cty_v - 0.5f;
+        float c_att = 0.0075f * fm_exp2f(ct * 3.0f), c_rel = 0.00015f * fm_exp2f(ct * 2.8f);
         /* COMP's gain: worked out once a control step from its level (a peak follower), slid to a sample at a time */
-        float thr = -8.0f - 22.0f * e->cmp_v, ratio = 1.0f + 7.0f * e->cmp_v;
+        float thr = -8.0f - 22.0f * e->cmp_v, ratio = 1.0f + 7.0f * e->cmp_v * (0.6f + 0.8f * e->cty_v);
         float lvl_db = 6.0206f * fm_log2f(e->cmp_env + 1e-6f), over = lvl_db - thr;
         float gdb = over > 0.0f ? -over * (1.0f - 1.0f / ratio) : 0.0f;
         float cg_t = fm_exp2f(gdb * 0.166096f), cg0 = e->cmp_g, cg_d = (cg_t - cg0) * dk;
-        for (int j = 0; j < BLK; j++) {
-            int i = sb * BLK + j;
-            float f = (float)j * dk;
-            e->clean_g += (clean_t - e->clean_g) * 0.002f;
-            float l = e->dry[e->dcur ^ 1][0][i], r = e->dry[e->dcur ^ 1][1][i];
-            float dv = drv0 + (e->drv_v - drv0) * f;
-            if (dv > 0.005f) {                   /* DRIVE: pushed into an uneven curve, its level held */
-                float g = 1.0f + dv * dv * 10.0f, bias = 0.18f * dv, nb = soft_clip(bias), nn = (1.0f + g) / g;
-                l = (soft_clip(l * g + bias) - nb) * nn; r = (soft_clip(r * g + bias) - nb) * nn;
-            }
-            float lv = lofi0 + (e->lofi_v - lofi0) * f;
-            if (lv > 0.005f) {                   /* LO-FI: held for longer and longer between samples, fewer and fewer levels */
-                e->lf_cnt += 1.0f - lv * 0.94f;
-                if (e->lf_cnt >= 1.0f) {
-                    e->lf_cnt -= fm_floorf(e->lf_cnt);
-                    float q = fm_exp2f(13.0f - lv * 9.5f);
-                    e->lf_h[0] = (float)(int32_t)(l * q) / q; e->lf_h[1] = (float)(int32_t)(r * q) / q;
+        /* each stage a pass of its own over the control step's 32 samples (its state in locals: short loops, kept in
+         * registers) */
+        float bl[BLK], br[BLK];
+        const float *dl = &e->dry[e->dcur ^ 1][0][sb * BLK], *dr = &e->dry[e->dcur ^ 1][1][sb * BLK];
+        {   /* DRIVE (DRIVE TYPE's curve, its level held, eased in from nothing), then the DC blocker (~10 Hz): what the
+             * uneven curves and the tangles leave, out whatever LOW CUT says */
+            float cg = e->clean_g, x0 = e->dc_x[0], x1 = e->dc_x[1], y0 = e->dc_y[0], y1 = e->dc_y[1];
+            const float dvd = (e->drv_v - drv0) * dk;
+            const int on = drv0 > 0.005f || e->drv_v > 0.005f;
+            for (int j = 0; j < BLK; j++) {
+                cg += (clean_t - cg) * 0.002f;
+                float l = dl[j], r = dr[j];
+                if (on) {
+                    float dv = drv0 + dvd * (float)j, g = 1.0f + dv * dv * 10.0f;
+                    float la = drive_curve(dc0, l, g, dv), ra = drive_curve(dc0, r, g, dv);
+                    if (dfr > 0.002f) { la += (drive_curve(dc0 + 1, l, g, dv) - la) * dfr; ra += (drive_curve(dc0 + 1, r, g, dv) - ra) * dfr; }
+                    float w = clamp01(dv * 20.0f);
+                    l += (la - l) * w; r += (ra - r) * w;
                 }
-                float w = clamp01(lv * 4.0f);   /* (eased in, never a jump) */
-                l += (e->lf_h[0] - l) * w; r += (e->lf_h[1] - r) * w;
+                float yl = l - x0 + 0.9986f * y0, yr = r - x1 + 0.9986f * y1;
+                x0 = l; x1 = r; y0 = yl; y1 = yr;
+                bl[j] = yl; br[j] = yr;
             }
-            float cv = cmp0 + (e->cmp_v - cmp0) * f;
-            {   float a = fm_maxf(fm_fabsf(l), fm_fabsf(r));   /* COMP's ears: quick to rise (3 ms), slow to fall (150 ms) */
-                e->cmp_env += (a - e->cmp_env) * (a > e->cmp_env ? 0.0075f : 0.00015f);
-                e->cmp_g = cg0 + cg_d * (float)(j + 1);
-                if (cv > 0.005f) { l *= e->cmp_g; r *= e->cmp_g; }
+            e->clean_g = cg; e->dc_x[0] = x0; e->dc_x[1] = x1; e->dc_y[0] = y0; e->dc_y[1] = y1;
+        }
+        if (tp0 > 0.0005f || e->tp_amt > 0.0005f) {   /* LO-FI's TAPE: wow (slow) and flutter (quick) on a short line, the top
+                                                  * dulled, a little squeeze; its line's length grows with it from nothing */
+            int w = e->tp_w; float z0 = e->tp_lp[0], z1 = e->tp_lp[1];
+            float *b0 = e->tp_buf[0], *b1 = e->tp_buf[1];
+            const float tpd = (e->tp_amt - tp0) * dk;
+            for (int j = 0; j < BLK; j++) {
+                float l = bl[j], r = br[j];
+                b0[w] = l; b1[w] = r;
+                float rp = (float)w - (td0 + td_d * (float)j); if (rp < 0.0f) rp += (float)TAPE_N;
+                int i0 = (int)rp; float fr = rp - (float)i0; i0 &= TAPE_N - 1; int i1 = (i0 + 1) & (TAPE_N - 1);
+                float tl = b0[i0] + (b0[i1] - b0[i0]) * fr, tr = b1[i0] + (b1[i1] - b1[i0]) * fr;
+                w = (w + 1) & (TAPE_N - 1);
+                z0 += t_a * (tl - z0); z1 += t_a * (tr - z1);   /* (the top: from open down to ~2.5 kHz) */
+                float k = clamp01((tp0 + tpd * (float)j) * 20.0f);   /* (eased in) */
+                bl[j] = l + (soft_clip(z0 * t_sq) * t_mk - l) * k; br[j] = r + (soft_clip(z1 * t_sq) * t_mk - r) * k;
             }
-            l = svf_hp(&e->lc[1], svf_hp(&e->lc[0], l)); r = svf_hp(&e->lc[3], svf_hp(&e->lc[2], r));
-            /* the top: a gentle slope from ~6 kHz, the air above left to Expectation Reality's hats, aliasing tamed */
-            e->top[0] += 0.55f * (l - e->top[0]); e->top[1] += 0.55f * (r - e->top[1]); l = e->top[0]; r = e->top[1];
-            /* Expectation Reality's kick: the garden dips under it (LINK: up to 7 dB), back within an eighth */
-            float dg = 1.0f - L * 0.55f * e->duck;
-            e->duck_g += (dg - e->duck_g) * (dg < e->duck_g ? 0.02f : 0.0015f);
-            e->duck *= 0.99975f;
-            l *= e->duck_g; r *= e->duck_g;
-            /* the leveller: the garden held at about the same loudness whatever the patch (tangled ones swing wildly) */
-            e->lev_ss += (0.5f * (l * l + r * r) - e->lev_ss) * 0.00002f;
-            {   float pk = fm_maxf(fm_fabsf(l), fm_fabsf(r)); e->lev_pk = pk > e->lev_pk ? pk : e->lev_pk * 0.99998f; }
-            outL[i] = l * e->lev_g; outR[i] = r * e->lev_g;
+            e->tp_w = w; e->tp_lp[0] = z0; e->tp_lp[1] = z1;
+        }
+        if ((lofi0 > 0.005f || e->lofi_v > 0.005f) && digk > 0.0f) {   /* LO-FI's DIGITAL: held for longer and longer between
+                                                  * samples, fewer and fewer levels (eased in, never a jump) */
+            float cnt = e->lf_cnt, h0 = e->lf_h[0], h1 = e->lf_h[1];
+            const float lvd = (e->lofi_v - lofi0) * dk;
+            for (int j = 0; j < BLK; j++) {
+                float lv = (lofi0 + lvd * (float)j) * digk;
+                if (lv <= 0.005f) continue;
+                cnt += 1.0f - lv * 0.94f;
+                if (cnt >= 1.0f) {
+                    cnt -= fm_floorf(cnt);
+                    float q = fm_exp2f(13.0f - lv * 9.5f);
+                    h0 = (float)(int32_t)(bl[j] * q) / q; h1 = (float)(int32_t)(br[j] * q) / q;
+                }
+                float w = clamp01(lv * 4.0f);
+                bl[j] += (h0 - bl[j]) * w; br[j] += (h1 - br[j]) * w;
+            }
+            e->lf_cnt = cnt; e->lf_h[0] = h0; e->lf_h[1] = h1;
+        }
+        {   /* COMP (its ears: quick to rise, slow to fall, as COMP TYPE says), LOW CUT, the top (a gentle slope from ~6 kHz,
+             * the air above left to Expectation Reality's hats, aliasing tamed), Expectation Reality's kick (the garden
+             * dipping under it, LINK: up to 7 dB, back within an eighth), the leveller's ears */
+            float ce = e->cmp_env, t0 = e->top[0], t1 = e->top[1], dg_ = e->duck_g, du = e->duck, ss = e->lev_ss, pk = e->lev_pk;
+            const int con = cmp0 > 0.005f || e->cmp_v > 0.005f;
+            const float lg = e->lev_g;
+            float *oL = outL + sb * BLK, *oR = outR + sb * BLK;
+            for (int j = 0; j < BLK; j++) {
+                float l = bl[j], r = br[j];
+                float a = fm_maxf(fm_fabsf(l), fm_fabsf(r));
+                ce += (a - ce) * (a > ce ? c_att : c_rel);
+                if (con) { float g = cg0 + cg_d * (float)(j + 1); l *= g; r *= g; }
+                bl[j] = l; br[j] = r;
+            }
+            e->cmp_env = ce; e->cmp_g = cg0 + cg_d * (float)BLK;
+            for (int j = 0; j < BLK; j++) bl[j] = svf_hp(&e->lc[1], svf_hp(&e->lc[0], bl[j]));
+            for (int j = 0; j < BLK; j++) br[j] = svf_hp(&e->lc[3], svf_hp(&e->lc[2], br[j]));
+            for (int j = 0; j < BLK; j++) {
+                t0 += 0.55f * (bl[j] - t0); t1 += 0.55f * (br[j] - t1);
+                float dg = 1.0f - L * 0.55f * du;
+                dg_ += (dg - dg_) * (dg < dg_ ? 0.02f : 0.0015f);
+                du *= 0.99975f;
+                float l = t0 * dg_, r = t1 * dg_;
+                ss += (0.5f * (l * l + r * r) - ss) * 0.00002f;
+                float m = fm_maxf(fm_fabsf(l), fm_fabsf(r)); pk = m > pk ? m : pk * 0.99998f;
+                oL[j] = l * lg; oR[j] = r * lg;
+            }
+            e->top[0] = t0; e->top[1] = t1; e->duck_g = dg_; e->duck = du; e->lev_ss = ss; e->lev_pk = pk;
         }
     }
     float rms = fm_sqrtf(e->lev_ss + 1e-9f), want = clampf(LEV_RMS / (rms + 1e-4f), 0.3f, 3.0f);

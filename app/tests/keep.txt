@@ -22,12 +22,12 @@ expect nsaved 1
 expect saved 0
 expect evolve 100
 expect muts >0
-expect setver 1
+expect setver 2
 tap GLO
 tap GLO
 tap GLO
 wait 100
-expect page 16
+expect page 18
 turn K1 1
 wait 100
 expect style 1
