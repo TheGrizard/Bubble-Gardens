@@ -3,7 +3,7 @@
 flash_load app/tests/v02_flash.bin
 reboot
 wait 3000
-expect setver 2
+expect setver 3
 expect nsaved 2
 expect seed 893755494
 expect level0 58
@@ -13,7 +13,7 @@ expect mood 50
 wait 3000
 reboot
 wait 3000
-expect setver 2
+expect setver 3
 expect nsaved 2
 expect seed 893755494
 expect level2 77

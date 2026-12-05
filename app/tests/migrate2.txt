@@ -1,0 +1,18 @@
+# settings from v0.5 (settings version 2, saved by it: two saved patches, the second playing, then stopped): brought
+# forward on power-on, every patch kept (DRIVE's bytes CHORUS's now: off; COMP a mode: GLUE), and kept on
+flash_load app/tests/v05_flash.bin
+reboot
+wait 3000
+expect setver 3
+expect nsaved 2
+expect seed 405894084
+expect level0 64
+expect level2 72
+expect drvtype 0
+expect cmptype 0
+wait 3000
+reboot
+wait 3000
+expect setver 3
+expect nsaved 2
+expect seed 405894084

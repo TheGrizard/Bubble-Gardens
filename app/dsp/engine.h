@@ -36,7 +36,7 @@ typedef struct {
     float ph, ph2, last, last2, fb, sw, hold, hcnt;
     float r1lp, r1bp, r2lp, r2bp, exc;
     uint32_t noise;
-    int16_t ks[KS_MAX]; int ks_len, ks_pos; float ks_frac, ks_lp;
+    int16_t ks[KS_MAX]; int ks_len, ks_pos; float ks_frac, ks_lp, ks_gl;
     /* the note */
     float note, note_t;                  /* the pitch now and where it's going (MIDI, gliding) */
     int deg; float glide_k;              /* its scale degree (an LFO's stepped notes add to it) */
@@ -104,6 +104,14 @@ struct Engine {
     float tp_amt, tp_wow, tp_flut, tp_d;
     float tp_lp[2];
     float dc_x[2], dc_y[2];              /* the DC blocker, before LOW CUT (which can be OFF) */
+    float dr_lp[2];                      /* DRIVE TYPE's tone (TAPE's dulled top, TUBE's warmth) */
+    float dr_in, dr_out, dr_mk;          /* COMP's shaper's level match: what goes in and comes out (mean squares, ~0.3 s) */
+#define CH_N 1024
+    float ch_buf[2][CH_N]; int ch_w;     /* CHORUS: a line of ~23 ms a side */
+    float ch_ph, ch_ph2, ch_rnd, ch_rt, ch_drift, ch_d[2][3], ch_vw[3], ch_wet, ch_dg; uint32_t ch_seed;   /* its LFOs, WARBLE's drift, each voice's delay now (samples),
+                                          * its voices' weights (ENSEMBLE's three), its mix */
+    float cmp_avg;                       /* (unused since v0.6: COMP's make-up is cm_*) */
+    float cm_in, cm_out, cm_mk;          /* COMP's make-up: the stage's level in and out (mean squares, ~0.5 s), its gain */
     float tl_m[4], tl_elo, tl_ehi, tl_db, tl_s[2];   /* the balance: the mix's 125-500 Hz and 1-4 kHz weighed, the mix tilted
                                           * round 700 Hz toward a pink balance (see engine_block_mix) */
     Svf lc[4]; float lc_hz;              /* LOW CUT: the garden kept off the kick's floor (24 dB: two stages a side) */

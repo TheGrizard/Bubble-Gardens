@@ -33,6 +33,7 @@ enum {
     T_VOICE,    /* a pulse through two formants: SHAPE the vowel (gurgling when they move) */
     T_BITS,     /* a square crushed: fewer samples, fewer bits: SHAPE the rate down (chirps and aliases) */
     T_KEYS,     /* an electric piano's 7th chord in the scale from one note, struck and fading: SHAPE its bark */
+    T_REESE,    /* two saws detuned against each other, beating (the Reese bass): SHAPE a slow throb .. a wide tear */
     NUM_TYPES
 };
 extern const char *const TYPE_NAME[NUM_TYPES];
@@ -53,7 +54,10 @@ extern const char *const KIND_NAME[NKINDS];
 #define NLDST (DST_LEVEL + NSRC)          /* an LFO's or a lane's 31 */
 
 enum { V_ENV, V_GATE, V_DRONE, V_LEGATO, NUM_VCA };
-enum { VM_ONE, VM_PAIRS, NUM_VMODES };   /* LEGATO: as GATE, but a note while one sounds doesn't restart it */        /* ENV's VCA: a note's envelope, held as long as the note, always on */
+enum { VM_ONE, VM_PAIRS, NUM_VMODES };
+enum { CH_JUNO1, CH_JUNO2, CH_ENSEMBLE, CH_WARBLE, CH_VHS, NUM_CHORUS };   /* CHORUS's types (Patch.drvtype; its amount Patch.drive) */
+enum { CM_GLUE, CM_SP404, CM_FOLD, NUM_CMODES };                     /* COMP's modes (Patch.cmptype) */
+extern const char *const CHORUS_NAME[NUM_CHORUS], *const CMODE_NAME[NUM_CMODES];   /* LEGATO: as GATE, but a note while one sounds doesn't restart it */        /* ENV's VCA: a note's envelope, held as long as the note, always on */
 extern const char *const VCA_NAME[NUM_VCA];
 #define NUM_RATIOS 12
 extern const char *const RATIO_NAME[NUM_RATIOS];
@@ -81,7 +85,7 @@ extern const uint8_t PERS_TEMPO[NUM_PERS];
 typedef struct {
     uint8_t type, shape, drive, var;     /* EDIT: TYPE, SHAPE, DRIVE (its own saturation); var: the type's hidden variant
                                           * (FM's ratio, BITS' wave) */
-    int8_t octave; uint8_t ratio, glide, pan;   /* OCTAVE (HOME held: -2..2), RATIO, GLIDE, PAN */
+    int8_t octave; uint8_t ratio, glide, pan;   /* OCTAVE (HOME held: -3..2), RATIO, GLIDE, PAN */
     uint8_t level, spare0, spare1, spare2;   /* LEVEL (HOME: 0 a hidden modulator, heard only through its cables) */
 } SrcP;
 

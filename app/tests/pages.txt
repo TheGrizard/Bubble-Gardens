@@ -17,9 +17,9 @@ turn K1 10
 turn K2 10
 turn K3 10
 turn K4 10
-expect drvtype 20
+expect drvtype 4
 expect lofitype 20
-expect cmptype 20
+expect cmptype 2
 expect panning 20
 tap ENV
 wait 200
@@ -45,3 +45,15 @@ turn K4 1
 expect vmode 1
 turn K4 5
 expect vmode 1
+tap LFO
+wait 200
+expect page 13
+turn K1 -1
+turn K4 -60
+expect lane1amt 0
+turn K4 10
+expect lane1amt 20
+turn K1 -1
+turn K4 -60
+turn K4 5
+expect lane0amt 10

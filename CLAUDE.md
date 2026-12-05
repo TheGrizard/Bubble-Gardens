@@ -91,6 +91,25 @@ effects) shared by all four oscillators: one voice.
   personality, each oscillator alone RAW=1 vs the whole, 95th-percentile 400 ms loudness), TGAIN re-matched (KEYS,
   STRING, BITS), the tilt (`TILT_T` -3, up to 9 dB round 700 Hz, ~3 s). A SWAMP patch is the heaviest: ~58 M a second
   on PAIRS (bench FIZZ ~40 M).
+- v0.6 (the owner's ear on the device): DRIVE TYPE characters (TAPE squashed and dulled, TUBE lopsided, FOLD folding
+  hard, FUZZ with an octave-up rasp; a tone filter `DTONE`), DRIVE level-matched as it plays (`dr_mk`, `DLV`) and biting
+  from ~15; COMP TYPE characters (GLUE 2:1 slow, MEDIUM, PUMP 10:1 with the release an eighth at the tempo) and
+  automatic make-up (`cmp_avg`: no dip); darker: the tilt aims -7 and lifts at most 3 dB (`TILT_LIFT`), the octaves
+  -1, 0, 0, +1; the MATRIX's lanes (slots 13-14, `NSLOT`).
+  Also: REC's key round the circle of fifths (`deal_key`, After Images' odds); SWAMP's second sequencer a bassline two
+  rolls in three (`swamp_seq2`, SUB + dark saw at -1), no pitch LFOs in SWAMP; FIZZ/BLOOM DECAY dealt longer; dealt
+  DRIVE x0.55 (the curve bites sooner).
+  Then (the owner's): EFFECTS' DRIVE became a CHORUS (`ch_*` on the FX core, own LCG `ch_seed`; JUNO I/II, ENSEMBLE,
+  WARBLE, VHS: mostly the wet copy, `ch_dg`), COMP modes GLUE / SP-404 (tape-saturated) / FOLD with stage make-up
+  (`cm_mk`); settings v3 (`drvtype` now the chorus type, `cmptype` the mode). VOICES PAIRS dealt for all. LEGATO as
+  Lemonade Sandwich's TIDE: sequencer notes held two steps, a note while the last is held ties (no attack, filter env
+  or strike) and glides ~50 ms; else a new note. OCTAVE -3..2. REESE type (two detuned saws, TGAIN measured). The pitch
+  no longer an LFO or lane destination (`mod_to` ignores K_FM/K_PM, the knob skips them). FIZZ braindance and BLOOM
+  techno by role (`fizz_seqs`/`fizz_instrument`, `bloom_seqs`/`bloom_instrument`): FIZZ a long SH-101/Juno/DX/glitch
+  lead over a DX "Lately"/Reese/101 bass; BLOOM a polymetric bassline under stabs or a plucked line; both clean (no
+  osc DRIVE, `clean_cables`: SHAPE and filter only, LFOs <= 1/8 or 4 Hz, GLUE, tape lo-fi only, chorus always, LOW CUT
+  20 Hz). Autosave: a clock's STOP sets `stopped_at` (it didn't: the save cut the tails), waits for the keys (After
+  Images' `key_events`), and on a sounding DRONE waits 20 s and dips slowly (`save_slow`).
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,
   cutoff) in Expectation Reality's groups; HOME + the bottom four white keys mute A-D.
 - Expectation Reality: LISTEN CH 10 (its kick 36/35 ducks, its snare 38/40 rolls the next note); NOTES OUT on three

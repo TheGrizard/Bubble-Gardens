@@ -120,14 +120,14 @@ Bubble Gardens is one voice, wired as a small modular synth. This is the whole p
                         ▼
               ENVELOPE (opened by every note and every key)
                         ▼
-              EFFECTS: DRIVE, LO-FI, COMP, PANNING
+              EFFECTS: CHORUS, LO-FI, COMP, PANNING
                         ▼
               LOW CUT, the dip under Expectation Reality's kick, the leveller, the limiter
                         ▼
                      OUTPUT
 ```
 
-- **Four oscillators**, A, B, C and D, each one of thirteen types. They run all the time, so the cables between them
+- **Four oscillators**, A, B, C and D, each one of fourteen types. They run all the time, so the cables between them
   are always alive, even when the envelope is closed: what you hear when a note opens it is whatever they're doing to
   each other at that moment.
 - **Cables**: up to six. Each carries one oscillator's sound into another's input at audio rate (or into its own:
@@ -186,7 +186,7 @@ oscillator's letter and type, its level, and a meter of how loud it is right now
 - A level of **0** makes it a **hidden modulator** (HID): silent, but still working on the others through its cables.
 - A muted oscillator shows **MUTE** (HOME + its white key, section 15).
 
-**Hold HOME** and K1 to K4 are the four **octaves**, -2 to +2, each turn one octave:
+**Hold HOME** and K1 to K4 are the four **octaves**, -3 to +2, each turn one octave:
 
 ![Octaves](img/octaves.png)
 
@@ -207,12 +207,12 @@ Choose the oscillator with **SEL** (A, B, C, D in turn) or the **SELECT** knob. 
 
 | Knob | Setting | Range |
 |---|---|---|
-| K1 | **TYPE** (also the PRESET knob, from any page) | thirteen types, below |
+| K1 | **TYPE** (also the PRESET knob, from any page) | fourteen types, below |
 | K2 | **SHAPE**: what it does depends on the type | 0 to 100 |
 | K3 | **RATIO**: its pitch against the note | twelve ratios, below |
 | K4 | **DRIVE**: its own saturation, before the mix | 0 to 100 |
 
-**The thirteen types:**
+**The fourteen types:**
 
 | Type | What it is | SHAPE turns it | Good for |
 |---|---|---|---|
@@ -229,6 +229,7 @@ Choose the oscillator with **SEL** (A, B, C, D in turn) or the **SELECT** knob. 
 | **VOICE** | a pulse through two formants | the vowel: a, e, i, o, u | gurgling, talking, throat sounds |
 | **BITS** | a square (or a saw) crushed: fewer samples, fewer bits | the sample rate down | chiptune, aliasing, glitch |
 | **KEYS** | an electric piano playing a whole 7th chord in the scale from one note (root, third, fifth, seventh; or, on half its variants, a rootless voicing: third, fifth, seventh, ninth), struck and fading | its bark: mellow to bright | dusty lo-fi chords (SWAMP) |
+| **REESE** | two saws, one a little sharp and one a little flat, beating against each other (the Reese bass) | the detune: a slow throb (0) to a wide tear (100); low, a lush slow-moving saw | Reese basses, string leads, dub-techno chords |
 
 Cables can move any of them: an FM cable bends their pitch, PM pushes their phase, a SHAPE cable sweeps the SHAPE
 above at audio rate (a VOICE's vowel gurgling, a FOLD's folds shimmering), and a SYNC cable restarts them (PING,
@@ -245,7 +246,7 @@ fifth (so they stay in key); the inharmonic ones go mostly to hidden modulators,
 
 | Knob | Setting | Range |
 |---|---|---|
-| K1 | **OCTAVE** (also HOME held + its knob) | -2 to +2 |
+| K1 | **OCTAVE** (also HOME held + its knob) | -3 to +2 |
 | K2 | **GLIDE**: sliding from note to note | 0 (none) to 100 (about half a second) |
 | K3 | **PAN** | L50, C, R50 |
 | K4 | **LEVEL** (as at home) | 0 to 100 |
@@ -345,8 +346,9 @@ Each sequencer has a **modulation lane**: a value on every step, sliding from on
 | K3 | **LANE 2 TO** |
 | K4 | **LANE 2** |
 
-The destinations are the same as an LFO's (section 11): any oscillator's FM, PM, SHAPE or RING, the LOW-PASS,
-HIGH-PASS or RESONANCE, an oscillator's PAN or LEVEL. Into a pitch, a lane moves in the scale's notes. The roll sends
+The destinations are the same as an LFO's (section 11): any oscillator's SHAPE, RING or SYNC, the LOW-PASS,
+HIGH-PASS or RESONANCE, an oscillator's PAN or LEVEL. (Not the pitch: a slow pitch wobble only put things out of tune.
+For a gentle wobble, the CHORUS's VHS.) The roll sends
 each lane to one of its own sequencer's oscillators, mostly its SHAPE, or to the LOW-PASS: the timbre moving with the
 melody.
 
@@ -365,10 +367,10 @@ One envelope for the whole voice, opened by every note and every key (or, on PAI
 | K3 | **DECAY** (and the release) | 0 (15 ms) to 100 (about four seconds) |
 | K4 | **VOICES** | ONE, PAIRS |
 
-**VOICES.** **ONE**: all four oscillators through the one envelope and the one filter, as one tangled instrument (FIZZ
-and BLOOM roll this). **PAIRS**: each sequencer's two oscillators through an envelope, a filter and a FILTER ENV of
-their own, all set by these same knobs; each opened only by its own sequencer's notes, so the two ring out and overlap
-(SWAMP and TEMPLE roll this: the chords keep sounding under the lead). An oscillator neither sequencer plays goes with
+**VOICES.** **PAIRS** (every roll's): each sequencer's two oscillators through an envelope, a filter and a FILTER ENV
+of their own, all set by these same knobs; each opened only by its own sequencer's notes, so the two ring out and
+overlap (the chords keep sounding under the lead, the bass under the stabs). **ONE**: all four oscillators through the
+one envelope and the one filter, as one tangled instrument. An oscillator neither sequencer plays goes with
 the first's.
 
 - **ENV**: each note an attack, then a decay to silence, however long the note.
@@ -377,9 +379,11 @@ the first's.
 - **DRONE**: no attack and no release: the voice is always open, **playing or stopped**. The four oscillators and their
   cables sound all the time; notes and keys just move their pitch (and the FILTER ENV, below, shapes each one). The only
   fade is a short one when DRONE is first switched on. Stop with PLAY and it keeps sounding: play the keys over it.
-- **LEGATO**: as GATE, but a note that comes while the last one still sounds (held, or let go less than a sixteenth
-  ago) doesn't start again: no new attack and no new filter envelope, just the new pitch. Runs of notes flow as one
-  phrase; a rest starts the next one fresh.
+- **LEGATO**: a mono synth's legato. Each sequencer note is held two steps, so a note that comes while the last one is
+  still held ties on to it: no new attack, no new filter envelope, nothing struck again, the pitch **gliding** there
+  (about 50 ms, or slower if that oscillator's GLIDE is). Runs of notes flow as one gliding phrase; after a gap or a
+  rest, the next note starts fresh. On the keys: hold one, press another, and it glides there; let go of all of them
+  and it releases.
 
 MOOD lengthens ATTACK and DECAY either side of 12 o'clock (at 12, as set). Each note opens the envelope from wherever
 it is, never from silence with a jump, and a new note's loudness glides in rather than jumping, so nothing clicks.
@@ -431,27 +435,27 @@ shapes each note.
 
 | Knob | Setting | Range |
 |---|---|---|
-| K1 | **DRIVE**: saturation, of the kind EFFECTS 2 says | warmth to fuzz |
+| K1 | **CHORUS**: how much, of the kind EFFECTS 2 says | dry to lush |
 | K2 | **LO-FI**: tape, digital or both, as EFFECTS 2 says | grit to crunch |
-| K3 | **COMP**: a compressor squeezing the voice together | glue to pumping |
+| K3 | **COMP**: a compressor squeezing the voice together (its make-up automatic: turning it up never dips the level) | glue to pumping |
 | K4 | **WIDTH**: how far apart the oscillators' pans spread | mono to wide |
 
-They work on the whole voice, after the envelope. There is no reverb or echo: the garden stays dry and close, and sits
-in the same space as the drums. (Each oscillator has a DRIVE of its own too, on the OSCILLATOR page, before the mix:
-grit inside the patch, where the cables pick it up.)
+They work on the whole voice, after the envelope, in this order: LO-FI, CHORUS, COMP. There is no reverb or echo: the
+garden stays dry and close, and sits in the same space as the drums. (Each oscillator has a DRIVE of its own, on the
+OSCILLATOR page, before the mix: grit inside the patch, where the cables pick it up. The rolls leave it off on FIZZ
+and BLOOM.)
 
 ### EFFECTS 2 (FX again)
 
 ![EFFECTS 2](img/fx2.png)
 
-Each effect's character, swept: the amounts stay on EFFECTS. Every one blends smoothly as you turn, so you can stop
-anywhere between.
+Each effect's character: the amounts stay on EFFECTS. Every change glides, never a click.
 
 | Knob | Setting | Sweeps |
 |---|---|---|
-| K1 | **DRIVE**: the kind of saturation | TAPE (soft, uneven: warm) → TUBE (fatter, rounder) → FOLD (a wavefolder: the wave folding back on itself, glassy and metallic) → FUZZ (squared off, buzzing) |
+| K1 | **CHORUS**: the kind of chorus | JUNO I (one voice a side, slow, the sides opposite: a Juno's I) → JUNO II (quicker and deeper) → ENSEMBLE (three voices a side, a slow sweep and a quick shimmer: string-machine lush) → WARBLE (one slow, deep, drifting voice: seasick) → **VHS** (mostly the wobbling copy, both sides together: a gentle tape-like pitch drift, about 10 cents, slow and wandering, with a little flutter) |
 | K2 | **LO-FI**: the kind of lo-fi | TAPE (wow and flutter: the pitch wobbling slowly and quickly, the top softened, a little squeeze) → BOTH → DIGITAL (fewer samples and fewer bits: crunch and aliasing) |
-| K3 | **COMP**: the compressor's speed | GLUE (slow, gentle, holding it together) → MEDIUM → PUMP (fast and deeper: the voice breathing) |
+| K3 | **COMP**: the compressor's mode | GLUE (10 ms attack, ~350 ms release, 2:1: clean, holding it together) → SP-404 (fast and squashed hard into tape saturation, its top softened: loud, dusty, crunchy) → FOLD (into a wavefolder: metallic) |
 | K4 | **PANNING**: where the oscillators sit | SPREAD → BLEND → AS SET → MOVE |
 
 **PANNING:**
@@ -463,7 +467,10 @@ anywhere between.
   glides there: a gentle drift just past the middle, quick wide jumps at the top.
 - In between, it blends. WIDTH (EFFECTS) still scales all of it.
 
-Patches from before v0.3 come in with TAPE drive, DIGITAL lo-fi, MEDIUM comp and AS SET: as they always sounded.
+COMP's level is matched as it plays: turning it up, or changing its mode, changes the character, never the volume.
+
+Patches from before v0.6 come in with the chorus off (JUNO I), their lo-fi as it was, COMP on GLUE and PANNING as it
+was. (DRIVE on EFFECTS became CHORUS in v0.6.)
 
 ## 11. LFO: the matrix, the LFOs and MOTION
 
@@ -475,14 +482,21 @@ The matrix shows the patch: the four oscillators round the filter (**F**), each 
 its source's colour, brighter as it bites; a cable into its own oscillator is a small loop above it. Each oscillator's
 circle is ringed by its wave and swells as it sounds; a hidden one is dim. The chosen slot is drawn white.
 
-The matrix has **twelve slots**: six cables and six LFOs. Choose one with **K1 (SLOT)** or the **SELECT** knob.
+The matrix has **fourteen slots**: six cables, six LFOs and the two sequencers' **lanes**. Choose one with **K1 (SLOT)** or
+the **SELECT** knob.
 
-| Knob | A cable (slots 1 to 6) | An LFO (slots 7 to 12) |
+| Knob | A cable (slots 1 to 6) | An LFO (slots 7 to 12) | A lane (13, 14) |
 |---|---|---|
-| K1 **SLOT** | CABLE 1 to CABLE 6 | LFO 1 to LFO 6 |
-| K2 **FROM** | OFF, or the oscillator it carries: A, B, C, D | its shape |
-| K3 **TO** | another oscillator's input, or its own, or a cutoff | any destination |
-| K4 **AMOUNT** | how deep, 0 to 100 | its depth, 0 to 100 |
+| K1 **SLOT** | CABLE 1 to CABLE 6 | LFO 1 to LFO 6 | LANE 1, LANE 2 |
+| K2 **FROM** | OFF, or the oscillator it carries: A, B, C, D | its shape (SEQ 1 or SEQ 2: a sequencer's melody) | SEQ 1 or SEQ 2 (its lane: a value on every step) |
+| K3 **TO** | another oscillator's input, or its own, or a cutoff | any destination | any destination |
+| K4 **AMOUNT** | how deep, 0 to 100 | its depth, 0 to 100 | how much, 0 to 100 (0: off) |
+
+![A lane's slot](img/matrix_lane.png)
+
+So a sequencer can be a source two ways: its **lane** (LANE 1, 2: the values written on its steps, sliding from one to
+the next) or its **melody** (an LFO on the SEQ 1 or SEQ 2 shape: low notes low, high notes high). The lanes are the same
+as on SEQ's LANES page.
 
 ![An LFO's slot](img/matrix_lfo.png)
 
@@ -502,12 +516,12 @@ A cable into **its own** oscillator is feedback (an FM or PM into itself: a sine
 depth is held back so it can't run away. **TANGLE** (MOTION, below) scales every cable together and makes
 their depths wander, tangling and untangling by themselves.
 
-**An LFO's destinations** (TO): any oscillator's **FM**, **PM**, **SHAPE**, **RING** or **SYNC**, the **LOW-PASS**,
-**HIGH-PASS** or **RESONANCE**, any oscillator's **PAN** or **LEVEL**. What each does:
+**An LFO's destinations** (TO): any oscillator's **SHAPE**, **RING** or **SYNC**, the **LOW-PASS**, **HIGH-PASS** or
+**RESONANCE**, any oscillator's **PAN** or **LEVEL**. (Not the pitch, from v0.6: a wobbling pitch only put things out
+of tune; an old patch's LFO there now does nothing. For a gentle drift, the CHORUS's VHS.) What each does:
 
 | Destination | An LFO there |
 |---|---|
-| FM or PM (a pitch) | RANDOM and SQUARE move it in the scale's notes (up to seven either way): melodies; the smooth shapes drift it a little; at audio rates (20 Hz and up) a growl up to three semitones |
 | SHAPE | sweeps the timbre, half its range either way |
 | RING | dips its level: tremolo |
 | SYNC | each rising edge strikes it again: an LFO playing rhythms on PING, BUBBLE, STRING |
@@ -531,13 +545,13 @@ value each cycle, held), **SMOOTH** (random wander: a new random value each cycl
 **SEQ 2**: a sequencer as a source. The rolls favour RANDOM and SMOOTH.
 
 **SEQ 1 and SEQ 2** follow that sequencer's melody: low notes low, high notes high, a new value with each of its notes
-(its RATE shows ITS NOTES). Into an oscillator's pitch (FM or PM) it steps in the scale's notes: one sequencer playing
-another oscillator's melody, transposed. Into anything else (a SHAPE, the LOW-PASS, a PAN, a LEVEL) it slides there over
-about 10 ms, so it never clicks: the timbre, the filter or the stereo moving with the tune.
+(its RATE shows ITS NOTES). It slides there over about 10 ms, so it never clicks: the timbre, the filter or the stereo
+moving with the tune.
 
 **The twenty rates:** tied to the tempo, **4 BARS, 2 BARS, 1 BAR, 1/2, 1/4, 1/8, 1/16, 1/4T, 1/8T, 1/16T** (in
 phase with the bars, and with Expectation Reality when they share a clock); or free, **0.05, 0.1, 0.25, 0.6, 1.5, 4,
-9, 20, 45 and 110 Hz**, the last few at audio rates, for chaos.
+9, 20, 45 and 110 Hz**, the last few at audio rates, for chaos. (The rolls keep FIZZ's and BLOOM's LFOs at an eighth
+note or 4 Hz and slower: faster, on a level or a timbre, it turns into a buzz.)
 
 ### MOTION (LFO three times)
 
@@ -584,7 +598,7 @@ of seconds. Never all of them out at once; at 0 they all come back as set. (Hidd
 
 **DRIFT.** The ambient mixer, as After Images' is. Turned up, the four oscillators slowly fade in and out (each at its
 own pace, so they never move together, and never all away at once), wander round the stereo, and their timbres morph;
-the filter breathes, and the effects' amounts (DRIVE, LO-FI, COMP) morph too. The sound never quite settles. At 0
+the filter breathes, and the effects' amounts (CHORUS, LO-FI, COMP) morph too. The sound never quite settles. At 0
 everything stays as you set it. (What DRIFT did before v0.3 has moved: the cables tangling to TANGLE, the pitches
 wobbling and the timing loosening to CHAOS.)
 
@@ -596,17 +610,18 @@ What REC deals. Each is made to sit with one of Expectation Reality's, at its te
 
 | Personality | With | BPM | It deals |
 |---|---|---|---|
-| **FIZZ** | BRAINDANCE | 140 | FM, SYNC, BITS, PING, sines and folds; GLITCH, RATCHET, TURING, PROB, LIFE and MUTANT; quick 1/16 and 1/32 steps on odd lengths; three to six cables, FM and PM mostly; random LFOs, fast ones too; short notes |
-| **BLOOM** | FLOORS | 130 | ANALOG squelch, FM, FOLD, PING and SUB; ACID, EUCLID, ARP and TURING; the first sequencer holding the bar (16 or 8 steps), the second on an odd length against it; three to five cables, into SHAPE and the filter; slow sweeping LFOs; SQUELCH and RESO up |
+| **FIZZ** | BRAINDANCE | 140 | Warp-style braindance. The first sequencer a **long lead** (20 to 32 steps, sixteenths mostly) as a MELODY, an ARP, an ACID line or a MUTANT fragment, on one of four classic sounds: an **SH-101** (a saw or square with its sub, the filter squelching: acid), a **Juno** (pulses, PWM or REESE strings, through its chorus), a **DX** bell or e-piano, or the old FIZZ's glitches. The second a **bass** on a length against it: a **DX "Lately"** FM bass, a **REESE** or an SH-101 square, a sub an octave under each. Two to four cables, into the timbres and the filter; LFOs no faster than an eighth; GLUE; a chorus always; LOW CUT 20 Hz |
+| **BLOOM** | FLOORS | 130 | techno, round, not acid. The first sequencer a deep **bassline** (a SUB, a dark FM bass or a REESE, with a saw under it: EUCLID, TURING, MARKOV or PHASE, sixteenths or eighths, on 16, 14, 12 or 10 steps); the second, on a length that never lines up with it (**polymetric**), either **dub-techno stabs** (two oscillators a third or a fifth apart: FM, saws, folds or REESE) or a hypnotic **plucked line** (PING or STRING). Little resonance or squelch; one to three cables, into the timbres and the filter; GATE; GLUE; a chorus always; LOW CUT 20 Hz |
 | **TEMPLE** | CLOUDS | 65 | slow, harmonious, meditative drones: always **DRONE**, VOICES **PAIRS**; sines, gentle folds, soft FM and vowels (a string, a ping or KEYS now and then; one roll in ten a quiet breath of noise an octave down); both sequencers **FALL** on the home chord's notes, quarter-note steps on long loops; the filter envelope swelling each note in over half a second to a few seconds; no pitch movement (no glides, no LFO or lane on a pitch), smooth LFOs only, half of them off; consonant scales; harmonic ratios only, no ring or sync; clean |
-| **SWAMP** | IMPLODE | 85 | lo-fi hip hop, VOICES **PAIRS**, GATE or LEGATO, two ways: **KEYS** (the first sequencer's CHORDS on KEYS over a SUB bass, LOW CUT 90 Hz; the second a Moog-ish saw lead with a little glide, a second saw or a bell above it) or **two-note chords** (no KEYS: the CHORDS and a slow melody each on HARMONY, a soft FM electric piano or sines, warm saws, vowels or sines); minor or dorian; heavily swung; tape lo-fi, a warm tape drive, glue compression; slow, gentle LFOs |
+| **SWAMP** | IMPLODE | 85 | lo-fi hip hop, VOICES **PAIRS**, GATE or LEGATO. The first sequencer the chords: CHORDS on **KEYS** (a 7th chord from each note) or **two-note chords** (HARMONY on a soft FM electric piano, sines or folds). The second, two rolls in three, a **bassline** (a SUB and a dark saw an octave down, root, third and fifth in eighths: EUCLID, MARKOV, DRUNK or MELODY, LOW CUT 90 Hz), otherwise a melody above (a Moog-ish saw lead with a little glide, or warm saws or vowels in two-note chords). Minor or dorian; heavily swung; tape lo-fi, a warm tape drive, glue compression; slow, gentle LFOs, never on a pitch |
 
 Choosing a personality changes what the **next** REC deals; the patch playing stays. Stopped, it brings its tempo.
 
 Whatever the personality, every roll starts **gentle**, for you to push:
 
-- **Each oscillator its own octave**: -1, 0, +1 and +2 shared out between the four, so they layer across the registers
-  (the lowest to a hidden modulator when there is one, keeping the drums' low end clear).
+- **The octaves**: on TEMPLE -1, 0, 0 and +1 shared out between the four, so they layer without going shrill (the
+  lowest to a hidden modulator when there is one). FIZZ, BLOOM and SWAMP set their own by role: the bass an octave
+  down, its sub an octave under that, the lead or chords around the middle.
 - **The cables at 10 or under** (out of 100): you hear them colour the sound rather than bury it in noise. Turn one up
   on the MATRIX page, or all of them with TANGLE (MOTION).
 - **The sequencers sparse**: DENSITY 10 to 25, so ACTIVITY (GLO) has room to fill them up. DENSITY goes to 100 by hand.
@@ -709,15 +724,21 @@ stopped, at once. The popup shows its name, key, scale and how many cables it ha
 
 | Press | What's new | What's kept |
 |---|---|---|
-| **REC** | everything: the oscillators, the envelope and filter, the cables, the LFOs, the sequencers, the effects, the swing, the key and scale (unless following a clock), the palette | the macros, MOTION, the tempo |
+| **REC** | everything: the oscillators, the envelope and filter, the cables, the LFOs, the sequencers, the effects, the swing, the key and scale (round the circle of fifths: below), the palette | the macros, MOTION, the tempo |
 | **REC held** (about a second) | the sequencers: their types, lengths, rates, densities, which oscillators they play, their voicings, ranges, roots and lanes; the swing | the instrument, the key and scale, the effects |
 | **SEL held + REC** | the instrument: the oscillators' types, shapes, ratios, octaves, drives, levels and pans, the envelope and filter, the cables and LFOs | the sequencers, the key and scale, the effects |
 | **HOME held + REC** | the cables (how many, from where to where, how deep) and where the LFOs go and how deep | everything else, the LFOs' shapes and rates too |
 
 Every roll chains the oscillators so they interact: one into the next one's pitch (FM or PM), often back again (a
 loop), across into a third, the rest at random; how many depends on the personality, each dealt gently (at most 10:
-turn them up by hand or with TANGLE). A noise oscillator never goes
+turn them up by hand or with TANGLE). On FIZZ and BLOOM the cables only move the timbres (SHAPE) and the filter: one
+oscillator bending another's pitch, level or sync between unrelated notes only made a grinding buzz. A noise oscillator never goes
 into a pitch or a level (it would wash the notes away), only into a timbre or a cutoff.
+
+**The key leads on.** Each REC moves the key round the circle of fifths from the last, as After Images' pieces do: up a
+fifth 35% of the time, down a fifth 30% (mostly the same scale: one sharp or flat away), to the relative major or minor
+15%, the same root in another mode 20%; the scales always the personality's. So a run of RECs plays like one record
+moving through related keys. (Following a clock, REC keeps the key, so it stays with whatever it's following.)
 
 **HOME held + OCT- / OCT+** goes back and forward through the last twelve patches REC replaced, at the next two-bar
 line.
@@ -761,12 +782,16 @@ on.
   plays (at once when stopped).
 - The header's name shows a **star** when you've changed the patch since saving it.
 - **EVOLVE's rewrites are kept**: a saved patch comes back exactly as it had become.
-- **Your settings and the patch playing are kept by themselves** once you stop with PLAY: after a few seconds of
-  silence. Writing to the FM-1's memory interrupts the sound for a moment, so it never does it while playing (SAVE
-  while playing fades out for a moment, saves, and comes back).
+- **Your settings and the patch playing are kept by themselves** once you stop (with PLAY, or the clock you follow
+  stopping): once the tails have died away (or after 6 seconds) and the keys have been still for 8. Writing to the
+  FM-1's memory interrupts the sound for a moment, so it never does it while playing, and fades the sound out first
+  and back after (a note played during the fade calls it off). SAVE while playing fades out for a moment, saves, and
+  comes back. On **DRONE**, which keeps sounding while stopped, it waits until nothing has been touched for 20
+  seconds, then dips slowly: about a second down and a second back, a breath rather than a cut.
 - **Updates keep everything**: your saved patches and settings survive every update. Patches saved before v0.3 come
   in sounding as they did: their FILTER ENV following the envelope's ATTACK and DECAY, KEY at 50, the effects TAPE
-  drive, DIGITAL lo-fi, MEDIUM comp, PANNING AS SET, and MOOD at 12 o'clock (its meaning changed in v0.3).
+  drive, DIGITAL lo-fi, MEDIUM comp, PANNING AS SET, and MOOD at 12 o'clock (its meaning changed in v0.3). From v0.6
+  EFFECTS' DRIVE is CHORUS: an older patch comes in with it off.
 
 ## 17. Playing with Expectation Reality
 
@@ -811,7 +836,7 @@ with CLOUDS (65), **SWAMP** with IMPLODE (85).
 | Notes on OUT CH + 1 (2) | | sequencer 1's notes |
 | Notes on OUT CH + 2 (3) | | sequencer 2's notes |
 | CC 20, 21, 22, 23 | MOOD, ACTIVITY, EVOLVE, DRIFT | |
-| CC 24, 25, 26, 27 | DRIVE, LO-FI, COMP, LOW PASS | |
+| CC 24, 25, 26, 27 | CHORUS, LO-FI, COMP, LOW PASS | |
 | CC 28, 29, 30, 31 | LINK, TANGLE, FLOW, CHAOS | |
 
 The CCs work on any channel, with CC IN on. Notes in don't play the voice yet: use the keys.
@@ -835,8 +860,8 @@ Wild doesn't mean unusable. Bubble Gardens keeps itself in hand:
 - **A balanced mix.** Every type is matched in loudness, and each roll's levels are dealt as measured against pink
   noise and each other over eighty rolls: no oscillator buries the others (the struck ones, dying away, dealt louder;
   under a drone the held ones quieter). And the balance: the mix's lows (125-500 Hz) and highs (1-4 kHz) are weighed
-  over a few seconds and the whole tilted round 700 Hz toward a pink balance, up to 9 dB, slowly: a dark roll lifted, a
-  harsh one calmed, each still itself.
+  over a few seconds and the whole tilted round 700 Hz toward a balance a little darker than pink, slowly: a harsh roll
+  calmed by up to 9 dB, a dull one lifted by no more than 3, each still itself.
 - **The processor.** The four oscillators, their cables and the filter run on one of the FM-1's two cores, the
   effects on the other. Tap HOME at home to see the load and whether anything dropped.
 

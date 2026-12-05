@@ -3,8 +3,8 @@
 #include "patch.h"
 
 const char *const SRC_NAME[NSRC] = { "A", "B", "C", "D" };
-const char *const TYPE_NAME[NUM_TYPES] = { "ANALOG", "SINE", "FOLD", "FM", "SYNC", "NOISE", "STRING", "PING", "SUB", "BUBBLE", "VOICE", "BITS", "KEYS" };
-const char *const TYPE_SHORT[NUM_TYPES] = { "ANLG", "SINE", "FOLD", "FM", "SYNC", "NOIS", "STRG", "PING", "SUB", "BUBL", "VOX", "BITS", "KEYS" };
+const char *const TYPE_NAME[NUM_TYPES] = { "ANALOG", "SINE", "FOLD", "FM", "SYNC", "NOISE", "STRING", "PING", "SUB", "BUBBLE", "VOICE", "BITS", "KEYS", "REESE" };
+const char *const TYPE_SHORT[NUM_TYPES] = { "ANLG", "SINE", "FOLD", "FM", "SYNC", "NOIS", "STRG", "PING", "SUB", "BUBL", "VOX", "BITS", "KEYS", "REES" };
 const char *const KIND_NAME[NKINDS] = { "FM", "PM", "SHAPE", "RING", "SYNC" };
 const char *const VCA_NAME[NUM_VCA] = { "ENV", "GATE", "DRONE", "LEGATO" };
 const char *const RATIO_NAME[NUM_RATIOS] = { "1:1", "2:1", "3:1", "4:1", "1:2", "3:2", "4:3", "5:4", "7:4", "1.41", "2.76", "3.53" };
@@ -15,6 +15,8 @@ const char *const LRATE_NAME[NUM_LRATES] = { "4 BARS", "2 BARS", "1 BAR", "1/2",
                                              "0.05 HZ", "0.1 HZ", "0.25 HZ", "0.6 HZ", "1.5 HZ", "4 HZ", "9 HZ", "20 HZ", "45 HZ", "110 HZ" };
 const float LRATE_VAL[NUM_LRATES] = { 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 0.666667f, 0.333333f, 0.166667f,
                                       0.05f, 0.1f, 0.25f, 0.6f, 1.5f, 4.0f, 9.0f, 20.0f, 45.0f, 110.0f };
+const char *const CHORUS_NAME[NUM_CHORUS] = { "JUNO I", "JUNO II", "ENSEMBLE", "WARBLE", "VHS" };
+const char *const CMODE_NAME[NUM_CMODES] = { "GLUE", "SP-404", "FOLD" };
 const char *const PERS_NAME[NUM_PERS] = { "FIZZ", "BLOOM", "TEMPLE", "SWAMP" };
 const uint8_t PERS_TEMPO[NUM_PERS] = { 140, 130, 65, 85 };
 int patch_cab_max = 10;   /* (Expectation Reality's: BRAINDANCE, FLOORS, CLOUDS, IMPLODE) */
@@ -63,31 +65,34 @@ typedef struct {
 
 /*                         types: ANLG SINE FOLD FM SYNC NOIS STRG PING SUB BUBL VOX BITS */
 static const Prof PROF[NUM_PERS] = {
-    {   /* FIZZ, beside BRAINDANCE: chirps, blips and glitches, quick and tangled */
+    {   /* FIZZ, beside BRAINDANCE: a long acid or classic-synth lead over a DX, Reese or SH-101 bass, tangled (its roles:
+         * fizz_seqs, fizz_instrument) */
         { 3, 4, 3, 7, 4, 1, 2, 3, 1, 2, 2, 3, 0 }, { 2, 4, 1, 3, 1, 1, 0, 0, 2, 0, 0, 1, 0 },
         /* gens: EUC TUR MRK LOR BNC ORB LIF CHM PHS DRK MEL ACD ARP PRB RAT GLT MUT */
         { 2, 4, 1, 2, 2, 1, 3, 0, 1, 1, 0, 1, 1, 3, 4, 5, 3 },
         /* rates: 1/4 1/4T 1/8 3/16 1/8T 1/16 1/16T 1/32 */
         { 0, 0, 1, 2, 1, 5, 2, 2 },
-        3, 6, { 4, 4, 3, 2, 3, 2 },
+        2, 4, { 0, 1, 5, 5, 0, 1 },             /* (fewer, gentler: the timbres and the filter, little FM: not crunchy) */
         /* lrates: tied 4B 2B 1B 1/2 1/4 1/8 1/16 1/4T 1/8T 1/16T; free .05 .1 .25 .6 1.5 4 9 20 45 110 */
-        { 0, 0, 1, 1, 2, 2, 3, 1, 1, 2, 0, 0, 0, 1, 1, 2, 2, 2, 2, 2 },
-        { 1, 0, 0, 1, 1, 6, 5, 1, 1 },
-        15, 50, 10, { 7, 3, 1, 1 }, { 5, 2, 3, 1, 2, 1 },
+        { 0, 0, 1, 2, 2, 3, 0, 1, 0, 0, 0, 0, 1, 1, 2, 2, 0, 0, 0, 0 },   /* (nothing faster than an eighth or 4 Hz: a fast LFO
+                                                  * on a level or a timbre is a buzz, a cheap grit) */
+        { 2, 1, 0, 0, 0, 2, 6, 1, 1 },          /* (smooth mostly, a few stepped) */
+        38, 70, 10, { 7, 3, 1, 1 }, { 5, 2, 3, 1, 2, 1 },   /* (DECAY: longer tails, the owner's) */
         /* scales: MIN DOR PHR MAJ LYD MINP MAJP WHL HARM HIRA SUS HEX */
         { 2, 2, 3, 0, 1, 2, 0, 2, 1, 1, 0, 1 },
         10, 45, 0, 14, 45, 5, 16, 55, 80, 75, 7,
         { 20, 50, 0, 40, 30, 60, 40, 60 } },
-    {   /* BLOOM, beside FLOORS: acid squelch and filter pings, hypnotic lines on odd lengths */
+    {   /* BLOOM, beside FLOORS: techno, a deep bassline and stabs or a plucked line on lengths against it (its roles:
+         * bloom_seqs, bloom_instrument); round, not acid */
         { 6, 2, 4, 5, 3, 1, 1, 3, 3, 1, 2, 1, 1 }, { 3, 4, 1, 2, 1, 1, 0, 0, 2, 0, 0, 1, 0 },
         { 5, 4, 0, 0, 0, 0, 1, 0, 2, 0, 0, 6, 4, 1, 1, 0, 2 },
         { 0, 0, 2, 3, 0, 7, 1, 1 },
-        3, 5, { 3, 3, 4, 4, 2, 2 },
+        1, 3, { 0, 0, 5, 5, 0, 0 },             /* (the timbres and the filter only: a clean tone) */
         { 3, 3, 3, 2, 2, 1, 1, 0, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0 },
         { 2, 1, 1, 1, 1, 4, 5, 2, 1 },
-        20, 55, 6, { 5, 5, 1, 4 }, { 5, 1, 3, 2, 2, 1 },
+        42, 75, 6, { 5, 5, 1, 4 }, { 5, 1, 3, 2, 2, 1 },   /* (DECAY: longer tails, the owner's) */
         { 4, 3, 3, 0, 0, 2, 0, 0, 1, 0, 0, 1 },
-        15, 50, 0, 6, 40, 5, 16, 70, 85, 95, 7,
+        5, 30, 0, 6, 40, 5, 16, 70, 45, 30, 7,
         { 25, 55, 0, 15, 40, 70, 35, 55 } },
     {   /* TEMPLE, beside CLOUDS: always a DRONE (the voice open, the filter envelope swelling each note): slow merging
          * drones, a few long notes falling, now and then a bell; gentle cables */
@@ -198,7 +203,9 @@ static void deal_cables(Patch *p, Rng *r)
 static void deal_lfos(Patch *p, Rng *r, int shapes_too)
 {
     const Prof *pf = prof_of(p);
-    static const uint8_t W[10] = { 2, 1, 6, 2, 1, 6, 2, 2, 3, 2 };   /* FM PM SHAPE RING SYNC  LOW-PASS HIGH-PASS RESO  PAN LEVEL */
+    static const uint8_t W0[10] = { 0, 0, 6, 2, 1, 6, 2, 2, 3, 2 }, WC[10] = { 0, 0, 6, 0, 0, 7, 1, 2, 3, 1 };   /* (FIZZ, BLOOM: no
+                                                  * ring or sync from an LFO, fewer levels: a clean tone) */
+    const uint8_t *W = p->pers == PERS_FIZZ || p->pers == PERS_BLOOM ? WC : W0;   /* (never the pitch: the owner's, out of tune) FM PM SHAPE RING SYNC  LOW-PASS HIGH-PASS RESO  PAN LEVEL */
     for (int i = 0; i < NLFO; i++) {
         LfoP *l = &p->l[i];
         if (shapes_too) { l->shape = (uint8_t)pick(r, pf->lshapes, NUM_LSHAPES); l->rate = (uint8_t)pick(r, pf->lrates, NUM_LRATES); }
@@ -206,7 +213,8 @@ static void deal_lfos(Patch *p, Rng *r, int shapes_too)
         for (int g = 0; g < 16; g++) {
             int s = rng_int(r, NSRC), k = pick(r, W, 10);
             if (hidden(p, s) && k >= 8) continue;
-            if (p->pers == PERS_TEMPLE && (k == K_FM || k == K_PM || k == K_SYNC)) continue;   /* (TEMPLE: never the pitch) */
+            if ((p->pers == PERS_TEMPLE || p->pers == PERS_SWAMP) && (k == K_FM || k == K_PM || k == K_SYNC)) continue;   /* (TEMPLE,
+                                                  * SWAMP: never the pitch: the drones still, the bass and chords steady) */
             to = k < NKINDS ? s * NKINDS + k : k == 5 ? DST_LP : k == 6 ? DST_HP : k == 7 ? DST_RESO : k == 8 ? DST_PAN + s : DST_LEVEL + s;
             int taken = 0; for (int j = 0; j < i; j++) taken |= p->l[j].to == to;
             if (!taken) break;
@@ -251,7 +259,7 @@ static void deal_voice(Patch *p, Rng *r)
 {
     const Prof *pf = prof_of(p);
     p->vca = (uint8_t)pick(r, pf->vca, NUM_VCA);
-    p->vmode = (uint8_t)(p->pers == PERS_SWAMP || p->pers == PERS_TEMPLE ? VM_PAIRS : VM_ONE);   /* (FIZZ, BLOOM: one tangled
+    p->vmode = VM_PAIRS;                         /* (every personality PAIRS: the owner's; ONE by hand for one tangled
                                                   * voice; SWAMP, TEMPLE: each sequencer's notes ringing out over the other's) */
     p->attack = (uint8_t)rr(r, 0, pf->att_hi);
     p->decay = (uint8_t)rr(r, pf->dec_lo, pf->dec_hi);
@@ -276,10 +284,10 @@ static void deal_instrument(Patch *p, Rng *r)
         nmod += m;
         deal_source(p, r, s, m);
     }
-    /* each its own octave: -1, 0, +1, +2 shared out (its own dice, so nothing else dealt moves), the lowest to a hidden
+    /* the octaves: -1, 0, 0, +1 shared out (its own dice, so nothing else dealt moves), the lowest to a hidden
      * modulator when there is one (heard, a sub-octave is the drums' ground), never a SUB's (an octave down already) */
     {   Rng o; rng_seed(&o, p->seed ^ 0x0C7A7Eu);
-        int8_t oc[NSRC] = { -1, 0, 1, 2 };
+        int8_t oc[NSRC] = { -1, 0, 0, 1 };      /* (none two up: the owner's ear, lower and darker) */
         for (int i = NSRC - 1; i > 0; i--) { int j = rng_int(&o, i + 1); int8_t t = oc[i]; oc[i] = oc[j]; oc[j] = t; }
         for (int s = 0; s < NSRC; s++) if (hidden(p, s)) for (int k = 0; k < NSRC; k++) if (oc[k] == -1) { int8_t t = oc[s]; oc[s] = oc[k]; oc[k] = t; }
         for (int s = 0; s < NSRC; s++) if (p->s[s].type == T_SUB && !hidden(p, s) && oc[s] < 0) {   /* (a heard SUB) */
@@ -345,7 +353,7 @@ static void deal_patterns(Patch *p, Rng *r)
         q->root = (uint8_t)(i == 0 ? 0 : rr(r, 2, 4) + (pf->root2 > 8 ? sn / 2 : 0));   /* (the second pair close above the
                                                   * first, a third to a fifth: the two layered, not apart) */
         (void)sn;
-        static const uint8_t LW[8] = { 1, 1, 6, 1, 0, 6, 2, 1 };   /* FM PM SHAPE RING SYNC  LOW-PASS  PAN LEVEL */
+        static const uint8_t LW[8] = { 0, 0, 6, 1, 0, 6, 2, 1 };   /* (never the pitch) */   /* FM PM SHAPE RING SYNC  LOW-PASS  PAN LEVEL */
         int s = q->to[rng_int(r, 2)], k = pick(r, LW, 8);
         q->lane_to = (uint8_t)(k < NKINDS ? s * NKINDS + k : k == 5 ? DST_LP : k == 6 ? DST_PAN + s : DST_LEVEL + s);
         q->lane_amt = (uint8_t)(rng_chance(r, 0.8f) ? rr(r, 20, 70) : 0);
@@ -364,30 +372,59 @@ static void deal_patterns(Patch *p, Rng *r)
 static void deal_fx(Patch *p, Rng *r)
 {
     const Prof *pf = prof_of(p);
-    p->drive = (uint8_t)rr(r, pf->fx[0], pf->fx[1]);
+    (void)rr(r, pf->fx[0], pf->fx[1]);         /* (the old DRIVE's dice, kept so nothing else dealt moves) */
     p->lofi = (uint8_t)(rng_chance(r, 0.6f) ? rr(r, pf->fx[2], pf->fx[3]) : 0);
     p->comp = (uint8_t)rr(r, pf->fx[4], pf->fx[5]);
     p->swing = (uint8_t)rr(r, pf->swing_lo, pf->swing_hi);
     /* the effects' characters (their own dice, so nothing else dealt moves) */
     Rng f; rng_seed(&f, p->seed ^ 0xFC7A5u);
-    p->drvtype = (uint8_t)rr(&f, 0, 100);
+    /* CHORUS (Patch.drive its amount, drvtype its type) and COMP's mode, by personality: FIZZ now and then a chorus, its
+     * COMP often FOLD; BLOOM JUNO, SP-404 or GLUE; TEMPLE ENSEMBLE or WARBLE, lush, GLUE; SWAMP JUNO or WARBLE, SP-404 */
+    static const uint8_t CHW[NUM_PERS][NUM_CHORUS] = { { 3, 3, 1, 1, 1 }, { 4, 3, 2, 1, 1 }, { 0, 1, 5, 3, 2 }, { 2, 1, 1, 3, 5 } };
+    static const uint8_t CMW[NUM_PERS][NUM_CMODES] = { { 1, 0, 0 }, { 1, 0, 0 }, { 1, 0, 0 }, { 1, 4, 0 } };   /* (FIZZ, BLOOM, TEMPLE: GLUE,
+                                                  * clean; SP-404's saturation SWAMP's dust only) */
+    static const uint8_t CHA[NUM_PERS][2] = { { 20, 45 }, { 20, 45 }, { 20, 45 }, { 15, 40 } };   /* (FIZZ, BLOOM: a chorus always: richer) */
+    int pe = p->pers % NUM_PERS;
+    p->drvtype = (uint8_t)pick(&f, CHW[pe], NUM_CHORUS);
+    if (pe == PERS_FIZZ) (void)rng_chance(&f, 0.25f);   /* (the old dice, kept: nothing else dealt moves) */
+    p->drive = (uint8_t)rr(&f, CHA[pe][0], CHA[pe][1]);
     p->lofitype = (uint8_t)rr(&f, 0, 100);
-    p->cmptype = (uint8_t)rr(&f, 20, 80);
-    if (p->pers == PERS_TEMPLE) { p->lofi = 0; p->drive = (uint8_t)rr(&f, 0, 15); p->drvtype = (uint8_t)rr(&f, 0, 30); }   /* (TEMPLE: clean,
-                                                  * warm) */
-    if (p->pers == PERS_SWAMP) {                 /* (SWAMP: dusty: tape lo-fi worn in, a warm tape-to-tube drive, glued, swung) */
+    p->cmptype = (uint8_t)pick(&f, CMW[pe], NUM_CMODES);
+    if (p->pers == PERS_TEMPLE) p->lofi = 0;     /* (TEMPLE: clean) */
+    if (p->pers == PERS_SWAMP) {                 /* (SWAMP: dusty: tape lo-fi worn in, squashed, swung) */
         p->lofi = (uint8_t)rr(&f, 20, 40); p->lofitype = (uint8_t)rr(&f, 0, 22);
-        p->drive = (uint8_t)rr(&f, 6, 20); p->drvtype = (uint8_t)rr(&f, 0, 15);   /* (warm tape, never harsh: the owner's) */
-        p->comp = (uint8_t)rr(&f, 25, 45); p->cmptype = (uint8_t)rr(&f, 10, 40);
+        p->comp = (uint8_t)rr(&f, 25, 50);
         p->swing = (uint8_t)rr(&f, 45, 70);
     }
     p->panning = (uint8_t)(rng_chance(&f, 0.5f) ? 50 : rng_chance(&f, 0.4f) ? rr(&f, 0, 30) : rr(&f, 60, 85));
 }
 
+/* the next key, from the last one's round the circle of fifths (as After Images' pieces), so each REC leads on from the
+ * one before: up a fifth 35 %, down a fifth 30 % (the same scale mostly: one sharp or flat away), the relative major or
+ * minor 15 %, the same root in another mode 20 %; the scales always the personality's */
+static const uint8_t SC_MINOR[NUM_SCALES] = { 1, 1, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0 };
+static int deal_scale_of(Rng *r, const Prof *pf, int fam, int not)   /* (fam: 1 minor, 0 major, -1 either) */
+{
+    uint8_t w[NUM_SCALES]; int any = 0;
+    for (int i = 0; i < NUM_SCALES; i++) { w[i] = (fam < 0 || SC_MINOR[i] == fam) && i != not ? pf->scales[i] : 0; any += w[i]; }
+    if (!any) for (int i = 0; i < NUM_SCALES; i++) { w[i] = i != not ? pf->scales[i] : 0; any += w[i]; }
+    return any ? pick(r, w, NUM_SCALES) : pick(r, pf->scales, NUM_SCALES);
+}
+
 static void deal_key(Patch *p, Rng *r)
 {
-    p->scale = (uint8_t)pick(r, prof_of(p)->scales, NUM_SCALES);
-    p->key = (uint8_t)rng_int(r, 12);
+    const Prof *pf = prof_of(p);
+    int key = p->key % 12, sc = p->scale % NUM_SCALES, x = rng_int(r, 100), minor = SC_MINOR[sc];
+    if (x < 65) {
+        p->key = (uint8_t)((key + (x < 35 ? 7 : 5)) % 12);
+        p->scale = (uint8_t)(rng_chance(r, 0.65f) && pf->scales[sc] ? sc : deal_scale_of(r, pf, -1, -1));
+    } else if (x < 80) {                         /* (relative: a minor's major a minor third up, a major's minor below) */
+        p->key = (uint8_t)((key + (minor ? 3 : 9)) % 12);
+        p->scale = (uint8_t)deal_scale_of(r, pf, minor ? 0 : 1, -1);
+    } else {
+        p->key = (uint8_t)key;
+        p->scale = (uint8_t)deal_scale_of(r, pf, -1, sc);
+    }
 }
 
 /* SWAMP: lo-fi hip hop, two ways. KEYS: the first sequencer's CHORDS on KEYS (a 7th chord from each note) over a SUB, the
@@ -402,21 +439,40 @@ static void swamp_voicings(Patch *p, Rng *r, int dy)
     } else { a->voicing = VO_UNISON; b->voicing = VO_UNISON; }
 }
 
-static void swamp_seqs(Patch *p, Rng *r, int dy)
+/* SWAMP's second sequencer, by its role: a BASSLINE (root, third and fifth low down, eighths, a short loop of its own) or a
+ * lead line */
+static void swamp_seq2(Patch *p, Rng *r, int dy, int bass)
+{
+    int sn = SCALES[p->scale % NUM_SCALES].n;
+    SeqP *b = &p->q[1];
+    static const uint8_t LENS[7] = { 6, 7, 9, 10, 11, 12, 13 };
+    b->len = LENS[rng_int(r, 7)];
+    if (bass) {
+        static const uint8_t BASS[4] = { G_MARKOV, G_EUCLID, G_DRUNK, G_MELODY }, BW[4] = { 4, 3, 2, 2 };
+        b->gen = BASS[pick(r, BW, 4)];
+        b->rate = (uint8_t)(rng_chance(r, 0.7f) ? R_8 : R_4);
+        b->range = (uint8_t)clampi(rr(r, 3, 5), 3, 14); b->root = 0; b->density = (uint8_t)rr(r, 18, 32);
+        b->voicing = VO_UNISON;
+        b->lane_to = (uint8_t)DST_LP; b->lane_amt = (uint8_t)rr(r, 0, 25);
+        return;
+    }
+    static const uint8_t LEAD[4] = { G_MARKOV, G_MELODY, G_DRUNK, G_MUTANT }, LW[4] = { 4, 5, 3, 2 }, LWD[4] = { 3, 6, 1, 0 };
+    b->gen = LEAD[pick(r, dy ? LWD : LW, 4)];
+    b->rate = (uint8_t)(dy ? (rng_chance(r, 0.6f) ? R_4 : R_8) : rng_chance(r, 0.55f) ? R_8 : rng_chance(r, 0.6f) ? R_16 : R_8T);
+    b->range = (uint8_t)clampi(rr(r, sn, sn + 4), 3, 14); b->root = (uint8_t)rr(r, 2, 4);
+}
+
+static void swamp_seqs(Patch *p, Rng *r, int dy, int bass)
 {
     int sn = SCALES[p->scale % NUM_SCALES].n;
     SeqP *a = &p->q[0], *b = &p->q[1];
     a->gen = G_CHORDS; a->rate = R_4; a->len = (uint8_t)(rng_chance(r, 0.6f) ? 16 : 8);
     a->range = (uint8_t)clampi(sn + 2, 3, 14); a->root = 0; a->density = (uint8_t)rr(r, 15, 30);
     a->lane_to = (uint8_t)(a->to[0] * NKINDS + K_SHAPE); a->lane_amt = (uint8_t)rr(r, 0, 30);
-    static const uint8_t LEAD[4] = { G_MARKOV, G_MELODY, G_DRUNK, G_MUTANT }, LW[4] = { 4, 5, 3, 2 }, LWD[4] = { 3, 6, 1, 0 };
-    b->gen = LEAD[pick(r, dy ? LWD : LW, 4)];
-    b->rate = (uint8_t)(dy ? (rng_chance(r, 0.6f) ? R_4 : R_8) : rng_chance(r, 0.55f) ? R_8 : rng_chance(r, 0.6f) ? R_16 : R_8T);   /* (two-note
-                                                  * chords: slower) */
-    static const uint8_t LENS[7] = { 6, 7, 9, 10, 11, 12, 13 };
-    b->len = LENS[rng_int(r, 7)];
-    b->range = (uint8_t)clampi(rr(r, sn, sn + 4), 3, 14); b->root = (uint8_t)rr(r, 2, 4);
+    (void)b;
+    swamp_seq2(p, r, dy, bass);
     swamp_voicings(p, r, dy);
+    if (bass) p->q[1].voicing = VO_UNISON;       /* (a bassline: its two together, a SUB and a saw) */
 }
 
 static void set_src(SrcP *q, int type, int shape, int drive, int level, int oct, int glide)
@@ -428,9 +484,30 @@ static void set_src(SrcP *q, int type, int shape, int drive, int level, int oct,
 /* SWAMP's instrument. KEYS: KEYS (the chords), a SUB under them, a saw lead (ANALOG, a little glide) an octave up, and a
  * fourth two octaves up (a second saw, or a hidden sine putting a tine's bell into the keys). DYADS: the chords' pair a
  * soft electric piano (FM) or sines, the melody's warm saws, vowels or sines. Gentle drive: warm, never harsh */
-static void swamp_instrument(Patch *p, Rng *r, int dy)
+static void swamp_instrument(Patch *p, Rng *r, int dy, int bass)
 {
     int k = p->q[0].to[0], bs = p->q[0].to[1], l = p->q[1].to[0], m = p->q[1].to[1];
+    if (bass) {                                  /* (a BASSLINE on the second: a SUB and a dark saw under it, LOW CUT 90; the
+                                                  * chords' pair then all chords: no bass doubled) */
+        set_src(&p->s[l], T_SUB, rr(r, 40, 80), rr(r, 0, 10), rr(r, 70, 84), 0, 0);
+        set_src(&p->s[m], T_ANALOG, rr(r, 5, 30), rr(r, 0, 12), rr(r, 40, 55), -1, rr(r, 0, 8));
+        if (dy) {
+            static const uint8_t CT[3] = { T_FM, T_SINE, T_FOLD }, CW[3] = { 4, 3, 1 };
+            int ct = CT[pick(r, CW, 3)];
+            set_src(&p->s[k], ct, rr(r, 15, 40), rr(r, 0, 8), rr(r, 62, 74), 0, 0);
+            set_src(&p->s[bs], ct, rr(r, 15, 40), rr(r, 0, 8), rr(r, 56, 68), 1, 0);
+            p->s[k].var = (uint8_t)(rng_chance(r, 0.5f) ? 0 : 1); p->s[bs].var = p->s[k].var;
+        } else {
+            set_src(&p->s[k], T_KEYS, rr(r, 25, 55), rr(r, 0, 8), rr(r, 54, 64), 0, 0); p->s[k].var = (uint8_t)rng_int(r, 8);
+            SrcP *q = &p->s[bs];
+            if (rng_chance(r, 0.5f)) { set_src(q, T_SINE, rr(r, 10, 40), 0, 0, 1, 0); q->ratio = 1; }   /* (a hidden tine) */
+            else set_src(q, T_FOLD, rr(r, 10, 30), 0, rr(r, 30, 42), 1, 0);                              /* (a soft pad an octave up) */
+        }
+        p->lowcut = 2;
+        deal_cables(p, r);
+        deal_lfos(p, r, 1);
+        return;
+    }
     if (dy) {
         static const uint8_t CT[3] = { T_FM, T_SINE, T_FOLD }, CW[3] = { 4, 3, 1 }, MT[4] = { T_ANALOG, T_VOICE, T_SINE, T_FM }, MW[4] = { 3, 2, 1, 1 };
         int ct = CT[pick(r, CW, 3)], mt = MT[pick(r, MW, 4)];
@@ -456,6 +533,152 @@ static void swamp_instrument(Patch *p, Rng *r, int dy)
 }
 
 static int swamp_dyads(const Patch *p) { for (int s = 0; s < NSRC; s++) if (p->s[s].type == T_KEYS) return 0; return 1; }
+static int swamp_bass(const Patch *p) { int a = p->q[1].to[0] % NSRC, b = p->q[1].to[1] % NSRC; return p->s[a].type == T_SUB || p->s[b].type == T_SUB; }
+
+/* FIZZ, BLOOM: their cables kept clean (the owner's: a rich tone, never a cheap overdrive): one oscillator into another's
+ * pitch, level or sync (a grinding, out-of-tune buzz between unrelated notes) turned into its SHAPE instead (a timbre
+ * moving), a second into the same SHAPE dropped */
+static void clean_cables(Patch *p)
+{
+    for (int i = 0; i < NCAB; i++) {
+        Cable *c = &p->c[i];
+        if (!c->on || c->to >= DST_LP || c->to % NKINDS == K_SHAPE) continue;
+        c->to = (uint8_t)(c->to / NKINDS * NKINDS + K_SHAPE);
+        for (int j = 0; j < i; j++) if (p->c[j].on && p->c[j].from == c->from && p->c[j].to == c->to) { c->on = 0; break; }
+    }
+}
+
+/* BLOOM: techno, its roles fixed (the owner's: deep, polymetric basslines, not acid). The first sequencer a BASSLINE: a SUB
+ * (or a dark FM bass) with a saw under it, sixteenths or eighths, a short low phrase, the bar or a length against it; the
+ * second, on a length that never lines up with the bass's, either STABS (two oscillators a third or a fifth apart:
+ * dub-techno chords) or a plucked LINE (PING or STRING, hypnotic). Little resonance or squelch: round, not squealing */
+static void bloom_seqs(Patch *p, Rng *r, int stab)
+{
+    int sn = SCALES[p->scale % NUM_SCALES].n;
+    SeqP *a = &p->q[0], *b = &p->q[1];
+    static const uint8_t BG[4] = { G_EUCLID, G_TURING, G_MARKOV, G_PHASE }, BGW[4] = { 4, 3, 3, 1 };
+    static const uint8_t BL[5] = { 16, 16, 12, 14, 10 };
+    a->gen = BG[pick(r, BGW, 4)]; a->rate = (uint8_t)(rng_chance(r, 0.6f) ? R_16 : R_8);
+    a->len = BL[rng_int(r, 5)]; a->range = (uint8_t)rr(r, 3, 5); a->root = 0; a->density = (uint8_t)rr(r, 18, 25);
+    a->voicing = VO_UNISON; a->lane_to = (uint8_t)DST_LP; a->lane_amt = (uint8_t)rr(r, 0, 30);
+    static const uint8_t SL[9] = { 5, 7, 9, 11, 13, 6, 10, 12, 14 };
+    int guard = 0;
+    do b->len = SL[rng_int(r, 9)]; while ((b->len == a->len || a->len % b->len == 0 || b->len % a->len == 0) && guard++ < 20);
+    b->density = (uint8_t)rr(r, 15, 25);
+    if (stab) {
+        static const uint8_t SG[4] = { G_EUCLID, G_MARKOV, G_TURING, G_PHASE }, SGW[4] = { 3, 3, 2, 1 };
+        b->gen = SG[pick(r, SGW, 4)];
+        int x = rng_int(r, 100); b->rate = (uint8_t)(x < 40 ? R_8 : x < 75 ? R_8D : R_16);
+        b->range = (uint8_t)clampi(sn, 3, 14); b->root = (uint8_t)(rng_chance(r, 0.5f) ? 0 : rr(r, 2, 4));
+        b->voicing = VO_HARMONY; b->interval = (uint8_t)(rng_chance(r, 0.55f) ? 4 : 2);   /* (a fifth, or a third) */
+    } else {
+        static const uint8_t LG[4] = { G_TURING, G_ARP, G_MARKOV, G_EUCLID }, LGW[4] = { 3, 3, 2, 1 };
+        b->gen = LG[pick(r, LGW, 4)];
+        b->rate = (uint8_t)(rng_chance(r, 0.6f) ? R_16 : R_8D);
+        b->range = (uint8_t)clampi(rr(r, sn, sn + 3), 3, 14); b->root = (uint8_t)rr(r, 2, 4);
+        b->voicing = (uint8_t)(rng_chance(r, 0.3f) ? VO_HOCKET : VO_UNISON);
+    }
+}
+
+static void bloom_instrument(Patch *p, Rng *r, int stab)
+{
+    int a0 = p->q[0].to[0], a1 = p->q[0].to[1], b0 = p->q[1].to[0], b1 = p->q[1].to[1];
+    int bt = rng_int(r, 100);                    /* (a SUB, a dark FM bass, or a REESE) */
+    if (bt < 50) set_src(&p->s[a0], T_SUB, rr(r, 30, 75), 0, rr(r, 72, 84), -1, rr(r, 0, 6));
+    else if (bt < 75) set_src(&p->s[a0], T_REESE, rr(r, 15, 50), rr(r, 0, 8), rr(r, 70, 82), -1, rr(r, 0, 6));
+    else { set_src(&p->s[a0], T_FM, rr(r, 8, 28), rr(r, 0, 10), rr(r, 68, 80), -1, rr(r, 0, 6)); p->s[a0].var = 0; }
+    set_src(&p->s[a1], rng_chance(r, 0.7f) ? T_ANALOG : T_FOLD, rr(r, 5, 30), 0, rr(r, 36, 50), -1, p->s[a0].glide);
+    if (stab) {
+        static const uint8_t ST[4] = { T_FM, T_ANALOG, T_FOLD, T_REESE }, STW[4] = { 3, 2, 1, 3 };   /* (REESE: detuned saws,
+                                                  * the dub-techno chord's richness) */
+        int t = ST[pick(r, STW, 4)];
+        set_src(&p->s[b0], t, rr(r, 15, 45), 0, rr(r, 60, 72), 0, 0);
+        set_src(&p->s[b1], t, rr(r, 15, 45), 0, rr(r, 54, 66), 0, 0);
+        p->s[b0].var = p->s[b1].var = (uint8_t)rng_int(r, 2);
+        if (t == T_REESE) { p->s[b0].shape = (uint8_t)rr(r, 10, 28); p->s[b1].shape = (uint8_t)rr(r, 10, 28); }
+    } else {
+        int t = rng_chance(r, 0.6f) ? T_PING : T_STRING;
+        set_src(&p->s[b0], t, rr(r, 30, 70), 0, rr(r, 70, 84), 0, 0);
+        set_src(&p->s[b1], t, rr(r, 30, 70), 0, rr(r, 56, 70), 0, 0);
+    }
+    p->reso = (uint8_t)rr(r, 5, 35); p->squelch = (uint8_t)rr(r, 0, 18); p->lp = (uint8_t)rr(r, 28, 50);
+    if (p->vca == V_DRONE) p->vca = V_GATE;      /* (techno: the notes cut, the bass's gaps the groove) */
+    p->hp = 0;
+    if (p->lofi) { p->lofi = (uint8_t)(p->lofi > 20 ? 20 : p->lofi); p->lofitype = 0; }
+    for (int s = 0; s < NSRC; s++) p->s[s].drive = 0;
+    p->lowcut = 0;                               /* (20 Hz: the bass's depth, all of it) */
+    deal_cables(p, r); clean_cables(p);
+    deal_lfos(p, r, 1);
+}
+
+/* FIZZ: braindance (the owner's: Warp records, acid, long complex melodies repeating, classic synths). The first sequencer
+ * a LEAD: a long phrase (20-32 steps, sixteenths mostly) on an SH-101 (a saw or square, its sub under it, the filter
+ * squelching: acid), a Juno (pulses, PWM, its chorus), a DX bell, or the old FIZZ's glitches as dealt; the second a
+ * BASS on a length against it: a DX "Lately" FM bass, a Reese (two saws beating) or an SH-101 square, a sub under each */
+static void fizz_seqs(Patch *p, Rng *r)
+{
+    int sn = SCALES[p->scale % NUM_SCALES].n;
+    SeqP *a = &p->q[0], *b = &p->q[1];
+    static const uint8_t LG[4] = { G_MELODY, G_ARP, G_ACID, G_MUTANT }, LGW[4] = { 3, 3, 3, 1 };   /* (written phrases:
+                                                  * a melody, an arpeggio, a 303 line, a fragment mutating) */
+    static const uint8_t LL[5] = { 32, 24, 28, 20, 32 };
+    a->gen = LG[pick(r, LGW, 4)]; a->len = LL[rng_int(r, 5)];
+    a->rate = (uint8_t)(rng_chance(r, 0.75f) ? R_16 : R_8);
+    a->range = (uint8_t)clampi(rr(r, sn + 2, 2 * sn), 3, 14); a->root = 0; a->density = (uint8_t)rr(r, 20, 25);
+    a->voicing = (uint8_t)(rng_chance(r, 0.2f) ? VO_UNISON : VO_UNISON);   /* (the lead and its sub together; the dice kept) */
+    static const uint8_t BG[4] = { G_TURING, G_MARKOV, G_EUCLID, G_ACID }, BGW[4] = { 3, 3, 2, 2 };
+    static const uint8_t BL[8] = { 7, 9, 11, 13, 6, 10, 12, 14 };
+    b->gen = BG[pick(r, BGW, 4)];
+    int guard = 0;
+    do b->len = BL[rng_int(r, 8)]; while ((a->len % b->len == 0 || b->len % a->len == 0) && guard++ < 20);
+    b->rate = (uint8_t)(rng_chance(r, 0.6f) ? R_16 : R_8);
+    b->range = (uint8_t)rr(r, 3, 6); b->root = 0; b->density = (uint8_t)rr(r, 18, 25);
+    b->voicing = VO_UNISON;
+    if (b->lane_to < DST_LP && b->lane_to % NKINDS != K_SHAPE) { b->lane_to = (uint8_t)DST_LP; b->lane_amt = (uint8_t)rr(r, 0, 30); }
+}
+
+static void fizz_instrument(Patch *p, Rng *r)
+{
+    int a0 = p->q[0].to[0], a1 = p->q[0].to[1], b0 = p->q[1].to[0], b1 = p->q[1].to[1];
+    int x = rng_int(r, 100);
+    if (x < 40) {                                /* SH-101: acid */
+        set_src(&p->s[a0], T_ANALOG, rr(r, 0, 55), rr(r, 0, 10), rr(r, 74, 86), 0, rr(r, 0, 10));
+        set_src(&p->s[a1], T_SUB, rr(r, 0, 40), 0, rr(r, 28, 42), p->s[a0].octave, p->s[a0].glide);
+        p->reso = (uint8_t)rr(r, 55, 80); p->squelch = (uint8_t)rr(r, 45, 80); p->lp = (uint8_t)rr(r, 18, 38);
+        p->fattack = 0; p->fdecay = (uint8_t)rr(r, 22, 42); p->keytrk = (uint8_t)rr(r, 40, 60);
+    } else if (x < 65) {                         /* JUNO: pulses, PWM, chorus */
+        set_src(&p->s[a0], T_ANALOG, rr(r, 55, 80), 0, rr(r, 70, 80), 0, rr(r, 0, 8));
+        if (rng_chance(r, 0.5f)) { p->s[a0].type = T_REESE; p->s[a0].shape = (uint8_t)rr(r, 8, 22); }   /* (two saws a hair
+                                                  * apart: a Juno's strings, slowly moving) */
+        set_src(&p->s[a1], T_ANALOG, rr(r, 50, 75), 0, rr(r, 46, 58), -1, p->s[a0].glide);
+        p->reso = (uint8_t)rr(r, 15, 35); p->squelch = (uint8_t)rr(r, 15, 40); p->lp = (uint8_t)rr(r, 26, 44);   /* (warm, not glassy) */
+        Rng f; rng_seed(&f, p->seed ^ 0x7A0u);
+        p->drvtype = (uint8_t)(rng_chance(&f, 0.5f) ? CH_JUNO1 : CH_JUNO2); p->drive = (uint8_t)rr(&f, 30, 55);
+    } else if (x < 80) {                         /* DX: an FM bell or e-piano lead */
+        set_src(&p->s[a0], T_FM, rr(r, 30, 60), 0, rr(r, 70, 82), 0, 0); p->s[a0].var = (uint8_t)(rng_chance(r, 0.5f) ? 1 : 2);
+        set_src(&p->s[a1], T_FM, rr(r, 20, 45), 0, rr(r, 40, 52), -1, 0); p->s[a1].var = 0;
+        p->reso = (uint8_t)rr(r, 5, 25); p->squelch = (uint8_t)rr(r, 10, 35); p->lp = (uint8_t)rr(r, 34, 52);
+    }                                            /* (else the glitches, as dealt) */
+    int y = rng_int(r, 100);
+    if (y < 45) {                                /* DX "Lately": FM 1:1, its index falling with each note */
+        set_src(&p->s[b0], T_FM, rr(r, 40, 62), 0, rr(r, 74, 86), -1, 0); p->s[b0].var = 0;
+    } else if (y < 70) {                         /* REESE */
+        set_src(&p->s[b0], T_REESE, rr(r, 25, 60), 0, rr(r, 70, 82), -1, rr(r, 0, 10));
+    } else {                                     /* SH-101: a square bass */
+        set_src(&p->s[b0], T_ANALOG, rr(r, 40, 60), 0, rr(r, 70, 82), -1, rr(r, 0, 10));
+    }
+    set_src(&p->s[b1], T_SUB, rr(r, 40, 80), 0, rr(r, 30, 42), -1, p->s[b0].glide);   /* (the sub: an octave under the bass, deep) */
+    if (p->vca == V_DRONE) p->vca = V_GATE;
+    p->hp = 0;                                   /* (no high-pass: the depth kept) */
+    if (p->lofi) { p->lofi = (uint8_t)(p->lofi > 20 ? 20 : p->lofi); p->lofitype = 0; }   /* (LO-FI: a little tape (TYPE all
+                                                  * the way left), never the digital crush's grit) */
+    for (int s = 0; s < NSRC; s++) p->s[s].drive = 0;   /* (no oscillator overdriven: clean, the owner's) */
+    p->lowcut = 0;                               /* (20 Hz: the bass's depth, all of it: the owner's) */
+    deal_cables(p, r); clean_cables(p);
+    deal_lfos(p, r, 1);
+}
+
+static int bloom_stab(const Patch *p) { int t = p->s[p->q[1].to[0] % NSRC].type; return t != T_PING && t != T_STRING; }
 
 void patch_roll(Patch *p, uint32_t seed, int all)
 {
@@ -466,19 +689,26 @@ void patch_roll(Patch *p, uint32_t seed, int all)
     deal_patterns(p, &r);
     deal_fx(p, &r);
     p->lowcut = 3;                               /* (LOW CUT 120 Hz, as it starts: SWAMP's bass sets its own) */
-    if (p->pers == PERS_SWAMP) { int dy = rng_chance(&r, 0.5f); swamp_seqs(p, &r, dy); swamp_instrument(p, &r, dy); }
+    if (p->pers == PERS_SWAMP) { int dy = rng_chance(&r, 0.5f), bass = rng_chance(&r, 0.65f); swamp_seqs(p, &r, dy, bass); swamp_instrument(p, &r, dy, bass); }
+    if (p->pers == PERS_BLOOM) { int st = rng_chance(&r, 0.6f); bloom_seqs(p, &r, st); bloom_instrument(p, &r, st); }
+    if (p->pers == PERS_FIZZ) { fizz_seqs(p, &r); fizz_instrument(p, &r); }
 }
 
 void patch_roll_patterns(Patch *p, uint32_t seed)
 {
     Rng r; rng_seed(&r, seed ^ 0x5EEDu);
     uint8_t to[NSEQ][2]; for (int i = 0; i < NSEQ; i++) { to[i][0] = p->q[i].to[0]; to[i][1] = p->q[i].to[1]; }
+    int st = bloom_stab(p);                      /* (BLOOM's role, as it is before the dealing) */
     deal_patterns(p, &r);
     p->swing = (uint8_t)rr(&r, prof_of(p)->swing_lo, prof_of(p)->swing_hi);
     if (p->pers == PERS_SWAMP) {                 /* (SWAMP: its roles kept, the chords on the keys, the lead on the saw) */
         for (int i = 0; i < NSEQ; i++) { p->q[i].to[0] = to[i][0]; p->q[i].to[1] = to[i][1]; }
-        swamp_seqs(p, &r, swamp_dyads(p));
+        swamp_seqs(p, &r, swamp_dyads(p), swamp_bass(p));
         p->swing = (uint8_t)rr(&r, 45, 70);
+    }
+    if (p->pers == PERS_BLOOM || p->pers == PERS_FIZZ) {   /* (their roles kept: the bass on the bass, the ground on the ground) */
+        for (int i = 0; i < NSEQ; i++) { p->q[i].to[0] = to[i][0]; p->q[i].to[1] = to[i][1]; }
+        if (p->pers == PERS_BLOOM) bloom_seqs(p, &r, st); else fizz_seqs(p, &r);
     }
 }
 
@@ -487,13 +717,24 @@ void patch_roll_instrument(Patch *p, uint32_t seed)
     Rng r; rng_seed(&r, seed ^ 0x1257u);
     p->seed = seed;
     deal_instrument(p, &r);
-    if (p->pers == PERS_SWAMP) { int dy = rng_chance(&r, 0.5f); swamp_voicings(p, &r, dy); swamp_instrument(p, &r, dy); }
+    if (p->pers == PERS_SWAMP) {
+        int dy = rng_chance(&r, 0.5f), bass = rng_chance(&r, 0.65f);
+        swamp_voicings(p, &r, dy); swamp_seq2(p, &r, dy, bass); if (bass) p->q[1].voicing = VO_UNISON;
+        swamp_instrument(p, &r, dy, bass);
+    }
+    if (p->pers == PERS_BLOOM) {                 /* (stabs or a line, anew; the patterns kept) */
+        int st = rng_chance(&r, 0.6f); SeqP *b = &p->q[1];
+        if (st) { b->voicing = VO_HARMONY; b->interval = (uint8_t)(rng_chance(&r, 0.55f) ? 4 : 2); } else b->voicing = VO_UNISON;
+        bloom_instrument(p, &r, st);
+    }
+    if (p->pers == PERS_FIZZ) fizz_instrument(p, &r);
 }
 
 void patch_roll_cables(Patch *p, uint32_t seed)
 {
     Rng r; rng_seed(&r, seed ^ 0xCAB1Eu);
     deal_cables(p, &r);
+    if (p->pers == PERS_FIZZ || p->pers == PERS_BLOOM) clean_cables(p);
     deal_lfos(p, &r, 0);
 }
 
@@ -515,8 +756,8 @@ void patch_default(Patch *p)
  * SQUELCH did, and KEY at half an octave an octave, as the low-pass followed the notes */
 void patch_bring(Patch *p)
 {
-    p->drvtype = 0; p->lofitype = 100; p->cmptype = 50; p->panning = 50;   /* (the effects as they were: a tape drive, a
-                                                  * digital lo-fi, the compressor's old speed, no panner) */
+    p->drive = 0; p->drvtype = CH_JUNO1; p->lofitype = 100; p->cmptype = CM_GLUE; p->panning = 50;   /* (DRIVE, gone, now
+                                                  * CHORUS: off; a digital lo-fi as it was; COMP on GLUE; no panner) */
     p->vmode = VM_ONE; for (int i = 0; i < 11; i++) p->reserve[i] = 0;
     p->mood = 50;                                /* (MOOD means something new from v0.3: 12 o'clock, the patch as set) */
     if (p->fattack || p->fdecay || p->keytrk) return;
@@ -531,10 +772,10 @@ int patch_ok(const Patch *p)
     if (p->pers > 4 || p->drive > 100 || p->lofi > 100 || p->comp > 100 || p->lowcut >= NUM_LOWCUTS || p->width > 100) return 0;
     if (p->vca >= NUM_VCA || p->attack > 100 || p->decay > 100 || p->squelch > 100 || p->lp > 100 || p->reso > 100 || p->hp > 100
         || p->fattack > 100 || p->fdecay > 100 || p->keytrk > 100
-        || p->vmode >= NUM_VMODES || p->drvtype > 100 || p->lofitype > 100 || p->cmptype > 100 || p->panning > 100) return 0;
+        || p->vmode >= NUM_VMODES || p->drvtype >= NUM_CHORUS || p->lofitype > 100 || p->cmptype >= NUM_CMODES || p->panning > 100) return 0;
     for (int s = 0; s < NSRC; s++) {
         const SrcP *q = &p->s[s];
-        if (q->type >= NUM_TYPES || q->shape > 100 || q->drive > 100 || q->octave < -2 || q->octave > 2 || q->ratio >= NUM_RATIOS) return 0;
+        if (q->type >= NUM_TYPES || q->shape > 100 || q->drive > 100 || q->octave < -3 || q->octave > 2 || q->ratio >= NUM_RATIOS) return 0;
         if (q->glide > 100 || q->pan > 100 || q->level > 100) return 0;
     }
     for (int i = 0; i < NCAB; i++) if (p->c[i].on > 1 || p->c[i].from >= NSRC || p->c[i].to >= NDST || p->c[i].amt > 100) return 0;

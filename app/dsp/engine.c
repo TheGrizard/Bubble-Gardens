@@ -12,13 +12,14 @@ typedef char engine_fits_the_pool[sizeof(Engine) <= 200u * 1024u ? 1 : -1];
 
 #define LOOK 12                          /* ticks dealt ahead */
 int engine_raw;                          /* (tools/render's measuring: 1 no leveller) */
-#define TILT_T (-3.0f)                   /* the balance's aim: 1-4 kHz this many dB against 125-500 Hz (pink noise ~0, the rolls'
-                                          * middle ~-4.5: measured over eighty rolls), a little darker than pink */
-#define TILT_MAX 9.0f
+#define TILT_T (-7.0f)                   /* the balance's aim: 1-4 kHz this many dB against 125-500 Hz (pink noise ~0, the rolls'
+                                          * middle ~-4.5: measured over eighty rolls): darker than pink, the owner's ear */
+#define TILT_MAX 9.0f                    /* (a harsh roll calmed by up to this) */
+#define TILT_LIFT 3.0f                   /* (a dull one lifted by no more than this) */
 #define LEV_RMS 0.085f                   /* the leveller's loudness: a little under Expectation Reality's 0.1, the drums on top */
 
 /* each type's level, so they sit together at the same LEVEL (measured in tools/render: `render types`) */
-static const float TGAIN[NUM_TYPES] = { 0.39f, 0.58f, 0.46f, 0.46f, 0.62f, 2.42f, 1.17f, 2.58f, 0.70f, 0.58f, 0.60f, 0.52f, 1.25f };
+static const float TGAIN[NUM_TYPES] = { 0.39f, 0.58f, 0.46f, 0.46f, 0.62f, 2.42f, 1.17f, 2.58f, 0.70f, 0.58f, 0.60f, 0.52f, 1.25f, 0.86f };
 
 static inline int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 static inline float from16(int16_t v) { return (float)v * (1.0f / 16384.0f); }
@@ -63,7 +64,7 @@ void engine_init(Engine *e, Patch *p)
         Src *S = &e->S[s];
         S->noise = 0x1234567u * (uint32_t)(s + 1) | 1u; S->note = S->note_t = 60; S->glide_k = 1;
         S->kr[0] = 1.0f; S->kr[1] = 1.189f; S->kr[2] = 1.498f; S->kr[3] = 1.782f;
-        S->mute_g = 1; S->ks_len = 100; S->l_lvl = 1;
+        S->mute_g = 1; S->ks_len = 100; S->ks_gl = 1; S->l_lvl = 1;
         S->dp.len = 2.5f + 1.3f * (float)s; S->dt.len = 4.0f + 2.1f * (float)s;
         S->dl.len = 7.0f + 2.3f * (float)s; S->dn.len = 5.0f + 1.9f * (float)s;   /* (each its own pace: they never move together) */
         S->ev_g = S->ev_t = 1.0f;
@@ -76,7 +77,7 @@ void engine_init(Engine *e, Patch *p)
     e->ev_sec = -1; e->lpq = 1.0f; e->nv = 1;
     for (int v = 0; v < 2; v++) { e->V[v].lpf = 0.3f; e->V[v].hpf = 0.003f; }
     for (int c = 0; c < 4; c++) svf_set(&e->lc[c], 120.0f, c & 1 ? 1.31f : 0.54f);   /* (LOW CUT: 24 dB an octave, two stages) */
-    e->lc_hz = 120.0f; e->cmp_g = 1.0f;
+    e->lc_hz = 120.0f; e->cmp_g = 1.0f; e->dr_mk = 1.0f; e->cm_mk = 1.0f; e->ch_dg = 0.35f;
 }
 
 void engine_overload(Engine *e) { e->shed++; }
@@ -224,6 +225,8 @@ static void deal_step(Engine *e, int q, uint32_t t)
     if (off < 0) off = 0;
     uint32_t t0 = t + (uint32_t)off; float sub = off - fm_floorf(off);
     float gt = gate_ticks(gate, (uint32_t)tps);
+    if (p->vca == V_LEGATO) gt = fm_maxf(gt, 2.0f * tps + 1.0f);   /* (LEGATO, as Lemonade Sandwich's TIDE: each note held two
+                                                  * steps, so the next one within them ties on, gliding; after a gap, a new note) */
     if (rat > 1) {                              /* rolled: the step's notes evenly across it, each a little softer */
         float dt = tps / (float)rat;
         for (int k = 0; k < rat; k++) {
@@ -369,18 +372,25 @@ static void start_note(Engine *e, const Ev *v)
     S->note_t = (float)(root_note(p) + deg_note(sc, 0, deg));
     for (int q = 0; q < NSEQ; q++) if (v->flags & (EF_Q1 << q)) e->qv[q] = (float)v->qv * 0.01f;
     if (p->panning > 50) S->pan_rt = rng_bi(&e->rng) * 0.5f;   /* (PANNING's MOVE: a new place, up to all the way across) */
-    /* LEGATO: a note while one still sounds (held, or let go less than a sixteenth ago) ties to it: no new attack,
-     * nor filter envelope; DRONE: never an attack (the voice always open), the filter envelope still each note's */
+    /* LEGATO (a mono synth's, as Lemonade Sandwich's): a note while the last is still held ties to it: no new attack, no
+     * new filter envelope, no new strike, the pitch gliding (~50 ms) to the new one; once let go, a new note again.
+     * (The sequencer holds each note two steps in LEGATO: runs tie, a gap breathes.)
+     * DRONE: never an attack (the voice always open), the filter envelope still each note's */
     /* (notes starting together, a step's two oscillators, are one note: never tied to each other) */
     Voice *V = &e->V[e->grp[s]];                 /* (its voice: the one, or its pair's) */
     int together = V->on_set && v->tick == V->on_tick;
-    int tie = p->vca == V_LEGATO && V->stage && (V->stage < 3 || (int32_t)(v->tick - V->off_tick) < (int32_t)(TPB / 4)) && !together;
+    int tie = p->vca == V_LEGATO && V->stage && V->stage < 3 && !together;   /* (only while the last is held) */
     int slide = ((v->flags & SF_SLIDE) && V->stage && V->stage < 3 && !together) || tie;
     if (!together || !V->on_tie) { V->on_tick = v->tick; V->on_set = 1; V->on_tie = slide; }
     if (together && !V->on_tie) slide = 0;      /* (its partner opened the envelope: this one with it) */
     if (together && V->on_tie) slide = 1;
     float gl = (float)sp->glide * 0.01f;
-    if (slide) S->glide_k = 0.25f;               /* (a slide: a few milliseconds) */
+    if (tie) {                                   /* (LEGATO: the pitch glides to the new note, ~80 ms, or the oscillator's own
+                                                  * GLIDE if that's slower) */
+        float k = 1.0f - fm_expf(-(float)BLK / (0.05f * SR));
+        if (gl > 0.0f) k = fm_minf(k, clampf(1.0f - fm_expf(-1.0f / (gl * gl * 0.4f * SR / (float)BLK + 1.0f)), 0.002f, 1.0f));
+        S->glide_k = k;
+    } else if (slide) S->glide_k = 0.25f;        /* (a slide: a few milliseconds) */
     else if (gl > 0.0f) S->glide_k = clampf(1.0f - fm_expf(-1.0f / (gl * gl * 0.4f * SR / (float)BLK + 1.0f)), 0.002f, 1.0f);
     else { S->glide_k = 1.0f; S->note = S->note_t; }
     float v1 = 0.35f + 0.65f * vel;
@@ -390,14 +400,15 @@ static void start_note(Engine *e, const Ev *v)
         if (V->env < 0.02f) V->vel = V->vel_t;    /* (from silence: at once, the attack's own) */
         V->fstage = 1; V->fkey = 0.6f + 0.4f * vel;   /* FILTER ENV, from wherever it is; harder notes open it further */
     }
-    if (!e->mute[s]) {                           /* the struck types struck by every note, a tied or slid one too (a string's
-                                                  * pitch is its line's length: a new note needs a new pluck) */
+    if (!e->mute[s]) {                           /* the struck types struck by every note (a tied one only retuned: a string
+                                                  * plucked softly, its pitch being its line's length; KEYS re-voiced) */
         float f = src_freq(p, s, S->note_t);
         switch (sp->type) {
         case T_STRING: {                         /* plucked: the line filled with a burst, brighter as SHAPE turns up */
             float len = SR / f; while (len > (float)(KS_MAX - 2)) len *= 0.5f;
             S->ks_len = (int)len; S->ks_frac = len - (float)S->ks_len;
             float b = 0.15f + 0.8f * (float)sp->shape * 0.01f, z = 0;
+            if (tie) v1 *= 0.4f;                 /* (tied: a soft pluck, just enough to carry the new pitch) */
             const int n = S->ks_len + 2, tw = n / 3 > 64 ? 64 : n / 3 + 1;   /* (~1.5 ms: a declick, the pluck still a pluck) */
             for (int k = 0; k < n; k++) {         /* (blended in at both ends of the line: the old string meets the new
                                                   * pluck smoothly wherever it's being read, never a step) */
@@ -408,20 +419,19 @@ static void start_note(Engine *e, const Ev *v)
             }
             break;
         }
-        case T_PING: S->exc = v1; break;
-        case T_BUBBLE: S->sw = 1.0f; break;
+        case T_PING: if (!tie) S->exc = v1; break;
+        case T_BUBBLE: if (!tie) S->sw = 1.0f; break;
         case T_KEYS: {                           /* the chord on this note, in the scale: root, third, fifth, seventh (or, its
                                                   * odd variants, rootless: third, fifth, seventh, ninth), struck (rising over
                                                   * ~3 ms from wherever it is: never a click) */
             int o0 = sp->var & 1u ? 2 : 0, base = deg_note(sc, 0, deg);
             for (int t = 0; t < 4; t++) S->kr[t] = fm_exp2f((float)(deg_note(sc, 0, deg + o0 + 2 * t) - base) * (1.0f / 12.0f));
-            S->kt = 0.45f + 0.55f * v1; S->kstrike = 1;
+            if (!tie) { S->kt = 0.45f + 0.55f * v1; S->kstrike = 1; }
             break;
         }
         default: break;
         }
     }
-    if (tie && V->stage == 3) V->stage = 2;    /* (tied in its release: held again, climbing back smoothly) */
     V->off_tick = v->tick + v->gate; V->off_on = 1;
     UiNote u = { (uint8_t)s, (uint8_t)clampi((int)S->note_t, 0, 127), v->vel };
     e->uiq[e->uiq_head % UI_Q] = u; e->uiq_head++;
@@ -461,10 +471,9 @@ static void mod_to(Engine *e, int to, float v, float d, int stepped, float hz)
     if (to < DST_LP) {
         Src *S = &e->S[to / NKINDS];
         switch (to % NKINDS) {
-        case K_FM: case K_PM:                    /* (into a pitch: stepped shapes notes of the scale, smooth ones a drift or,
-                                                  * fast, a growl) */
-            if (stepped) S->l_deg += (int)fm_floorf(v * d * 7.0f + 0.5f);
-            else S->l_semi += v * d * (hz >= 15.0f ? 3.0f : 0.2f);
+        case K_FM: case K_PM:                    /* (the pitch: no longer a destination, the owner's: out of tune; an old
+                                                  * patch's LFO or lane there does nothing; the CHORUS's VHS for a wobble) */
+            (void)stepped; (void)hz;
             break;
         case K_SHAPE: S->l_shp += v * d * 0.5f; break;
         case K_RING: S->l_amp *= 1.0f - fm_minf(1.0f, d) * (0.5f - 0.5f * v); break;
@@ -565,6 +574,8 @@ static void control_src(Engine *e, int s)
     const Patch *p = e->p; const SrcP *sp = &p->s[s]; Src *S = &e->S[s];
     const Scale *sc = &SCALES[p->scale % NUM_SCALES];
     S->note += (S->note_t - S->note) * S->glide_k;
+    if (sp->type == T_STRING) S->ks_gl = fm_exp2f((S->note_t - S->note) * (1.0f / 12.0f));   /* (a string glides too: its line
+                                                  * read longer or shorter, from where it was plucked to the new note) */
     float semi = S->note + S->l_semi;
     if (S->l_deg) semi += (float)(deg_note(sc, 0, S->deg + S->l_deg) - deg_note(sc, 0, S->deg));
     float f = src_freq(p, s, semi), inc = f / SR;
@@ -649,6 +660,17 @@ static inline float osc_tick(Src *S, const SrcP *sp, float inc, float fmv, float
         x = saw + (pul - saw) * (shp < 0.5f ? shp * 2.0f : 1.0f);
         break;
     }
+    case T_REESE: {                              /* two saws, one a little sharp, one a little flat: beating, slowly at
+                                                  * SHAPE's left (~0.1 %), tearing at its right (~2.5 %) */
+        float ic = inc * clampf(1.0f + fmv, 0.05f, 4.0f), d = 0.001f + shp * shp * 0.024f;
+        float i1 = ic * (1.0f + d), i2 = ic * (1.0f - d);
+        S->ph += i1; if (S->ph >= 1.0f) S->ph -= 1.0f;
+        S->ph2 += i2; if (S->ph2 >= 1.0f) S->ph2 -= 1.0f;
+        float a = S->ph + po; a -= fm_floorf(a);
+        float b = S->ph2 + po; b -= fm_floorf(b);
+        x = ((2.0f * a - 1.0f - blep_(a, i1)) + (2.0f * b - 1.0f - blep_(b, i2))) * 0.5f;
+        break;
+    }
     case T_SINE:
         S->ph += inc * clampf(1.0f + fmv, -2.0f, 4.0f); S->ph -= fm_floorf(S->ph);
         x = sine_c(S->ph + po + S->fb * shp * 0.45f); S->fb = x;
@@ -682,7 +704,7 @@ static inline float osc_tick(Src *S, const SrcP *sp, float inc, float fmv, float
         break;
     }
     case T_STRING: {
-        float len = (float)S->ks_len * clampf(1.0f - (fmv + po) * 0.04f, 0.9f, 1.1f);
+        float len = (float)S->ks_len * S->ks_gl * clampf(1.0f - (fmv + po) * 0.04f, 0.9f, 1.1f);
         int L = (int)len; float fr = len - (float)L + S->ks_frac;
         if (fr >= 1.0f) { fr -= 1.0f; L++; }
         if (L >= KS_MAX - 1) L = KS_MAX - 2;
@@ -902,16 +924,20 @@ void engine_block_patch(Engine *e)
  * COMP (it squeezes the garden together: glue to pumping); then LOW CUT, the top's slope, the dip under Expectation
  * Reality's kick and the leveller. Their settings glide a control step at a time; DRIVE's unevenness leaves no DC
  * (LOW CUT takes it out after) */
-/* DRIVE TYPE's four curves, each keeping about its level: 0 TAPE (soft, uneven: as before), 1 TUBE (warmer, its even
- * harmonics stronger), 2 FOLD (a wavefolder: folding back on itself, glassy), 3 FUZZ (squared off) */
+/* DRIVE TYPE's four characters (their loudness matched as they play: dr_mk): 0 TAPE (soft and squashed, its top dulled
+ * by DRIVE's tone filter), 1 TUBE (fat and lopsided: the positive half squashed harder, rich even harmonics, warm), 2 FOLD
+ * (a wavefolder: folding back on itself more and more, metallic and glassy), 3 FUZZ (squared off, an octave-up rasp from
+ * its rectified half) */
 static inline float drive_curve(int c, float x, float g, float dv)
 {
     switch (c) {
-    case 0: { float bias = 0.18f * dv, nb = soft_clip(bias); return (soft_clip(x * g + bias) - nb) * (1.0f + g) / g; }
-    case 1: { float u = x * g + 0.4f * dv, nb = soft_clip(0.4f * dv + 0.16f * dv * dv * 0.5f);
-              return (soft_clip(u + 0.5f * u * u * (u > 0.0f ? 1.0f : 0.25f)) - nb) * (1.0f + g) / g * 0.8f; }
-    case 2: { float u = x * (1.5f + dv * 5.0f); return sine_c(clampf(u, -8.0f, 8.0f) * 0.25f) * 0.75f; }
-    default: { float u = x * g * 3.0f; return soft_clip(u * (1.0f + fm_fabsf(u))) * 0.7f; }
+    case 0: return soft_clip(x * g * 1.3f);
+    case 1: { float u = x * g * 1.2f;
+              float y = u > 0.0f ? soft_clip(u * 1.8f) / 1.8f : soft_clip(u * 0.6f) / 0.6f;
+              return soft_clip(y + 0.35f * dv * y * y); }
+    case 2: { float u = x * (1.8f + dv * 11.0f); return sine_c(clampf(u, -16.0f, 16.0f) * 0.25f); }
+    default: { float u = clampf(x * g * 6.0f, -1.0f, 1.0f), h = soft_clip(x * g * 8.0f);
+               return 0.75f * h + 0.45f * dv * (fm_fabsf(u) - 0.5f); }
     }
 }
 
@@ -925,16 +951,47 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
     float L = (float)p->link * 0.01f;
     float clean_t = e->clean ? 0.0f : 1.0f;      /* (USB AUDIO's OUTPUT CLEAN: the output's effects out) */
     /* (DRIFT morphing the amounts a little, each its own pace) */
-    float drv_t = clamp01((float)p->drive * 0.01f * e->fx_dr[0]), lofi_t = clamp01((float)p->lofi * 0.01f * e->fx_dr[1]), cmp_t = clamp01((float)p->comp * 0.01f * e->fx_dr[2]);
-    float dty_t = (float)p->drvtype * 0.03f, lty_t = (float)p->lofitype * 0.01f, cty_t = (float)p->cmptype * 0.01f;
+    float ch_amt = clamp01((float)p->drive * 0.01f * e->fx_dr[0]), lofi_t = clamp01((float)p->lofi * 0.01f * e->fx_dr[1]), cmp_t = clamp01((float)p->comp * 0.01f * e->fx_dr[2]);
+    float lty_t = (float)p->lofitype * 0.01f, cty_t = (float)(p->cmptype % NUM_CMODES);
+    const int chty = p->drvtype % NUM_CHORUS;
     for (int sb = 0; sb < n / BLK; sb++) {
         float dk = 1.0f / (float)BLK;
-        float drv0 = e->drv_v, lofi0 = e->lofi_v, cmp0 = e->cmp_v;
-        e->drv_v += (drv_t * e->clean_g - e->drv_v) * 0.05f; e->lofi_v += (lofi_t * e->clean_g - e->lofi_v) * 0.05f; e->cmp_v += (cmp_t * e->clean_g - e->cmp_v) * 0.05f;
-        e->dty_v += (dty_t - e->dty_v) * 0.05f; e->lty_v += (lty_t - e->lty_v) * 0.05f; e->cty_v += (cty_t - e->cty_v) * 0.05f;
-        /* DRIVE TYPE: between two neighbouring curves of the four (TAPE, TUBE, FOLD, FUZZ), crossfaded */
-        int dc0 = (int)e->dty_v; if (dc0 > 2) dc0 = 2; if (dc0 < 0) dc0 = 0;
-        float dfr = clamp01(e->dty_v - (float)dc0);
+        float lofi0 = e->lofi_v, cmp0 = e->cmp_v;
+        float ch_t = ch_amt * e->clean_g;
+        e->lofi_v += (lofi_t * e->clean_g - e->lofi_v) * 0.05f; e->cmp_v += (cmp_t * e->clean_g - e->cmp_v) * 0.05f;
+        e->lty_v += (lty_t - e->lty_v) * 0.05f; e->cty_v += (cty_t - e->cty_v) * 0.02f;   /* (COMP's mode glided, ~25 ms) */
+        /* CHORUS's voices: where each reads this control step, by its type (JUNO I and II: one a side, the sides opposite;
+         * ENSEMBLE: three a side a third apart, a slow sweep and a quick shimmer; WARBLE: one, slow and deep, drifting);
+         * a change of type glides there (never a jump) */
+        float chd[2][3];
+        {
+            static const float RATE[NUM_CHORUS] = { 0.5f, 0.83f, 0.6f, 0.27f, 0.33f }, BASE[NUM_CHORUS] = { 7.0f, 7.0f, 11.0f, 12.0f, 10.0f },
+                               DEPTH[NUM_CHORUS] = { 1.8f, 2.6f, 2.2f, 4.5f, 2.6f };
+            e->ch_ph += RATE[chty] * (float)BLK / SR; e->ch_ph -= fm_floorf(e->ch_ph);
+            e->ch_ph2 += 6.0f * (float)BLK / SR; e->ch_ph2 -= fm_floorf(e->ch_ph2);
+            if ((e->ch_rt -= (float)BLK / SR) <= 0.0f) {   /* (WARBLE's drift: its own dice, this core's) */
+                e->ch_seed = e->ch_seed * 1664525u + 1013904223u; e->ch_rt = 0.6f;
+                e->ch_rnd = (float)(int32_t)e->ch_seed * (1.0f / 2147483648.0f);
+            }
+            e->ch_drift += (e->ch_rnd - e->ch_drift) * 0.004f;
+            const float drift = e->ch_drift;
+            const float ms = SR * 0.001f;
+            for (int v = 0; v < 3; v++) {
+                float want = chty == 2 || v == 0 ? 1.0f : 0.0f;
+                e->ch_vw[v] += (want - e->ch_vw[v]) * 0.03f;
+                for (int c = 0; c < 2; c++) {
+                    float ph = e->ch_ph + (chty == 2 ? (float)v / 3.0f + (c ? 0.17f : 0.0f) : chty == 4 ? (c ? 0.02f : 0.0f) : (c ? 0.5f : 0.0f)) + (chty == 3 && c ? 0.25f : 0.0f);
+                    float tri = 4.0f * fm_fabsf(ph - fm_floorf(ph) - 0.5f) - 1.0f;   /* (a triangle, as a Juno's) */
+                    float d = BASE[chty] + DEPTH[chty] * (chty >= 3 ? sine_c(ph) : tri);
+                    if (chty == 2) d += 0.25f * sine_c(e->ch_ph2 + (float)v / 3.0f + (float)c * 0.4f);
+                    if (chty == 3) d += 1.5f * drift;
+                    if (chty == 4) d += 1.8f * drift + 0.06f * sine_c(e->ch_ph2);   /* (VHS: a slow wow, both sides together,
+                                                  * wandering, and a little flutter: a gentle pitch drift, ~10 cents) */
+                    float tgt = d * ms, cur = e->ch_d[c][v];
+                    chd[c][v] = cur + clampf(tgt - cur, -6.0f, 6.0f);   /* (glided: at most 6 samples a control step) */
+                }
+            }
+        }
         /* LO-FI TYPE: TAPE to the left, DIGITAL to the right, both in the middle; the tape's depth glided slowly (the
          * line's length follows it, so turning it is a little tape's pitch sag, never a jump) */
         float tape_t = e->lofi_v * clamp01(2.0f - 2.0f * e->lty_v), digk = clamp01(2.0f * e->lty_v);
@@ -949,33 +1006,31 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
         e->tp_d = td1;
         float td_d = (td1 - td0) * dk;
         float t_a = 1.0f - 0.8f * e->tp_amt, t_sq = 1.0f + 2.0f * e->tp_amt, t_mk = (1.0f + t_sq) / t_sq;
-        /* COMP TYPE: GLUE (slow, gentle) to PUMP (fast, deeper); 50 as before */
-        float ct = e->cty_v - 0.5f;
-        float c_att = 0.0075f * fm_exp2f(ct * 3.0f), c_rel = 0.00015f * fm_exp2f(ct * 2.8f);
-        /* COMP's gain: worked out once a control step from its level (a peak follower), slid to a sample at a time */
-        float thr = -8.0f - 22.0f * e->cmp_v, ratio = 1.0f + 7.0f * e->cmp_v * (0.6f + 0.8f * e->cty_v);
+        /* COMP's modes, glided between: GLUE (10 ms attack, ~350 ms release, 2:1: holding it together), SP-404 (0.5 ms, ~90
+         * ms, 12:1, squashed hard into tape saturation, its top softened: loud and crunchy), FOLD (3 ms, ~150 ms, 4:1, into
+         * a wavefolder); COMP's amount pushes each harder */
+        float cm = e->cty_v, wsp = clamp01(1.0f - fm_fabsf(cm - 1.0f)), wfd = clamp01(cm - 1.0f), wgl = clamp01(1.0f - cm);
+        float t_att = 0.010f * wgl + 0.0005f * wsp + 0.003f * wfd, t_rel = 0.35f * wgl + 0.09f * wsp + 0.15f * wfd;
+        float c_att = 1.0f - fm_expf(-1.0f / (t_att * SR)), c_rel = 1.0f - fm_expf(-1.0f / (t_rel * SR));
+        /* COMP's gain: worked out once a control step from its level (a peak follower), slid to a sample at a time; and its
+         * make-up: the reduction averaged over ~1 s given back (up to 12 dB), so turning COMP up never dips the level */
+        float thr = -6.0f - 24.0f * e->cmp_v - 4.0f * wsp, ratio = 2.0f * wgl + 12.0f * wsp + 4.0f * wfd;
+        const float ws_sp = wsp * clamp01(e->cmp_v * 8.0f), ws_fd = wfd * clamp01(e->cmp_v * 8.0f);
+        const float sdv = 0.25f + 0.6f * e->cmp_v, fdv = 0.15f + 0.75f * e->cmp_v;
+        const float ct = wsp;                    /* (SP-404: a little less given back: its squash is loud already) */
         float lvl_db = 6.0206f * fm_log2f(e->cmp_env + 1e-6f), over = lvl_db - thr;
-        float gdb = over > 0.0f ? -over * (1.0f - 1.0f / ratio) : 0.0f;
+        float gdb = (over > 0.0f ? -over * (1.0f - 1.0f / ratio) : 0.0f) * clamp01(e->cmp_v * 20.0f);   /* (eased in from nothing) */
+        (void)ct;
         float cg_t = fm_exp2f(gdb * 0.166096f), cg0 = e->cmp_g, cg_d = (cg_t - cg0) * dk;
         /* each stage a pass of its own over the control step's 32 samples (its state in locals: short loops, kept in
          * registers) */
         float bl[BLK], br[BLK];
         const float *dl = &e->dry[e->dcur ^ 1][0][sb * BLK], *dr = &e->dry[e->dcur ^ 1][1][sb * BLK];
-        {   /* DRIVE (DRIVE TYPE's curve, its level held, eased in from nothing), then the DC blocker (~10 Hz): what the
-             * uneven curves and the tangles leave, out whatever LOW CUT says */
+        {   /* the DC blocker (~10 Hz): what the oscillators' drives and the tangles leave, out whatever LOW CUT says */
             float cg = e->clean_g, x0 = e->dc_x[0], x1 = e->dc_x[1], y0 = e->dc_y[0], y1 = e->dc_y[1];
-            const float dvd = (e->drv_v - drv0) * dk;
-            const int on = drv0 > 0.005f || e->drv_v > 0.005f;
             for (int j = 0; j < BLK; j++) {
                 cg += (clean_t - cg) * 0.002f;
                 float l = dl[j], r = dr[j];
-                if (on) {
-                    float dv = drv0 + dvd * (float)j, g = 1.0f + dv * dv * 10.0f;
-                    float la = drive_curve(dc0, l, g, dv), ra = drive_curve(dc0, r, g, dv);
-                    if (dfr > 0.002f) { la += (drive_curve(dc0 + 1, l, g, dv) - la) * dfr; ra += (drive_curve(dc0 + 1, r, g, dv) - ra) * dfr; }
-                    float w = clamp01(dv * 20.0f);
-                    l += (la - l) * w; r += (ra - r) * w;
-                }
                 float yl = l - x0 + 0.9986f * y0, yr = r - x1 + 0.9986f * y1;
                 x0 = l; x1 = r; y0 = yl; y1 = yr;
                 bl[j] = yl; br[j] = yr;
@@ -1018,6 +1073,40 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
             }
             e->lf_cnt = cnt; e->lf_h[0] = h0; e->lf_h[1] = h1;
         }
+        {   /* CHORUS: the voice copied onto a short line and read back wobbling (one voice a side, or ENSEMBLE's three),
+             * mixed in with the dry; the line always written, so turning it up starts it clean */
+            float *cb0 = e->ch_buf[0], *cb1 = e->ch_buf[1];
+            int w = e->ch_w;
+            const float wt0 = e->ch_wet; e->ch_wet += (ch_t - e->ch_wet) * 0.05f;
+            const float dg0 = e->ch_dg; e->ch_dg += ((chty == 4 ? 0.85f : 0.35f) - e->ch_dg) * 0.05f;   /* (VHS: mostly the
+                                                  * wobbling copy, so the pitch moves, not a doubling; glided) */
+            if (wt0 < 0.0005f && e->ch_wet < 0.0005f) {
+                for (int j = 0; j < BLK; j++) { cb0[w] = bl[j]; cb1[w] = br[j]; w = (w + 1) & (CH_N - 1); }
+            } else {
+                float dd[2][3], d0[2][3];
+                for (int c = 0; c < 2; c++) for (int v = 0; v < 3; v++) { d0[c][v] = e->ch_d[c][v]; dd[c][v] = (chd[c][v] - d0[c][v]) * dk; e->ch_d[c][v] = chd[c][v]; }
+                const float wtd = (e->ch_wet - wt0) * dk, dgd = (e->ch_dg - dg0) * dk, vn = e->ch_vw[0] + e->ch_vw[1] + e->ch_vw[2];
+                const float vk = vn > 0.01f ? 1.0f / vn : 1.0f;
+                for (int j = 0; j < BLK; j++) {
+                    float l = bl[j], r = br[j], wl = 0.0f, wr = 0.0f;
+                    cb0[w] = l; cb1[w] = r;
+                    for (int v = 0; v < 3; v++) {
+                        if (e->ch_vw[v] < 0.001f) continue;
+                        for (int c = 0; c < 2; c++) {
+                            float rp = (float)w - (d0[c][v] + dd[c][v] * (float)j); if (rp < 0.0f) rp += (float)CH_N;
+                            int i0 = (int)rp; float fr = rp - (float)i0; i0 &= CH_N - 1; int i1 = (i0 + 1) & (CH_N - 1);
+                            const float *cb = c ? cb1 : cb0;
+                            float y = (cb[i0] + (cb[i1] - cb[i0]) * fr) * e->ch_vw[v];
+                            if (c) wr += y; else wl += y;
+                        }
+                    }
+                    w = (w + 1) & (CH_N - 1);
+                    float m = wt0 + wtd * (float)j, dg = dg0 + dgd * (float)j, wg = 0.75f + (dg - 0.35f) * 0.4f;
+                    bl[j] = l * (1.0f - dg * m) + wl * vk * wg * m; br[j] = r * (1.0f - dg * m) + wr * vk * wg * m;
+                }
+            }
+            e->ch_w = w;
+        }
         {   /* COMP (its ears: quick to rise, slow to fall, as COMP TYPE says), LOW CUT, the top (a gentle slope from ~6 kHz,
              * the air above left to Expectation Reality's hats, aliasing tamed), Expectation Reality's kick (the garden
              * dipping under it, LINK: up to 7 dB, back within an eighth), the leveller's ears */
@@ -1025,14 +1114,46 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
             const int con = cmp0 > 0.005f || e->cmp_v > 0.005f;
             const float lg = e->lev_g;
             float *oL = outL + sb * BLK, *oR = outR + sb * BLK;
+            float cmi = 0.0f;
             for (int j = 0; j < BLK; j++) {
                 float l = bl[j], r = br[j];
+                cmi += l * l + r * r;
                 float a = fm_maxf(fm_fabsf(l), fm_fabsf(r));
                 ce += (a - ce) * (a > ce ? c_att : c_rel);
                 if (con) { float g = cg0 + cg_d * (float)(j + 1); l *= g; r *= g; }
                 bl[j] = l; br[j] = r;
             }
             e->cmp_env = ce; e->cmp_g = cg0 + cg_d * (float)BLK;
+            /* COMP's shaper (SP-404: tape saturation, its top softened; FOLD: a wavefolder), pushed harder as COMP turns up,
+             * its level matched as it plays (so a mode, or more COMP, changes the character, never the level) */
+            if (ws_sp > 0.002f || ws_fd > 0.002f) {
+                float lp0 = e->dr_lp[0], lp1 = e->dr_lp[1], si = 0.0f, so = 0.0f, dmk = e->dr_mk;
+                const float gs = 1.0f + sdv * 5.0f + sdv * sdv * 12.0f, gf = 1.0f + fdv * 5.0f;
+                const float tk = 1.0f - 0.6f * ws_sp * clamp01(sdv * 2.0f);
+                for (int j = 0; j < BLK; j++) {
+                    float l = bl[j], r = br[j], la = l, ra = r;
+                    if (ws_sp > 0.002f) { la += (drive_curve(0, l, gs, sdv) - la) * ws_sp; ra += (drive_curve(0, r, gs, sdv) - ra) * ws_sp; }
+                    if (ws_fd > 0.002f) { la += (drive_curve(2, l, gf, fdv) - la) * ws_fd; ra += (drive_curve(2, r, gf, fdv) - ra) * ws_fd; }
+                    lp0 += tk * (la - lp0); lp1 += tk * (ra - lp1);
+                    si += l * l + r * r; so += lp0 * lp0 + lp1 * lp1;
+                    bl[j] = lp0 * dmk; br[j] = lp1 * dmk;
+                }
+                e->dr_lp[0] = lp0; e->dr_lp[1] = lp1;
+                e->dr_in += (si - e->dr_in) * 0.0025f; e->dr_out += (so - e->dr_out) * 0.0025f;
+                float t = e->dr_out > 1e-9f ? fm_sqrtf(e->dr_in / e->dr_out) : 1.0f;
+                e->dr_mk += (clampf(t, 0.01f, 2.0f) - e->dr_mk) * 0.01f;
+            } else { e->dr_lp[0] = bl[BLK - 1]; e->dr_lp[1] = br[BLK - 1]; e->dr_mk = 1.0f; e->dr_in = e->dr_out = 0.0f; }
+            /* COMP's make-up: the whole stage's level out matched to its level in (over ~0.5 s), whatever the patch, the mode,
+             * the amount: turning COMP up never dips the level (nor lifts it); the squash within it still heard */
+            {
+                float cmo = 0.0f, m0 = e->cm_mk;
+                for (int j = 0; j < BLK; j++) cmo += bl[j] * bl[j] + br[j] * br[j];
+                e->cm_in += (cmi - e->cm_in) * 0.0015f; e->cm_out += (cmo - e->cm_out) * 0.0015f;
+                float t = con && e->cm_out > 1e-10f ? fm_sqrtf(e->cm_in / e->cm_out) : 1.0f;
+                e->cm_mk += (clampf(t, 0.25f, 16.0f) - e->cm_mk) * 0.006f;
+                const float md = (e->cm_mk - m0) * dk;
+                for (int j = 0; j < BLK; j++) { float g = m0 + md * (float)(j + 1); bl[j] *= g; br[j] *= g; }
+            }
             /* THE BALANCE (as After Images'): the mix's lows (125-500 Hz) and highs (1-4 kHz) weighed over ~3 s, and the
              * whole tilted round 700 Hz toward a pink balance, up to 6 dB either way, slowly (~3 s): a dark roll lifted,
              * a harsh one calmed, each still itself */
@@ -1051,7 +1172,7 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
                 e->tl_m[0] = m0; e->tl_m[1] = m1; e->tl_m[2] = m2; e->tl_m[3] = m3; e->tl_elo = elo; e->tl_ehi = ehi;
                 e->tl_s[0] = s0; e->tl_s[1] = s1;
                 if (elo > 1e-9f && ehi > 1e-10f) {   /* (silence: left as it is) */
-                    float meas = 4.3429f * fm_logf(ehi / elo), want = clampf(TILT_T - meas, -TILT_MAX, TILT_MAX);
+                    float meas = 4.3429f * fm_logf(ehi / elo), want = clampf(TILT_T - meas, -TILT_MAX, TILT_LIFT);
                     if (engine_raw) want = 0.0f;
                     e->tl_db += (want - e->tl_db) * 0.00025f;   /* (~3 s, a control step at a time) */
                 }
