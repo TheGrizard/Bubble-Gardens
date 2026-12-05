@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MPL-2.0
-# the keys: the white ones play the voice in the scale (OCT- / OCT+ their octave), the black ones randomisers while
-# held; HOME held, the bottom four white keys mute and unmute A, B, C, D
+# the keys: the white ones play the voice in the scale (OCT- / OCT+ their octave), the black ones performance effects while
+# held (HOME held: randomisers); HOME held, the bottom four white keys mute and unmute A, B, C, D
 wav keys.wav
 wait 3000
 tap PLAY
@@ -33,14 +33,30 @@ wait 500
 expect playing 1
 key b0 down 100
 wait 300
-expect rnd0 1
+expect pu 7
+key b7 down 100
+wait 200
+expect pu 17
+key b7 up
+wait 200
+expect pu 7
 key b0 up
 wait 200
+expect pu 0
 expect rnd0 0
+press HOME
+wait 100
+key b0 down 100
+wait 300
+expect rnd0 1
+expect pu 0
+key b0 up
 key b10 down 100
 wait 300
 expect rnd2 7
 key b10 up
+release HOME
+wait 200
 press HOME
 wait 100
 key w1 down 100

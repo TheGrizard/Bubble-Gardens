@@ -25,9 +25,12 @@ enum {
 };
 extern const char *const GEN_NAME[NUM_GENS];
 
-enum { R_4, R_4T, R_8, R_8D, R_8T, R_16, R_16T, R_32, NUM_RATES };   /* slow to fast, as on the knob */
+enum { R_4, R_4T, R_8, R_8D, R_8T, R_16, R_16T, R_32, R_2, R_1B, R_2B, R_4B, NUM_RATES };   /* (the slow ones, a step a half
+                                                  * note to four bars, added after: saved patches keep theirs; RATE_ORD
+                                                  * the knob's order, slow to fast) */
+extern const uint8_t RATE_ORD[NUM_RATES];
 extern const char *const RATE_NAME[NUM_RATES];
-extern const uint8_t RATE_TICKS[NUM_RATES];                           /* ticks a step (96 a beat) */
+extern const uint16_t RATE_TICKS[NUM_RATES];                           /* ticks a step (96 a beat) */
 #define TPB 96
 #define MAXLEN 32
 #define MINLEN 3

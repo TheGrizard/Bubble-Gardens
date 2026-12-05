@@ -3,18 +3,22 @@
 #include "patch.h"
 
 const char *const SRC_NAME[NSRC] = { "A", "B", "C", "D" };
-const char *const TYPE_NAME[NUM_TYPES] = { "ANALOG", "SINE", "FOLD", "FM", "SYNC", "NOISE", "STRING", "PING", "SUB", "BUBBLE", "VOICE", "BITS", "KEYS", "REESE" };
-const char *const TYPE_SHORT[NUM_TYPES] = { "ANLG", "SINE", "FOLD", "FM", "SYNC", "NOIS", "STRG", "PING", "SUB", "BUBL", "VOX", "BITS", "KEYS", "REES" };
+const char *const TYPE_NAME[NUM_TYPES] = { "ANALOG", "SINE", "FOLD", "FM", "SYNC", "NOISE", "STRING", "PING", "SUB", "BUBBLE", "VOICE", "BITS", "KEYS", "REESE", "BOWED", "CZ", "WAVETABLE" };
+const char *const TYPE_SHORT[NUM_TYPES] = { "ANLG", "SINE", "FOLD", "FM", "SYNC", "NOIS", "STRG", "PING", "SUB", "BUBL", "VOX", "BITS", "KEYS", "REES", "BOW", "CZ", "WAVE" };
 const char *const KIND_NAME[NKINDS] = { "FM", "PM", "SHAPE", "RING", "SYNC" };
 const char *const VCA_NAME[NUM_VCA] = { "ENV", "GATE", "DRONE", "LEGATO" };
 const char *const RATIO_NAME[NUM_RATIOS] = { "1:1", "2:1", "3:1", "4:1", "1:2", "3:2", "4:3", "5:4", "7:4", "1.41", "2.76", "3.53" };
 const float RATIO_MUL[NUM_RATIOS] = { 1.0f, 2.0f, 3.0f, 4.0f, 0.5f, 1.5f, 1.33333f, 1.25f, 1.75f, 1.41421f, 2.76f, 3.53f };
-const char *const VOICING_NAME[NUM_VOICINGS] = { "UNISON", "HOCKET", "HARMONY", "DRONE", "CANON", "SPLIT" };
-const char *const LSHAPE_NAME[NUM_LSHAPES] = { "SINE", "TRIANGLE", "RAMP", "SAW", "SQUARE", "RANDOM", "SMOOTH", "SEQ 1", "SEQ 2" };
+const char *const VOICING_NAME[NUM_VOICINGS] = { "UNISON", "HOCKET", "HARMONY", "DRONE", "CANON", "SPLIT", "RANDOM" };
+const char *const LSHAPE_NAME[NUM_LSHAPES] = { "SINE", "TRIANGLE", "RAMP", "SAW", "SQUARE", "RANDOM", "SMOOTH", "SEQ 1", "SEQ 2", "FUNC 1", "FUNC 2", "SLEW 1", "SLEW 2" };
 const char *const LRATE_NAME[NUM_LRATES] = { "4 BARS", "2 BARS", "1 BAR", "1/2", "1/4", "1/8", "1/16", "1/4T", "1/8T", "1/16T",
-                                             "0.05 HZ", "0.1 HZ", "0.25 HZ", "0.6 HZ", "1.5 HZ", "4 HZ", "9 HZ", "20 HZ", "45 HZ", "110 HZ" };
+                                             "0.05 HZ", "0.1 HZ", "0.25 HZ", "0.6 HZ", "1.5 HZ", "4 HZ", "9 HZ", "20 HZ", "45 HZ", "110 HZ",
+                                             "8 BARS", "16 BARS", "32 BARS" };
 const float LRATE_VAL[NUM_LRATES] = { 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 0.666667f, 0.333333f, 0.166667f,
-                                      0.05f, 0.1f, 0.25f, 0.6f, 1.5f, 4.0f, 9.0f, 20.0f, 45.0f, 110.0f };
+                                      0.05f, 0.1f, 0.25f, 0.6f, 1.5f, 4.0f, 9.0f, 20.0f, 45.0f, 110.0f, 32.0f, 64.0f, 128.0f };
+const uint8_t LRATE_ORD[NUM_LRATES] = { 22, 21, 20, 0, 1, 2, 3, 4, 7, 5, 8, 6, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 };   /* (32 bars
+                                                  * down to 1/16T, then free from 0.05 Hz up) */
+const char *const LTRIG_NAME[NUM_LTRIG] = { "OFF", "SEQ 1", "SEQ 2", "ANY NOTE" };
 const char *const CHORUS_NAME[NUM_CHORUS] = { "JUNO I", "JUNO II", "ENSEMBLE", "WARBLE", "VHS" };
 const char *const CMODE_NAME[NUM_CMODES] = { "GLUE", "SP-404", "FOLD" };
 const char *const PERS_NAME[NUM_PERS] = { "FIZZ", "BLOOM", "TEMPLE", "SWAMP" };
@@ -96,7 +100,8 @@ static const Prof PROF[NUM_PERS] = {
         { 25, 55, 0, 15, 40, 70, 35, 55 } },
     {   /* TEMPLE, beside CLOUDS: always a DRONE (the voice open, the filter envelope swelling each note): slow merging
          * drones, a few long notes falling, now and then a bell; gentle cables */
-        { 0, 7, 4, 3, 0, 0, 1, 1, 2, 2, 3, 0, 1 }, { 0, 6, 2, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0 },   /* (smooth: sines, folds, soft FM, vowels) */
+        { 0, 7, 4, 3, 0, 0, 1, 1, 2, 2, 3, 0, 1, 0, 3, 0, 2 }, { 0, 6, 2, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0 },   /* (smooth: sines, folds, soft
+                                                  * FM, vowels, bowed strings, soft wavetables) */
         /* gens: EUC TUR MRK LOR BNC ORB LIF CHM PHS DRK MEL ACD ARP PRB RAT GLT MUT CHD FALL */
         { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1 },   /* (FALL only: the home chord's notes) */
         { 6, 2, 1, 0, 0, 0, 0, 0 },
@@ -331,7 +336,7 @@ static void deal_patterns(Patch *p, Rng *r)
     for (int i = NSRC - 1; i > 0; i--) { int j = rng_int(r, i + 1), t = ord[i]; ord[i] = ord[j]; ord[j] = t; }
     for (int i = 0; i < NSEQ; i++) {
         SeqP *q = &p->q[i];
-        q->to[0] = (uint8_t)ord[2 * i]; q->to[1] = (uint8_t)ord[2 * i + 1]; q->spare0 = q->spare1 = 0;
+        q->to[0] = (uint8_t)ord[2 * i]; q->to[1] = (uint8_t)ord[2 * i + 1]; q->accent = q->slide = 0;
         q->gen = (uint8_t)pick(r, pf->gens, NUM_GENS);
         if (i == 1 && q->gen == p->q[0].gen && rng_chance(r, 0.6f)) q->gen = (uint8_t)pick(r, pf->gens, NUM_GENS);
         int len = rr(r, pf->len_lo, pf->len_hi);
@@ -578,6 +583,8 @@ static void bloom_seqs(Patch *p, Rng *r, int stab)
         b->range = (uint8_t)clampi(rr(r, sn, sn + 3), 3, 14); b->root = (uint8_t)rr(r, 2, 4);
         b->voicing = (uint8_t)(rng_chance(r, 0.3f) ? VO_HOCKET : VO_UNISON);
     }
+    a->accent = (uint8_t)rr(r, 10, 30); a->slide = (uint8_t)rr(r, 0, 10);   /* (the bassline's accents; a slide now and then) */
+    b->accent = (uint8_t)rr(r, 5, 20); b->slide = 0;
 }
 
 static void bloom_instrument(Patch *p, Rng *r, int stab)
@@ -589,9 +596,9 @@ static void bloom_instrument(Patch *p, Rng *r, int stab)
     else { set_src(&p->s[a0], T_FM, rr(r, 8, 28), rr(r, 0, 10), rr(r, 68, 80), -1, rr(r, 0, 6)); p->s[a0].var = 0; }
     set_src(&p->s[a1], rng_chance(r, 0.7f) ? T_ANALOG : T_FOLD, rr(r, 5, 30), 0, rr(r, 36, 50), -1, p->s[a0].glide);
     if (stab) {
-        static const uint8_t ST[4] = { T_FM, T_ANALOG, T_FOLD, T_REESE }, STW[4] = { 3, 2, 1, 3 };   /* (REESE: detuned saws,
-                                                  * the dub-techno chord's richness) */
-        int t = ST[pick(r, STW, 4)];
+        static const uint8_t ST[5] = { T_FM, T_ANALOG, T_FOLD, T_REESE, T_WAVE }, STW[5] = { 3, 2, 1, 3, 2 };   /* (REESE: detuned
+                                                  * saws, the dub-techno chord's richness; a wavetable's glass) */
+        int t = ST[pick(r, STW, 5)];
         set_src(&p->s[b0], t, rr(r, 15, 45), 0, rr(r, 60, 72), 0, 0);
         set_src(&p->s[b1], t, rr(r, 15, 45), 0, rr(r, 54, 66), 0, 0);
         p->s[b0].var = p->s[b1].var = (uint8_t)rng_int(r, 2);
@@ -635,6 +642,8 @@ static void fizz_seqs(Patch *p, Rng *r)
     b->range = (uint8_t)rr(r, 3, 6); b->root = 0; b->density = (uint8_t)rr(r, 18, 25);
     b->voicing = VO_UNISON;
     if (b->lane_to < DST_LP && b->lane_to % NKINDS != K_SHAPE) { b->lane_to = (uint8_t)DST_LP; b->lane_amt = (uint8_t)rr(r, 0, 30); }
+    a->accent = (uint8_t)rr(r, 15, 35); a->slide = (uint8_t)rr(r, 8, 22);   /* (a 303's accents and slides: the lead's) */
+    b->accent = (uint8_t)rr(r, 10, 25); b->slide = (uint8_t)rr(r, 0, 12);
 }
 
 static void fizz_instrument(Patch *p, Rng *r)
@@ -654,7 +663,11 @@ static void fizz_instrument(Patch *p, Rng *r)
         p->reso = (uint8_t)rr(r, 15, 35); p->squelch = (uint8_t)rr(r, 15, 40); p->lp = (uint8_t)rr(r, 26, 44);   /* (warm, not glassy) */
         Rng f; rng_seed(&f, p->seed ^ 0x7A0u);
         p->drvtype = (uint8_t)(rng_chance(&f, 0.5f) ? CH_JUNO1 : CH_JUNO2); p->drive = (uint8_t)rr(&f, 30, 55);
-    } else if (x < 80) {                         /* DX: an FM bell or e-piano lead */
+    } else if (x < 72) {                         /* CZ: phase distortion, a saw bending or a resonant zap, the filter wide */
+        set_src(&p->s[a0], T_CZ, rr(r, 20, 70), 0, rr(r, 72, 84), 0, rr(r, 0, 8)); p->s[a0].var = (uint8_t)rng_int(r, 2);
+        set_src(&p->s[a1], T_CZ, rr(r, 10, 40), 0, rr(r, 40, 52), -1, p->s[a0].glide); p->s[a1].var = 0;
+        p->reso = (uint8_t)rr(r, 10, 35); p->squelch = (uint8_t)rr(r, 20, 50); p->lp = (uint8_t)rr(r, 40, 62);
+    } else if (x < 82) {                         /* DX: an FM bell or e-piano lead */
         set_src(&p->s[a0], T_FM, rr(r, 30, 60), 0, rr(r, 70, 82), 0, 0); p->s[a0].var = (uint8_t)(rng_chance(r, 0.5f) ? 1 : 2);
         set_src(&p->s[a1], T_FM, rr(r, 20, 45), 0, rr(r, 40, 52), -1, 0); p->s[a1].var = 0;
         p->reso = (uint8_t)rr(r, 5, 25); p->squelch = (uint8_t)rr(r, 10, 35); p->lp = (uint8_t)rr(r, 34, 52);
@@ -758,7 +771,7 @@ void patch_bring(Patch *p)
 {
     p->drive = 0; p->drvtype = CH_JUNO1; p->lofitype = 100; p->cmptype = CM_GLUE; p->panning = 50;   /* (DRIVE, gone, now
                                                   * CHORUS: off; a digital lo-fi as it was; COMP on GLUE; no panner) */
-    p->vmode = VM_ONE; for (int i = 0; i < 11; i++) p->reserve[i] = 0;
+    p->vmode = VM_ONE; p->shift = 50; p->shmix = 0; for (int i = 0; i < NLFO; i++) p->ltrig[i] = 0; for (int i = 0; i < 3; i++) p->reserve[i] = 0;
     p->mood = 50;                                /* (MOOD means something new from v0.3: 12 o'clock, the patch as set) */
     if (p->fattack || p->fdecay || p->keytrk) return;
     p->fattack = p->attack; p->fdecay = p->decay; p->keytrk = 50;
@@ -779,12 +792,13 @@ int patch_ok(const Patch *p)
         if (q->glide > 100 || q->pan > 100 || q->level > 100) return 0;
     }
     for (int i = 0; i < NCAB; i++) if (p->c[i].on > 1 || p->c[i].from >= NSRC || p->c[i].to >= NDST || p->c[i].amt > 100) return 0;
+    for (int i = 0; i < NLFO; i++) if (p->ltrig[i] >= NUM_LTRIG) return 0;
     for (int i = 0; i < NLFO; i++) if (p->l[i].shape >= NUM_LSHAPES || p->l[i].rate >= NUM_LRATES || p->l[i].to >= NLDST || p->l[i].depth > 100) return 0;
     for (int i = 0; i < NSEQ; i++) {
         const SeqP *q = &p->q[i];
         if (q->gen >= NUM_GENS || q->len < MINLEN || q->len > MAXLEN || q->density > 100 || q->rate >= NUM_RATES) return 0;
         if (q->voicing >= NUM_VOICINGS || q->range < 3 || q->range > 14 || q->lane_to >= NLDST || q->lane_amt > 100) return 0;
-        if (q->to[0] >= NSRC || q->to[1] >= NSRC) return 0;
+        if (q->to[0] >= NSRC || q->to[1] >= NSRC || q->accent > 100 || q->slide > 100) return 0;
     }
     return 1;
 }

@@ -19,7 +19,8 @@
  *   SAVE               keep the patch; PLAY start / stop; HOME held + OCT- / OCT+  back and forward through the patches
  *                      REC replaced; OCT- / OCT+ the keys' octave
  *   white keys         the voice played in the scale (HOME held: the bottom four mute A, B, C, D)
- *   black keys         randomisers: a new value at each note while held (A's shape, note, cutoff; B's ...) */
+ *   black keys         performance effects while held (half, double, reverse, freeze, stutter, ratchet, scatter, slide,
+ *                      octave down, up, low-pass); HOME held: the randomisers (A's shape, note, cutoff; B's ...) */
 #include "fastmath.h"
 #include "dsp/engine.h"
 #include "btdev.h"
@@ -316,16 +317,16 @@ static void int_text(int32_t v, char *b)
 static const char *const NOTE_NAME[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
 
 /* ------------------------------------------------------------------ the pages */
-enum { PG_HOME, PG_OSC, PG_TUNE, PG_SEQ1, PG_PLAY1, PG_SEQ2, PG_PLAY2, PG_LANES, PG_ENV, PG_FILTER, PG_FENV, PG_FX, PG_FX2, PG_MATRIX,
+enum { PG_HOME, PG_OSC, PG_TUNE, PG_SEQ1, PG_PLAY1, PG_SEQ2, PG_PLAY2, PG_LANES, PG_ACCENT, PG_ENV, PG_FILTER, PG_FENV, PG_FX, PG_FX2, PG_FX3, PG_MATRIX,
        PG_LFOS, PG_MOTION, PG_MACROS, PG_PERS, PG_VISUALS, PG_SCALE, PG_MIDI, PG_CHAN, PG_USB, PG_BT, NPAGES };
 static const char *const PAGE_NAME[NPAGES] = { "HOME", "OSCILLATOR", "TUNING", "SEQUENCER 1", "SEQ 1 PLAYS", "SEQUENCER 2",
-    "SEQ 2 PLAYS", "LANES", "ENVELOPE", "FILTER", "FILTER ENV", "EFFECTS", "EFFECTS 2", "MATRIX", "LFOS", "MOTION", "MACROS", "PERSONALITY", "VISUALS",
+    "SEQ 2 PLAYS", "LANES", "ACCENTS", "ENVELOPE", "FILTER", "FILTER ENV", "EFFECTS", "EFFECTS 2", "EFFECTS 3", "MATRIX", "LFOS", "MOTION", "MACROS", "PERSONALITY", "VISUALS",
     "SCALE", "MIDI", "CHANNELS", "USB AUDIO", "BLUETOOTH" };
-static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_ENV, B_ENV, B_ENV, B_FX, B_FX, B_LFO,
+static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_ENV, B_ENV, B_ENV, B_FX, B_FX, B_FX, B_LFO,
     B_LFO, B_LFO, B_GLO, B_GLO, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_ARP };
 enum { K_NONE, K_PCT, K_TYPE, K_RATIO, K_OCT, K_PAN, K_GEN, K_LEN, K_RATE, K_VOICING, K_RANGE, K_LDST, K_OSCS, K_VCA,
        K_LOWCUT, K_SLOT, K_FROM, K_TO, K_AMT, K_LFO, K_LSHAPE, K_LRATE, K_PERS, K_STYLE, K_KEY, K_SCALE, K_TEMPO, K_ONOFF,
-       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING, K_VMODE,
+       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING, K_VMODE, K_SHIFT, K_LTRIG,
        K_BT, K_BTDEV, K_BTLINK };   /* (Bluetooth's last: from K_BT on, knob_turn treats a knob as Bluetooth's) */
 /* where: 0 the patch, 1 the chosen oscillator, 2 the settings, 3 sequencer 1, 4 sequencer 2, 5 the matrix's slot,
  * 6 the chosen LFO */
@@ -344,13 +345,15 @@ static const Knob PAGES[NPAGES][4] = {
     { { "TYPE", K_GEN, 4, QO(gen) }, { "LENGTH", K_LEN, 4, QO(len) }, { "RATE", K_RATE, 4, QO(rate) }, { "DENSITY", K_PCT, 4, QO(density) } },
     { { "PLAYS", K_OSCS, 4, QO(to) }, { "VOICING", K_VOICING, 4, QO(voicing) }, { "RANGE", K_RANGE, 4, QO(range) }, { "ROOT", K_RANGE, 4, QO(root) } },
     { { "LANE 1 TO", K_LDST, 3, QO(lane_to) }, { "LANE 1", K_PCT, 3, QO(lane_amt) }, { "LANE 2 TO", K_LDST, 4, QO(lane_to) }, { "LANE 2", K_PCT, 4, QO(lane_amt) } },
+    { { "ACCENT 1", K_PCT, 3, QO(accent) }, { "SLIDE 1", K_PCT, 3, QO(slide) }, { "ACCENT 2", K_PCT, 4, QO(accent) }, { "SLIDE 2", K_PCT, 4, QO(slide) } },
     { { "VCA", K_VCA, 0, PO(vca) }, { "ATTACK", K_PCT, 0, PO(attack) }, { "DECAY", K_PCT, 0, PO(decay) }, { "VOICES", K_VMODE, 0, PO(vmode) } },
     { { "LOW PASS", K_PCT, 0, PO(lp) }, { "RESO", K_PCT, 0, PO(reso) }, { "HIGH PASS", K_HP, 0, PO(hp) }, { "LOW CUT", K_LOWCUT, 0, PO(lowcut) } },
     { { "ATTACK", K_PCT, 0, PO(fattack) }, { "DECAY", K_PCT, 0, PO(fdecay) }, { "SQUELCH", K_PCT, 0, PO(squelch) }, { "KEY", K_PCT, 0, PO(keytrk) } },
     { { "CHORUS", K_PCT, 0, PO(drive) }, { "LO-FI", K_PCT, 0, PO(lofi) }, { "COMP", K_PCT, 0, PO(comp) }, { "WIDTH", K_PCT, 0, PO(width) } },
     { { "CHORUS", K_DTYPE, 0, PO(drvtype) }, { "LO-FI", K_LTYPE, 0, PO(lofitype) }, { "COMP", K_CTYPE, 0, PO(cmptype) }, { "PANNING", K_PANNING, 0, PO(panning) } },
+    { { "SHIFT", K_SHIFT, 0, PO(shift) }, { "SHIFT MIX", K_PCT, 0, PO(shmix) }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 } },
     { { "SLOT", K_SLOT, 5, 0 }, { "FROM", K_FROM, 5, 0 }, { "TO", K_TO, 5, 0 }, { "AMOUNT", K_AMT, 5, 0 } },
-    { { "LFO", K_LFO, 6, 0 }, { "SHAPE", K_LSHAPE, 6, LO(shape) }, { "RATE", K_LRATE, 6, LO(rate) }, { "", K_NONE, 6, 0 } },
+    { { "LFO", K_LFO, 6, 0 }, { "SHAPE", K_LSHAPE, 6, LO(shape) }, { "RATE", K_LRATE, 6, LO(rate) }, { "RESTART", K_LTRIG, 7, 0 } },
     { { "LINK", K_PCT, 0, PO(link) }, { "TANGLE", K_PCT, 0, PO(tangle) }, { "FLOW", K_PCT, 0, PO(flow) }, { "CHAOS", K_PCT, 0, PO(chaos) } },
     { { "MOOD", K_PCT, 0, PO(mood) }, { "ACTIVITY", K_PCT, 0, PO(activity) }, { "EVOLVE", K_PCT, 0, PO(evolve) }, { "DRIFT", K_PCT, 0, PO(drift) } },
     { { "PERSONALITY", K_PERS, 0, PO(pers) }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 } },
@@ -420,6 +423,7 @@ static uint8_t *knob_ptr(int pg, int k)
     case 3: return (uint8_t *)&set.cur.q[0] + kn->off;
     case 4: return (uint8_t *)&set.cur.q[1] + kn->off;
     case 6: return (uint8_t *)&set.cur.l[ui.lfo] + kn->off;
+    case 7: return &set.cur.ltrig[ui.lfo];
     case 5: return 0;
     default: return (uint8_t *)&set.cur + kn->off;
     }
@@ -479,6 +483,8 @@ static int slot_is_lfo(void) { return ui.slot >= NCAB && !slot_is_lane(); }
 static Cable *slot_cab(void) { return &set.cur.c[ui.slot % NCAB]; }
 static LfoP *slot_lfo(void) { return &set.cur.l[(ui.slot - NCAB) % NLFO]; }
 static const uint8_t OSCS[6][2] = { { 0, 1 }, { 0, 2 }, { 0, 3 }, { 1, 2 }, { 1, 3 }, { 2, 3 } };
+static int ord_pos(const uint8_t *ord, int n, int v) { for (int i = 0; i < n; i++) if (ord[i] == v) return i; return 0; }   /* (a
+                                                  * knob's place for a value kept in another order) */
 static int oscs_pos(const uint8_t *to)
 {
     int a = to[0] < to[1] ? to[0] : to[1], b = to[0] < to[1] ? to[1] : to[0];
@@ -519,7 +525,13 @@ static void knob_text(int pg, int k, char *s)
     case K_AMT: int_text(slot_is_lane() ? slot_lane()->lane_amt : slot_is_lfo() ? slot_lfo()->depth : slot_cab()->amt, s); break;
     case K_LFO: int_text(ui.lfo + 1, s); break;
     case K_LSHAPE: text_cat(s, LSHAPE_NAME[v % NUM_LSHAPES]); break;
-    case K_LRATE: text_cat(s, set.cur.l[ui.lfo].shape >= LS_SEQ1 ? "ITS NOTES" : LRATE_NAME[v % NUM_LRATES]); break;
+    case K_LTRIG: text_cat(s, LTRIG_NAME[v % NUM_LTRIG]); break;
+    case K_SHIFT: {                              /* (the Hz: fine near the middle) */
+        float d = ((float)v - 50.0f) * 0.02f; int hz = (int)(300.0f * d * fm_fabsf(d) + (d >= 0 ? 0.5f : -0.5f));
+        if (!hz) text_cat(s, "0 HZ"); else { if (hz > 0) text_cat(s, "+"); char n[8]; int_text(hz, n); text_cat(s, n); text_cat(s, " HZ"); }
+        break;
+    }
+    case K_LRATE: text_cat(s, (set.cur.l[ui.lfo].shape == LS_SEQ1 || set.cur.l[ui.lfo].shape == LS_SEQ2) ? "ITS NOTES" : LRATE_NAME[v % NUM_LRATES]); break;
     case K_PERS: text_cat(s, PERS_NAME[v % NUM_PERS]); break;
     case K_ULVL: int_text(v, s); break;
     case K_CLOCK: text_cat(s, SYNC_NAME[CLK_THRU ? NSYNC : v % NSYNC]); break;
@@ -558,7 +570,7 @@ static float knob_frac(int pg, int k)
     case K_GEN: return (float)v / (NUM_GENS - 1);
     case K_LEN: return (float)(v - MINLEN) / (float)(MAXLEN - MINLEN);
     case K_RANGE: return (float)v / 14.0f;
-    case K_RATE: return (float)v / (NUM_RATES - 1);
+    case K_RATE: return (float)ord_pos(RATE_ORD, NUM_RATES, v) / (NUM_RATES - 1);
     case K_VOICING: return (float)v / (NUM_VOICINGS - 1);
     case K_LDST: return (float)v / (NLDST - 1);
     case K_OSCS: return (float)oscs_pos(pp) / 5.0f;
@@ -573,7 +585,8 @@ static float knob_frac(int pg, int k)
     case K_AMT: return (float)(slot_is_lane() ? slot_lane()->lane_amt : slot_is_lfo() ? slot_lfo()->depth : slot_cab()->amt) / 100.0f;
     case K_LFO: return (float)ui.lfo / (NLFO - 1);
     case K_LSHAPE: return (float)v / (NUM_LSHAPES - 1);
-    case K_LRATE: return (float)v / (NUM_LRATES - 1);
+    case K_LTRIG: return (float)v / (NUM_LTRIG - 1);
+    case K_LRATE: return (float)ord_pos(LRATE_ORD, NUM_LRATES, v) / (NUM_LRATES - 1);
     case K_PERS: return (float)v / (NUM_PERS - 1);
     case K_CLOCK: return (float)(CLK_THRU ? NSYNC : v) / NSYNC;
     case K_KEY: return (float)v / 11.0f;
@@ -838,7 +851,8 @@ static void knob_turn(int k, int d)
         return;
     }
     int v = kn->kind == K_OCT ? (int8_t)*p : kn->kind == K_REC ? *p & 1 : kn->kind == K_ROUTE ? *p >> 1 & 1 : kn->kind == K_CLOCK && CLK_THRU ? NSYNC
-          : kn->kind == K_OSCS ? oscs_pos(p) : *p, lo = 0, hi = 100, step = 2, wrap = 0;
+          : kn->kind == K_OSCS ? oscs_pos(p) : kn->kind == K_RATE ? ord_pos(RATE_ORD, NUM_RATES, *p)
+          : kn->kind == K_LRATE ? ord_pos(LRATE_ORD, NUM_LRATES, *p) : *p, lo = 0, hi = 100, step = 2, wrap = 0;
     switch (kn->kind) {
     case K_REC: case K_ROUTE: case K_STYLE: hi = 1; step = 1; break;
     case K_ULVL: step = 5; break;
@@ -859,6 +873,8 @@ static void knob_turn(int k, int d)
     case K_CTYPE: hi = NUM_CMODES - 1; step = 1; break;
     case K_LOWCUT: hi = NUM_LOWCUTS - 1; step = 1; break;
     case K_LSHAPE: hi = NUM_LSHAPES - 1; step = 1; break;
+    case K_LTRIG: hi = NUM_LTRIG - 1; step = 1; break;
+    case K_SHIFT: step = 1; break;
     case K_LRATE: hi = NUM_LRATES - 1; step = 1; break;
     case K_PERS: hi = NUM_PERS - 1; step = 1; break;
     case K_CLOCK: hi = NSYNC; step = 1; break;
@@ -879,6 +895,8 @@ static void knob_turn(int k, int d)
     else if (kn->kind == K_REC) *p = (uint8_t)((*p & 2u) | (unsigned)v);
     else if (kn->kind == K_ROUTE) *p = (uint8_t)((*p & 1u) | (unsigned)v << 1);
     else if (kn->kind == K_OSCS) { p[0] = OSCS[v][0]; p[1] = OSCS[v][1]; }
+    else if (kn->kind == K_RATE) *p = RATE_ORD[v];
+    else if (kn->kind == K_LRATE) *p = LRATE_ORD[v];
     else if (kn->kind == K_CLOCK) { set.sync = (uint8_t)(v == NSYNC ? SYNC_IN : v); set.bt_on = (uint8_t)((set.bt_on & 3u) | (v == NSYNC ? 4u : 0u)); }
     else *p = (uint8_t)v;
     if (kn->kind == K_TYPE) patch_type_changed(&set.cur, ui.sel);
@@ -963,11 +981,26 @@ static void keys_input(uint32_t keys, int home)
             engine_key(&eng, 1, deg, vel); key_events++;
         } else if (up) engine_key(&eng, 0, ui.key_deg[kk], 0);
     }
+    /* the black keys: PERFORMANCE EFFECTS while held (the last pressed wins), as Expectation Reality's; with HOME held,
+     * the randomisers (a new value at each note) */
+    static const uint8_t PK[11] = { PU_HALF, PU_DOUBLE, PU_REVERSE, PU_FREEZE, PU_STUTTER, PU_RATCHET, PU_SCATTER, PU_SLIDE,
+                                    PU_OCTDN, PU_OCTUP, PU_LPF };
+    static int8_t pu_key = -1;
+    if (pu_key >= 0 && !(keys >> BK[pu_key] & 1u)) {   /* (let go: another still held takes over, or none) */
+        pu_key = -1;
+        for (int j = 10; j >= 0; j--) if (BK[j] < NKEYS && (keys >> BK[j] & 1u) && !home) { pu_key = (int8_t)j; break; }
+    }
     uint8_t bits[NSRC] = { 0, 0, 0, 0 }; float dep[NSRC] = { 0, 0, 0, 0 };
     for (int j = 0; j < 11; j++) {
         int kk = BK[j];
         if (kk >= NKEYS) continue;
         int held = keys >> kk & 1u, pressed = held && !(ui.keys >> kk & 1u);
+        if (pressed && !home) {                  /* (a performance effect) */
+            pu_key = (int8_t)j; key_events++;
+            pop("PERFORM", PU_NAME[PK[j]], C_TXT); ui.pop_until = plat_ms() + 700u;
+            continue;
+        }
+        if (!home || pu_key == j) continue;
         if (pressed) {
             const char *what = RND_KEY[j].src < 0 ? "EVERY OSCILLATOR" : SRC_NAME[RND_KEY[j].src];
             pop("RANDOM", what, RND_KEY[j].src < 0 ? C_TXT : OSC_C[RND_KEY[j].src]);
@@ -978,6 +1011,7 @@ static void keys_input(uint32_t keys, int home)
         for (int s = 0; s < NSRC; s++) if (RND_KEY[j].src < 0 || RND_KEY[j].src == s) { bits[s] |= RND_KEY[j].bits; if (d > dep[s]) dep[s] = d; }
     }
     for (int s = 0; s < NSRC; s++) { eng.rnd_depth[s] = dep[s]; eng.rnd_bits[s] = bits[s]; }
+    eng.pu = pu_key >= 0 ? PK[pu_key] : PU_NONE;
 }
 
 /* ------------------------------------------------------------------ input */
@@ -1373,8 +1407,8 @@ static void draw_panel_rows(int y0)
     } else {
         static const char *const HINT[NPAGES] = {
             "", "SELECT CHOOSES THE OSCILLATOR", "SELECT CHOOSES THE OSCILLATOR", "ITS OWN LENGTH: POLYMETERS", "WHICH TWO IT PLAYS, AND HOW",
-            "ITS OWN LENGTH: POLYMETERS", "WHICH TWO IT PLAYS, AND HOW", "EACH SEQUENCER'S MODULATION LANE", "THE ONE ENVELOPE FOR ALL FOUR",
-            "THE ONE FILTER FOR ALL FOUR", "EACH NOTE OPENS THE LOW PASS", "THE OUTPUT'S EFFECTS", "EACH EFFECT'S CHARACTER, PANNING", "CABLES, LFOS, LANES: SELECT TOO", "THE LFOS' SHAPES AND RATES",
+            "ITS OWN LENGTH: POLYMETERS", "WHICH TWO IT PLAYS, AND HOW", "EACH SEQUENCER'S MODULATION LANE", "A 303'S ACCENTS AND SLIDES", "THE ONE ENVELOPE FOR ALL FOUR",
+            "THE ONE FILTER FOR ALL FOUR", "EACH NOTE OPENS THE LOW PASS", "THE OUTPUT'S EFFECTS", "EACH EFFECT'S CHARACTER, PANNING", "THE FREQUENCY SHIFTER", "CABLES, LFOS, LANES: SELECT TOO", "THE LFOS' SHAPES AND RATES",
             "TANGLE: HOW HARD THE CABLES BITE", "WHERE IT GOES", "WHAT REC DEALS", "THE SCREEN", "THE NOTES, THE TEMPO",
             "SYNC, AND EXPECTATION REALITY HEARD", "HEARD ON ONE, OUT ON THREE", "THE RECORDING'S LEVEL", "" };
         const char *h = pg == PG_BT ? bt_hint() : HINT[pg];
@@ -1548,6 +1582,13 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "keytrk")) *got = set.cur.keytrk;
     else if (!strcmp(what, "vca")) *got = set.cur.vca;
     else if (!strcmp(what, "vmode")) *got = set.cur.vmode;
+    else if (!strcmp(what, "acc0")) *got = set.cur.q[0].accent;
+    else if (!strcmp(what, "slide1")) *got = set.cur.q[1].slide;
+    else if (!strcmp(what, "shift")) *got = set.cur.shift;
+    else if (!strcmp(what, "shmix")) *got = set.cur.shmix;
+    else if (!strcmp(what, "ltrig0")) *got = set.cur.ltrig[0];
+    else if (!strcmp(what, "lrate0")) *got = set.cur.l[0].rate;
+    else if (!strcmp(what, "rate0")) *got = set.cur.q[0].rate;
     else if (!strcmp(what, "lane0amt")) *got = set.cur.q[0].lane_amt;
     else if (!strcmp(what, "lane1amt")) *got = set.cur.q[1].lane_amt;
     else if (!strcmp(what, "pers")) *got = set.cur.pers;
@@ -1580,6 +1621,7 @@ int app_expect(const char *what, int *got)
     else if (!strncmp(what, "events", 6)) *got = eng.events[atoi(what + 6) & 3];
     else if (!strncmp(what, "mute", 4)) *got = eng.mute[atoi(what + 4) & 3];
     else if (!strncmp(what, "rnd", 3)) *got = eng.rnd_bits[atoi(what + 3) & 3];
+    else if (!strcmp(what, "pu")) *got = eng.pu;
     else if (!strcmp(what, "muts")) *got = set.cur.q[0].muts + set.cur.q[1].muts;
     else return 0;
     return 1;

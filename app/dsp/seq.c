@@ -8,8 +8,10 @@ const char *const GEN_NAME[NUM_GENS] = {
     "EUCLID", "TURING", "MARKOV", "LORENZ", "BOUNCE", "ORBITS", "LIFE", "CHIMES", "PHASE", "DRUNK", "MELODY",
     "ACID", "ARP", "PROB", "RATCHET", "GLITCH", "MUTANT", "CHORDS", "FALL"
 };
-const char *const RATE_NAME[NUM_RATES] = { "1/4", "1/4T", "1/8", "3/16", "1/8T", "1/16", "1/16T", "1/32" };
-const uint8_t RATE_TICKS[NUM_RATES] = { 96, 64, 48, 36, 32, 24, 16, 12 };
+const char *const RATE_NAME[NUM_RATES] = { "1/4", "1/4T", "1/8", "3/16", "1/8T", "1/16", "1/16T", "1/32", "1/2", "1 BAR", "2 BARS",
+                                            "4 BARS" };
+const uint16_t RATE_TICKS[NUM_RATES] = { 96, 64, 48, 36, 32, 24, 16, 12, 192, 384, 768, 1536 };
+const uint8_t RATE_ORD[NUM_RATES] = { R_4B, R_2B, R_1B, R_2, R_4, R_4T, R_8, R_8D, R_8T, R_16, R_16T, R_32 };
 
 const Scale SCALES[NUM_SCALES] = {
     { "MINOR", 7, { 0, 2, 3, 5, 7, 8, 10 } },     { "DORIAN", 7, { 0, 2, 3, 5, 7, 9, 10 } },

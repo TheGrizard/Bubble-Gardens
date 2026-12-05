@@ -34,6 +34,9 @@ enum {
     T_BITS,     /* a square crushed: fewer samples, fewer bits: SHAPE the rate down (chirps and aliases) */
     T_KEYS,     /* an electric piano's 7th chord in the scale from one note, struck and fading: SHAPE its bark */
     T_REESE,    /* two saws detuned against each other, beating (the Reese bass): SHAPE a slow throb .. a wide tear */
+    T_BOWED,    /* a string bowed (or a pipe blown): the Karplus line kept sounding, fed a breath of noise: SHAPE the pressure */
+    T_CZ,       /* Casio CZ phase distortion: a sine bent to a saw (var 0) or a resonant sweep (var 1): SHAPE how far */
+    T_WAVE,     /* a wavetable, PPG-like: SHAPE sweeps eight waves (sine, soft, triangle, saw, square, two formants, buzz) */
     NUM_TYPES
 };
 extern const char *const TYPE_NAME[NUM_TYPES];
@@ -64,15 +67,24 @@ extern const char *const RATIO_NAME[NUM_RATIOS];
 extern const float RATIO_MUL[NUM_RATIOS];
 
 /* how a sequencer plays its two sources (SEQ again: VOICING) */
-enum { VO_UNISON, VO_HOCKET, VO_HARMONY, VO_DRONE, VO_CANON, VO_SPLIT, NUM_VOICINGS };
+enum { VO_UNISON, VO_HOCKET, VO_HARMONY, VO_DRONE, VO_CANON, VO_SPLIT, VO_RANDOM, NUM_VOICINGS };   /* RANDOM: each note to one of the
+                                                  * four oscillators, any, at random (not layered) */
 extern const char *const VOICING_NAME[NUM_VOICINGS];
 
 /* the LFOs' shapes and rates */
-enum { LS_SINE, LS_TRI, LS_RAMP, LS_SAW, LS_SQUARE, LS_RANDOM, LS_SMOOTH, LS_SEQ1, LS_SEQ2, NUM_LSHAPES };   /* SEQ 1, SEQ 2: a
-                                                  * sequencer's melody as a source, stepping with its notes */
+enum { LS_SINE, LS_TRI, LS_RAMP, LS_SAW, LS_SQUARE, LS_RANDOM, LS_SMOOTH, LS_SEQ1, LS_SEQ2, LS_FUNC1, LS_FUNC2, LS_SLEW1, LS_SLEW2,
+       NUM_LSHAPES };   /* SEQ 1, SEQ 2: a sequencer's melody as a source, stepping with its notes; FUNC 1, 2: a function
+                         * generator (Maths'), a rise and a fall from each of its notes, RATE their length; SLEW 1, 2: its
+                         * melody slewed, gliding from note to note, RATE how slowly */
 extern const char *const LSHAPE_NAME[NUM_LSHAPES];
-#define NUM_LRATES 20                     /* the first ten tied to the tempo, the rest free (up to an audio-ish 110 Hz) */
+#define NUM_LRATES 23                     /* the first ten tied to the tempo, the next ten free (up to an audio-ish 110 Hz), then
+                                          * 8, 16 and 32 bars, tied (added in v0.7: saved patches keep theirs; LRATE_ORD the
+                                          * knob's order) */
 #define LR_FREE 10
+#define LR_TIED(r) ((r) < LR_FREE || (r) >= 20)
+extern const uint8_t LRATE_ORD[NUM_LRATES];
+enum { LT_OFF, LT_SEQ1, LT_SEQ2, LT_ANY, NUM_LTRIG };   /* an LFO's RESTART: its cycle begun again at each note */
+extern const char *const LTRIG_NAME[NUM_LTRIG];
 extern const char *const LRATE_NAME[NUM_LRATES];
 extern const float LRATE_VAL[NUM_LRATES];  /* beats a cycle (tied), or Hz (free) */
 
@@ -95,7 +107,8 @@ typedef struct {
     uint8_t gen, len, density, rate;     /* SEQ: TYPE, LENGTH, DENSITY, RATE */
     uint8_t voicing, range, lane_to, lane_amt;   /* SEQ again: VOICING, RANGE (degrees), LANE TO (NLDST's), LANE AMOUNT */
     uint8_t interval, root; uint16_t muts;   /* HARMONY's interval / CANON's delay; its root (degrees up); EVOLVE's rewrites */
-    uint8_t to[2], spare0, spare1;       /* the two oscillators it plays (dealt at random) */
+    uint8_t to[2], accent, slide;        /* the two oscillators it plays (dealt at random); ACCENT, SLIDE: how many steps
+                                          * (0..100 %), beside its type's own (spare, so 0, before v0.7) */
 } SeqP;
 
 typedef struct {
@@ -121,7 +134,10 @@ typedef struct {
                                           * (TAPE .. DIGITAL), COMP TYPE (GLUE .. PUMP), PANNING (0 SPREAD, 50 AS SET, 100 MOVING) */
     uint8_t vmode;                       /* ENVELOPE's VOICES: 0 ONE (all four through one envelope and filter), 1 PAIRS (each
                                           * sequencer's two through their own, set alike: ringing out over each other) */
-    uint8_t reserve[11];                 /* (room for what comes later: zero) */
+    uint8_t shift, shmix;                /* EFFECTS 3: the FREQUENCY SHIFTER, how far (50 none, 0 down, 100 up, ~+-300 Hz) and how
+                                          * much of it (0 off: as before v0.7) */
+    uint8_t ltrig[NLFO];                 /* each LFO's RESTART (LT_*; 0 before v0.7) */
+    uint8_t reserve[3];                  /* (room for what comes later: zero) */
 } Patch;
 #define PATCH_V1_SIZE (sizeof(Patch) - 16)   /* a patch as v0.1-0.2 saved it: all of this but the last 16 bytes */
 

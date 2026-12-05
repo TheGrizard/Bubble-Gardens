@@ -4,7 +4,7 @@ tap FX
 wait 200
 tap FX
 wait 200
-expect page 12
+expect page 13
 turn K1 -60
 turn K2 -60
 turn K3 -60
@@ -23,14 +23,14 @@ expect cmptype 2
 expect panning 20
 tap ENV
 wait 200
-expect page 8
+expect page 9
 turn K1 -10
 turn K1 3
 expect vca 3
 tap ENV
 tap ENV
 wait 200
-expect page 10
+expect page 11
 turn K1 -60
 turn K4 -60
 turn K4 5
@@ -38,7 +38,7 @@ expect fattack 0
 expect keytrk 10
 tap ENV
 wait 200
-expect page 8
+expect page 9
 turn K4 -3
 expect vmode 0
 turn K4 1
@@ -47,7 +47,7 @@ turn K4 5
 expect vmode 1
 tap LFO
 wait 200
-expect page 13
+expect page 15
 turn K1 -1
 turn K4 -60
 expect lane1amt 0
@@ -57,3 +57,49 @@ turn K1 -1
 turn K4 -60
 turn K4 5
 expect lane0amt 10
+# v0.7: ACCENTS (SEQ's fifth page), EFFECTS 3's frequency shifter, an LFO's RESTART, the slow rates (the knob's order:
+# slow to fast, the new slow ones first)
+tap SEQ
+wait 200
+tap SEQ
+tap SEQ
+tap SEQ
+tap SEQ
+tap SEQ
+wait 200
+expect page 8
+turn K1 -60
+turn K1 5
+expect acc0 10
+turn K4 -60
+turn K4 10
+expect slide1 20
+tap SEQ
+wait 200
+expect page 3
+turn K3 -60
+expect rate0 11
+turn K3 3
+expect rate0 8
+tap FX
+wait 200
+tap FX
+tap FX
+wait 200
+expect page 14
+turn K1 -60
+expect shift 0
+turn K1 60
+expect shift 60
+turn K2 -60
+turn K2 20
+expect shmix 40
+tap LFO
+tap LFO
+wait 200
+expect page 16
+turn K1 -10
+turn K3 -60
+expect lrate0 22
+turn K4 10
+expect ltrig0 3

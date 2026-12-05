@@ -27,7 +27,7 @@ tap GLO
 tap GLO
 tap GLO
 wait 100
-expect page 18
+expect page 20
 turn K1 1
 wait 100
 expect style 1

@@ -5,7 +5,7 @@
 wait 2500
 tap ARP
 wait 100
-expect page 20
+expect page 22
 turn K1 3
 wait 100
 expect sync 1
@@ -15,7 +15,7 @@ tap ARP
 tap ARP
 tap ARP
 wait 200
-expect page 23
+expect page 25
 expect bt_on 0
 shot bt_offfirst.png
 turn K1 1

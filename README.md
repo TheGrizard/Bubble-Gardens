@@ -20,7 +20,7 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
 ## What makes it different
 
 - **A patch, not four voices.** Four oscillators (ANALOG with PWM, SINE, FOLD, FM, SYNC, NOISE, STRING, PING, SUB,
-  BUBBLE, VOICE, BITS, KEYS, REESE) run all the time, feeding each other through up to six audio-rate cables: FM, PM, timbre,
+  BUBBLE, VOICE, BITS, KEYS, REESE, BOWED, CZ phase distortion, WAVETABLE) run all the time, feeding each other through up to six audio-rate cables: FM, PM, timbre,
   ring modulation, sync, the filter's cutoffs, feedback loops. Their mix goes through one low-pass and high-pass
   filter and one envelope: one voice, mutant FM.
 - **REC re-patches it.** Tapped: everything new. Held: new sequencers on the same instrument. SEL held: a new
@@ -45,8 +45,10 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
 - **Made for Expectation Reality.** It lives in the middle the drums leave open, ducks under its kick and answers its
   snare, sends the key's root for its FOLLOW, shares its tempos and personalities (FIZZ, BLOOM, TEMPLE, SWAMP with
   BRAINDANCE, FLOORS, CLOUDS, IMPLODE), and locks to its clock over USB, TRS or Bluetooth.
-- **Played and steered by hand.** The white keys play the voice in the scale; the black keys throw random shapes, notes
-  and cutoffs; a chorus (JUNO I and II, ENSEMBLE, WARBLE, VHS), lo-fi (tape wow and flutter to
+- **Played and steered by hand.** The white keys play the voice in the scale; the black keys are performance effects
+  while held (half and double time, reverse, freeze, stutter, ratchet, scatter, slide, octaves, a low-pass), with HOME
+  random shapes, notes and cutoffs; 303 accents and slides on any sequencer; a frequency shifter; a function generator
+  and slew as mod sources; LFOs that restart on each note, from a sixteenth to 32 bars; a chorus (JUNO I and II, ENSEMBLE, WARBLE, VHS), lo-fi (tape wow and flutter to
   digital crunch) and compression (GLUE, SP-404 tape saturation, FOLD) on the output; panning from a fixed spread to a random panner.
 - **A mutating matrix on the screen.** Coloured lines forming circles and squares, each edged with its oscillator's
   waveform as it sounds, overlapping, splitting into smaller ones with every note, morphing into other shapes.

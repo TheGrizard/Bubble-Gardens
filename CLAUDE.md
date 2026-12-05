@@ -110,6 +110,17 @@ effects) shared by all four oscillators: one voice.
   osc DRIVE, `clean_cables`: SHAPE and filter only, LFOs <= 1/8 or 4 Hz, GLUE, tape lo-fi only, chorus always, LOW CUT
   20 Hz). Autosave: a clock's STOP sets `stopped_at` (it didn't: the save cut the tails), waits for the keys (After
   Images' `key_events`), and on a sounding DRONE waits 20 s and dips slowly (`save_slow`).
+- v0.7 (the owner's): ACCENT and SLIDE per sequencer (`SeqP.accent/slide`, the old spares: 0 before; which steps
+  hashed from the step and `pseed`, so fixed; a slide's gate held over, `V->slide_next` ties the next with a glide;
+  an accent louder, `V->acc` the filter env x1.7 deeper and twice as quick; the ACCENTS page). Types BOWED (KS kept
+  sounding, noise-fed), CZ (phase distortion, var 0 SAW / 1 RESO, kept under the alias), WAVETABLE (8 waves x 5
+  mipmaps, int16, made once at init: `wt_make`); TGAIN measured. FREQUENCY SHIFTER on the FX core before the chorus
+  (Niemitalo allpass Hilbert pair; `shift`/`shmix` from the reserve, EFFECTS 3). LFO shapes FUNC 1/2 (rise and fall
+  per note, `qtrig`) and SLEW 1/2; RESTART per LFO (`ltrig`, reserve bytes; `ntrig`, `lt_beat`); LFO rates 8/16/32 bars
+  appended (`LR_TIED`, `LRATE_ORD` the knob's order). Sequencer rates 1/2, 1, 2, 4 bars appended (`RATE_ORD`,
+  `RATE_TICKS` now uint16). Voicing RANDOM (each note to one heard oscillator). Black keys: the engine's PU_ effects
+  while held (`PK[]` in keys_input), randomisers on HOME + black. Cost (callgrind, FIZZ 31 all four the type):
+  ANALOG 92, REESE 92, BOWED 102, CZ 92, WAVETABLE 94, KEYS 124 M/s; the shifter +17 M/s on the FX core.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,
   cutoff) in Expectation Reality's groups; HOME + the bottom four white keys mute A-D.
 - Expectation Reality: LISTEN CH 10 (its kick 36/35 ducks, its snare 38/40 rolls the next note); NOTES OUT on three

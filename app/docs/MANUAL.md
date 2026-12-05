@@ -56,7 +56,7 @@ under the kick and answers the snare, and the drums play in the garden's key.
 | SEL, or the SELECT knob | choose the oscillator (on the MATRIX page: the slot) |
 | PRESET knob | the chosen oscillator's type, from any page |
 | white keys | play the voice in the scale |
-| black keys | randomisers, held |
+| black keys | performance effects, held (HOME held: randomisers) |
 | HOME held + the bottom four white keys | mute and unmute A, B, C, D |
 
 The pages, one button each, pressed again for the next:
@@ -64,9 +64,9 @@ The pages, one button each, pressed again for the next:
 | Button | Pages |
 |---|---|
 | EDIT | OSCILLATOR, TUNING |
-| SEQ | SEQUENCER 1, SEQ 1 PLAYS, SEQUENCER 2, SEQ 2 PLAYS, LANES |
+| SEQ | SEQUENCER 1, SEQ 1 PLAYS, SEQUENCER 2, SEQ 2 PLAYS, LANES, ACCENTS |
 | ENV | ENVELOPE, FILTER, FILTER ENV |
-| FX | EFFECTS, EFFECTS 2 |
+| FX | EFFECTS, EFFECTS 2, EFFECTS 3 |
 | LFO | MATRIX, LFOS, MOTION |
 | GLO | MACROS, PERSONALITY, VISUALS, SCALE |
 | ARP | MIDI, CHANNELS, USB AUDIO, BLUETOOTH |
@@ -127,7 +127,7 @@ Bubble Gardens is one voice, wired as a small modular synth. This is the whole p
                      OUTPUT
 ```
 
-- **Four oscillators**, A, B, C and D, each one of fourteen types. They run all the time, so the cables between them
+- **Four oscillators**, A, B, C and D, each one of seventeen types. They run all the time, so the cables between them
   are always alive, even when the envelope is closed: what you hear when a note opens it is whatever they're doing to
   each other at that moment.
 - **Cables**: up to six. Each carries one oscillator's sound into another's input at audio rate (or into its own:
@@ -207,12 +207,12 @@ Choose the oscillator with **SEL** (A, B, C, D in turn) or the **SELECT** knob. 
 
 | Knob | Setting | Range |
 |---|---|---|
-| K1 | **TYPE** (also the PRESET knob, from any page) | fourteen types, below |
+| K1 | **TYPE** (also the PRESET knob, from any page) | seventeen types, below |
 | K2 | **SHAPE**: what it does depends on the type | 0 to 100 |
 | K3 | **RATIO**: its pitch against the note | twelve ratios, below |
 | K4 | **DRIVE**: its own saturation, before the mix | 0 to 100 |
 
-**The fourteen types:**
+**The seventeen types:**
 
 | Type | What it is | SHAPE turns it | Good for |
 |---|---|---|---|
@@ -230,6 +230,9 @@ Choose the oscillator with **SEL** (A, B, C, D in turn) or the **SELECT** knob. 
 | **BITS** | a square (or a saw) crushed: fewer samples, fewer bits | the sample rate down | chiptune, aliasing, glitch |
 | **KEYS** | an electric piano playing a whole 7th chord in the scale from one note (root, third, fifth, seventh; or, on half its variants, a rootless voicing: third, fifth, seventh, ninth), struck and fading | its bark: mellow to bright | dusty lo-fi chords (SWAMP) |
 | **REESE** | two saws, one a little sharp and one a little flat, beating against each other (the Reese bass) | the detune: a slow throb (0) to a wide tear (100); low, a lush slow-moving saw | Reese basses, string leads, dub-techno chords |
+| **BOWED** | a string bowed or a pipe blown: the STRING's line kept sounding, fed a breath of noise all the time | the bow's pressure: soft and breathy (0) to bright and scratchy (100) | drones, slow lines, TEMPLE |
+| **CZ** | Casio CZ phase distortion: a sine whose phase is bent. Two kinds (dealt): SAW, the sine leaning into a saw; RESO, a resonant zap, a higher sine swept inside each cycle | how far: a sine (0) to a full saw or a high resonant zap (100) | braindance leads, zappy basses |
+| **WAVETABLE** | eight waves in a row, PPG-style: sine, soft, triangle, saw, square, a low vowel, a higher glassy formant, a bright buzz (each with only as many harmonics as the note allows: no alias) | sweeps through the eight, blending between neighbours | stabs, pads, glassy movement under an LFO |
 
 Cables can move any of them: an FM cable bends their pitch, PM pushes their phase, a SHAPE cable sweeps the SHAPE
 above at audio rate (a VOICE's vowel gurgling, a FOLD's folds shimmering), and a SYNC cable restarts them (PING,
@@ -268,7 +271,7 @@ the oscillators**, dealt at random; every note from either opens the envelope.
 |---|---|---|
 | K1 | **TYPE**: how it writes its notes | nineteen types, below |
 | K2 | **LENGTH** | 3 to 32 steps |
-| K3 | **RATE**: one step every | 1/4, 1/4T, 1/8, 3/16, 1/8T, 1/16, 1/16T, 1/32 |
+| K3 | **RATE**: one step every | 4 BARS, 2 BARS, 1 BAR, 1/2, 1/4, 1/4T, 1/8, 3/16, 1/8T, 1/16, 1/16T, 1/32 |
 | K4 | **DENSITY**: busier or sparser as it writes | 0 to 100 |
 
 REC never deals the two the same length, nor one a multiple of the other, so they always drift.
@@ -328,6 +331,7 @@ notes near their neighbours, which ACTIVITY past 50 brings in.
 | **DRONE** | the second holds the sequence's root through each loop |
 | **CANON** | the second plays the same notes one to three steps behind |
 | **SPLIT** | low notes to the first, high notes to the second |
+| **RANDOM** | each note to one of the four oscillators, any, at random (not layered): the melody hopping between sounds |
 
 A hidden modulator always plays every note, whatever the voicing, so its FM keeps to its partner's pitch.
 
@@ -351,6 +355,22 @@ HIGH-PASS or RESONANCE, an oscillator's PAN or LEVEL. (Not the pitch: a slow pit
 For a gentle wobble, the CHORUS's VHS.) The roll sends
 each lane to one of its own sequencer's oscillators, mostly its SHAPE, or to the LOW-PASS: the timbre moving with the
 melody.
+
+### ACCENTS (SEQ six times)
+
+A 303's accents and slides, on any sequencer, beside the ones ACID writes itself.
+
+| Knob | Setting |
+|---|---|
+| K1 | **ACCENT 1**: how many of sequencer 1's steps are accented (0 to 100%) |
+| K2 | **SLIDE 1**: how many slide |
+| K3 | **ACCENT 2** |
+| K4 | **SLIDE 2** |
+
+Which steps is fixed for each step, so the line repeats as written. An **accented** note plays louder and its FILTER
+ENV opens further and closes twice as quick (a 303's bark). A **sliding** step is held over into the next one, which
+ties on without a new attack and **glides** there (about 50 ms). FIZZ and BLOOM deal some of each; the black keys'
+SLIDE makes every note slide while held.
 
 ## 9. ENV: the envelope and the filter
 
@@ -472,6 +492,18 @@ COMP's level is matched as it plays: turning it up, or changing its mode, change
 Patches from before v0.6 come in with the chorus off (JUNO I), their lo-fi as it was, COMP on GLUE and PANNING as it
 was. (DRIVE on EFFECTS became CHORUS in v0.6.)
 
+### EFFECTS 3 (FX three times)
+
+A **frequency shifter**, Bode-style: every partial moved by the same number of Hz, so they leave their harmony.
+
+| Knob | Setting | Range |
+|---|---|---|
+| K1 | **SHIFT**: how far, down (left) or up (right) | -300 to +300 Hz, fine near 0 |
+| K2 | **SHIFT MIX**: how much of it (0 off) | |
+
+Just off the middle (a Hz or two) it's a slow swirl, a barber-pole phaser; further out, metallic and bell-like, then
+clangorous. It comes before the CHORUS. Patches from before v0.7 come in with it off.
+
 ## 11. LFO: the matrix, the LFOs and MOTION
 
 ### MATRIX (LFO)
@@ -539,17 +571,27 @@ of tune; an old patch's LFO there now does nothing. For a gentle drift, the CHOR
 | K1 | **LFO**: which, 1 to 6 |
 | K2 | **SHAPE** |
 | K3 | **RATE** |
+| K4 | **RESTART**: OFF, SEQ 1, SEQ 2 or ANY NOTE: the LFO's cycle begun again at each of those notes (key sync) |
 
-**The nine shapes:** SINE, TRIANGLE, RAMP (rising), SAW (falling), SQUARE, **RANDOM** (sample and hold: a new random
-value each cycle, held), **SMOOTH** (random wander: a new random value each cycle, slid to), and **SEQ 1** and
-**SEQ 2**: a sequencer as a source. The rolls favour RANDOM and SMOOTH.
+**The thirteen shapes:** SINE, TRIANGLE, RAMP (rising), SAW (falling), SQUARE, **RANDOM** (sample and hold: a new
+random value each cycle, held), **SMOOTH** (random wander: a new random value each cycle, slid to), **SEQ 1** and
+**SEQ 2** (a sequencer as a source), **FUNC 1** and **FUNC 2** (a function generator) and **SLEW 1** and **SLEW 2**
+(a sequencer's melody, slewed). The rolls favour RANDOM and SMOOTH.
+
+**FUNC 1 and FUNC 2** are a function generator, like Make Noise's Maths: each note of that sequencer starts a rise
+(a quarter of RATE's time) and a fall (the rest), from wherever it is. RATE sets how long: a 1/16 blip to a 32-bar
+swell. Into the LOW-PASS it's a second filter envelope; into a LEVEL, a swell on every note.
+
+**SLEW 1 and SLEW 2** follow that sequencer's melody like SEQ 1 and 2, but glide from note to note at a steady speed:
+RATE how slowly (the whole range in that time). Into a SHAPE, the timbre portamentos with the tune.
 
 **SEQ 1 and SEQ 2** follow that sequencer's melody: low notes low, high notes high, a new value with each of its notes
 (its RATE shows ITS NOTES). It slides there over about 10 ms, so it never clicks: the timbre, the filter or the stereo
 moving with the tune.
 
-**The twenty rates:** tied to the tempo, **4 BARS, 2 BARS, 1 BAR, 1/2, 1/4, 1/8, 1/16, 1/4T, 1/8T, 1/16T** (in
-phase with the bars, and with Expectation Reality when they share a clock); or free, **0.05, 0.1, 0.25, 0.6, 1.5, 4,
+**The twenty-three rates:** tied to the tempo, **32 BARS, 16 BARS, 8 BARS, 4 BARS, 2 BARS, 1 BAR, 1/2, 1/4, 1/4T, 1/8,
+1/8T, 1/16, 1/16T** (in phase with the bars, and with Expectation Reality when they share a clock; with RESTART on, in
+phase with the notes instead); or free, **0.05, 0.1, 0.25, 0.6, 1.5, 4,
 9, 20, 45 and 110 Hz**, the last few at audio rates, for chaos. (The rolls keep FIZZ's and BLOOM's LFOs at an eighth
 note or 4 Hz and slower: faster, on a level or a timbre, it turns into a buzz.)
 
@@ -755,8 +797,25 @@ alone.
 
 ![The keys' octave](img/keysoct.png)
 
-**The black keys are randomisers.** While you hold one, each note of its oscillator takes a new random value (sample
-and hold); press harder for wilder values. In the black keys' groups, low to high:
+**The black keys are performance effects.** Hold one and the sequencers change while it's held; let go and they're back
+as they were. Holding several, the last pressed wins. Low to high:
+
+| Key | Effect |
+|---|---|
+| 1 | **HALF TIME**: every step twice as long |
+| 2 | **DOUBLE TIME**: twice as quick |
+| 3 | **REVERSE**: the sequences backwards |
+| 4 | **FREEZE**: the step playing now, over and over |
+| 5 | **STUTTER**: each note doubled |
+| 6 | **RATCHET**: each note four times, rolled |
+| 7 | **SCATTER**: notes from anywhere in the scale |
+| 8 | **SLIDE**: every note sliding into the next (a 303's) |
+| 9 | **OCTAVE DOWN** |
+| 10 | **OCTAVE UP** |
+| 11 | **LOW-PASS**: the filter closing about three octaves, opening again as you let go |
+
+**HOME + the black keys are randomisers.** While you hold HOME and one of them, each note of its oscillator takes a
+new random value (sample and hold); press harder for wilder values. In the black keys' groups, low to high:
 
 | Keys | Randomise |
 |---|---|

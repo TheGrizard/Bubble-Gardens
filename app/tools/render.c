@@ -63,7 +63,16 @@ static uint8_t *field(Patch *p, const char *k)
 #define M(x) if (!strcmp(k, #x)) return &p->x;
     M(vca) M(attack) M(decay) M(squelch) M(lp) M(reso) M(hp) M(fattack) M(fdecay) M(keytrk) M(drive) M(lofi) M(comp)
     M(width) M(drvtype) M(lofitype) M(cmptype) M(panning) M(lowcut) M(mood) M(drift) M(tangle) M(chaos) M(flow) M(vmode)
+    M(shift) M(shmix)
 #undef M
+    if (!strcmp(k, "acc0")) return &p->q[0].accent;
+    if (!strcmp(k, "sl0")) return &p->q[0].slide;
+    if (!strcmp(k, "acc1")) return &p->q[1].accent;
+    if (!strcmp(k, "sl1")) return &p->q[1].slide;
+    if (!strcmp(k, "voi0")) return &p->q[0].voicing;
+    if (!strcmp(k, "voi1")) return &p->q[1].voicing;
+    if (k[0] == 't' && k[1] == 'y' && k[2] >= '0' && k[2] <= '3' && !k[3]) return &p->s[k[2] - '0'].type;
+    if (k[0] == 's' && k[1] == 'h' && k[2] >= '0' && k[2] <= '3' && !k[3]) return &p->s[k[2] - '0'].shape;
     return 0;
 }
 static int env_i(const char *k, int def) { const char *v = getenv(k); return v ? atoi(v) : def; }
@@ -79,7 +88,7 @@ static void apply_env(Patch *p)
     const char *set = getenv("SET");
     while (set && *set) {
         char k[16]; int v, n = 0;
-        if (sscanf(set, "%15[a-z]=%d%n", k, &v, &n) < 2) break;
+        if (sscanf(set, "%15[a-z0-9]=%d%n", k, &v, &n) < 2) break;
         uint8_t *f = field(p, k); if (f) *f = (uint8_t)v; else fprintf(stderr, "SET: no %s\n", k);
         set += n; if (*set == ',') set++;
     }

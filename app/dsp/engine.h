@@ -19,7 +19,7 @@
 
 /* the white keys' punch-ins, bottom to top */
 enum { PU_NONE, PU_HPF, PU_UNTANGLE, PU_TANGLE, PU_FREEZE, PU_STUTTER, PU_RATCHET, PU_HALF, PU_DOUBLE, PU_OCTDN,
-       PU_OCTUP, PU_SCATTER, PU_REVERSE, PU_BLIP, PU_SQUELCH, PU_SPACE, PU_LPF, NUM_PU };
+       PU_OCTUP, PU_SCATTER, PU_REVERSE, PU_BLIP, PU_SQUELCH, PU_SPACE, PU_LPF, PU_SLIDE, NUM_PU };
 extern const char *const PU_NAME[NUM_PU];
 
 typedef struct { uint32_t tick; float sub; uint8_t src, vel, flags; int8_t deg; uint16_t gate; int8_t qv; } Ev;   /* qv: its
@@ -36,7 +36,7 @@ typedef struct {
     float ph, ph2, last, last2, fb, sw, hold, hcnt;
     float r1lp, r1bp, r2lp, r2bp, exc;
     uint32_t noise;
-    int16_t ks[KS_MAX]; int ks_len, ks_pos; float ks_frac, ks_lp, ks_gl;
+    int16_t ks[KS_MAX]; int ks_len, ks_pos; float ks_frac, ks_lp, ks_gl, bw;
     /* the note */
     float note, note_t;                  /* the pitch now and where it's going (MIDI, gliding) */
     int deg; float glide_k;              /* its scale degree (an LFO's stepped notes add to it) */
@@ -69,6 +69,7 @@ typedef struct {
 typedef struct {
     float env, vel, vel_t; int stage;    /* (stage: 0 rest, 1 attack, 2 decay or held, 3 release); its velocity, glided */
     float fenv, fkey; int fstage;        /* FILTER ENV (fkey: the note's push) */
+    uint8_t acc, slide_next;             /* its note accented; the last note a SLIDE (the next ties on, gliding) */
     uint32_t off_tick; int off_on;       /* its gate's end */
     uint32_t on_tick; int on_set, on_tie;   /* its last note's start (notes starting together are one note) */
     float lpf, lpf_d, hpf, hpf_d, sq;    /* its cutoffs (following its own notes), its SQUELCH */
@@ -91,6 +92,10 @@ struct Engine {
     Patch pend; uint32_t pend_at; volatile uint8_t pend_on, pend_carry; volatile uint32_t swaps;
     Rng rng;
     /* the LFOs */
+    uint32_t qtrig[NSEQ], ntrig, lt_seen[NLFO]; float lt_beat[NLFO];   /* (RESTART: the notes counted, where each LFO began)
+                                                  */
+    uint32_t fn_seen[NLFO]; float fn_v[NLFO]; uint8_t fn_st[NLFO];   /* FUNC's and SLEW's: each sequencer's notes
+                                                  * counted, each LFO's rise and fall */
     float lph[NLFO], lval[NLFO], lrnd[NLFO], lrnd_t[NLFO], beat0;   /* (beat0: the block's first beat, for the tied ones) */
     /* this block's sound: the dry mix, the sends (written now), the effects' returns (from the last block's sends) */
     float dry[2][2][BLKN]; int dcur;     /* the voice, before the output's effects: two blocks', the patch writing one
@@ -108,7 +113,8 @@ struct Engine {
     float dr_in, dr_out, dr_mk;          /* COMP's shaper's level match: what goes in and comes out (mean squares, ~0.3 s) */
 #define CH_N 1024
     float ch_buf[2][CH_N]; int ch_w;     /* CHORUS: a line of ~23 ms a side */
-    float ch_ph, ch_ph2, ch_rnd, ch_rt, ch_drift, ch_d[2][3], ch_vw[3], ch_wet, ch_dg; uint32_t ch_seed;   /* its LFOs, WARBLE's drift, each voice's delay now (samples),
+    float ch_ph, ch_ph2, ch_rnd, ch_rt, ch_drift, ch_d[2][3], ch_vw[3], ch_wet, ch_dg; uint32_t ch_seed;
+    float fs_x[2][8][2], fs_y[2][8][2], fs_dly[2], fs_ph, fs_hz, fs_mix;   /* the FREQUENCY SHIFTER (the FX core's) */   /* its LFOs, WARBLE's drift, each voice's delay now (samples),
                                           * its voices' weights (ENSEMBLE's three), its mix */
     float cmp_avg;                       /* (unused since v0.6: COMP's make-up is cm_*) */
     float cm_in, cm_out, cm_mk;          /* COMP's make-up: the stage's level in and out (mean squares, ~0.5 s), its gain */
@@ -136,7 +142,8 @@ struct Engine {
     uint8_t midi_on, midi_ch, midi_clock;
     uint8_t mo_note[4]; int mo_left[4];  /* each channel's note sounding, blocks until its note-off */
     /* the keys: punch-ins, randomisers, mutes (the UI's) */
-    volatile int pu_want; volatile float pu_press; int pu; float pu_mix;
+    volatile int pu_want; volatile float pu_press; int pu; float pu_mix, pu_lp;   /* (pu: the black key held: a
+                                                  * performance effect; pu_lp its LOW-PASS, glided) */
     volatile float pu_hpw, pu_lpw;
     volatile uint8_t rnd_bits[NSRC]; volatile float rnd_depth[NSRC];
     uint8_t mute[NSRC];
