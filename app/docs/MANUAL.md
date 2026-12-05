@@ -659,6 +659,13 @@ What REC deals. Each is made to sit with one of Expectation Reality's, at its te
 
 Choosing a personality changes what the **next** REC deals; the patch playing stays. Stopped, it brings its tempo.
 
+**DYNAMICS** (K2 on this page) is how alive the notes' touch is: the downbeats leaning in and the off-steps lighter
+(a groove), the level swelling and ebbing over two bars (phrases), each step its own touch (fixed, so a line repeats
+as played) and a breath of chance. Velocity also colours the **timbre**: harder notes brighter and more complex
+(more FM, more fold, a wider saw), softer ones darker, and the FILTER ENV opens further on harder notes. At 0 the
+notes play as written. Every roll deals some: TEMPLE gentle (20-40), BLOOM 40-60, SWAMP 40-65, FIZZ 50-75. Patches
+from before v0.7 come in at 0.
+
 Whatever the personality, every roll starts **gentle**, for you to push:
 
 - **The octaves**: on TEMPLE -1, 0, 0 and +1 shared out between the four, so they layer without going shrill (the

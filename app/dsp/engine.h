@@ -46,6 +46,7 @@ typedef struct {
     uint32_t wp;                         /* the screen's: a steady phase at its pitch, to catch one cycle of its wave */
     float wb[BLK];                       /* (this sub-block's samples, for it) */
     float rnd_shp, rnd_f; int rnd_deg;   /* the black keys': held till the next note */
+    float vshp;                          /* DYNAMICS: its note's velocity in its SHAPE (harder: brighter, more complex) */
     float mute_g;                        /* muted: faded */
     float l_semi, l_shp, l_amp, l_pan, l_lvl; int l_deg;   /* the LFOs' and lanes' sum this control step */
     float sync_lfo;                      /* an LFO into its SYNC: its last value (a rising edge strikes it again) */

@@ -356,7 +356,7 @@ static const Knob PAGES[NPAGES][4] = {
     { { "LFO", K_LFO, 6, 0 }, { "SHAPE", K_LSHAPE, 6, LO(shape) }, { "RATE", K_LRATE, 6, LO(rate) }, { "RESTART", K_LTRIG, 7, 0 } },
     { { "LINK", K_PCT, 0, PO(link) }, { "TANGLE", K_PCT, 0, PO(tangle) }, { "FLOW", K_PCT, 0, PO(flow) }, { "CHAOS", K_PCT, 0, PO(chaos) } },
     { { "MOOD", K_PCT, 0, PO(mood) }, { "ACTIVITY", K_PCT, 0, PO(activity) }, { "EVOLVE", K_PCT, 0, PO(evolve) }, { "DRIFT", K_PCT, 0, PO(drift) } },
-    { { "PERSONALITY", K_PERS, 0, PO(pers) }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 } },
+    { { "PERSONALITY", K_PERS, 0, PO(pers) }, { "DYNAMICS", K_PCT, 0, PO(dyn) }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 } },
     { { "STYLE", K_STYLE, 2, SO(style) }, { "SPEED", K_PCT, 2, SO(speed) }, { "BRIGHT", K_PCT, 2, SO(bright) }, { "", K_NONE, 2, 0 } },
     { { "KEY", K_KEY, 0, PO(key) }, { "SCALE", K_SCALE, 0, PO(scale) }, { "SWING", K_PCT, 0, PO(swing) }, { "TEMPO", K_TEMPO, 0, PO(tempo) } },
     { { "CLOCK", K_CLOCK, 2, SO(sync) }, { "NOTES OUT", K_ONOFF, 2, SO(midi_on) }, { "LISTEN", K_ONOFF, 2, SO(listen) }, { "CC IN", K_ONOFF, 2, SO(cc_in) } },
@@ -1586,6 +1586,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "slide1")) *got = set.cur.q[1].slide;
     else if (!strcmp(what, "shift")) *got = set.cur.shift;
     else if (!strcmp(what, "shmix")) *got = set.cur.shmix;
+    else if (!strcmp(what, "dyn")) *got = set.cur.dyn;
     else if (!strcmp(what, "ltrig0")) *got = set.cur.ltrig[0];
     else if (!strcmp(what, "lrate0")) *got = set.cur.l[0].rate;
     else if (!strcmp(what, "rate0")) *got = set.cur.q[0].rate;

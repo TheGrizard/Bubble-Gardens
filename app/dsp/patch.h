@@ -137,7 +137,10 @@ typedef struct {
     uint8_t shift, shmix;                /* EFFECTS 3: the FREQUENCY SHIFTER, how far (50 none, 0 down, 100 up, ~+-300 Hz) and how
                                           * much of it (0 off: as before v0.7) */
     uint8_t ltrig[NLFO];                 /* each LFO's RESTART (LT_*; 0 before v0.7) */
-    uint8_t reserve[3];                  /* (room for what comes later: zero) */
+    uint8_t dyn;                         /* DYNAMICS (PERSONALITY's K2): how much the notes' velocities move (a groove, phrases
+                                          * swelling, every note a little different) and how much velocity colours the
+                                          * timbre; 0 as before v0.7 */
+    uint8_t reserve[2];                  /* (room for what comes later: zero) */
 } Patch;
 #define PATCH_V1_SIZE (sizeof(Patch) - 16)   /* a patch as v0.1-0.2 saved it: all of this but the last 16 bytes */
 

@@ -264,6 +264,17 @@ static void deal_step(Engine *e, int q, uint32_t t)
     uint32_t base_tps = RATE_TICKS[Q->pat.rate % NUM_RATES];
     if ((base_tps == 24u || base_tps == 48u) && (t / base_tps) & 1u) off += (float)p->swing * 0.01f * 0.33f * (float)base_tps;
     if (W > 0) { off += rng_bi(&e->rng) * W * 0.12f * tps; vel = clampi(vel + (int)(rng_bi(&e->rng) * W * 30.0f), 8, 127); }
+    if (p->dyn) {                                /* DYNAMICS: the downbeats leaning in, the off-steps lighter (a groove), a slow
+                                                  * swell and ebb over two bars (phrases), and each step its own touch (fixed
+                                                  * for the step, so the line repeats as played) plus a breath of chance */
+        float D = (float)p->dyn * 0.01f;
+        uint32_t h = ((uint32_t)i * 2246822519u) ^ (p->pseed * 3266489917u + (uint32_t)q * 668265263u); h ^= h >> 13; h *= 2654435761u; h ^= h >> 16;
+        float fixed = (float)(h & 1023u) * (1.0f / 511.5f) - 1.0f;
+        float metric = (i & 3) == 0 ? 1.0f : (i & 1) ? -0.7f : 0.1f;
+        float swell = sine_c((float)(t % 768u) * (1.0f / 768.0f) + (float)q * 0.37f);
+        float dv = D * (0.13f * metric + 0.16f * fixed + 0.12f * swell + 0.05f * rng_bi(&e->rng));
+        vel = clampi(vel + (int)(dv * 127.0f), 10, 127);
+    }
     if (off < 0) off = 0;
     uint32_t t0 = t + (uint32_t)off; float sub = off - fm_floorf(off);
     /* ACCENT and SLIDE (the sequencer's, beside its type's own: a 303's): which steps, fixed for the step, so the line
@@ -417,6 +428,7 @@ static void start_note(Engine *e, const Ev *v)
     S->rnd_f = rb & 2u ? rng_bi(&e->rng) * 2.0f * rd : 0.0f;
     S->rnd_deg = rb & 4u ? (int)(rng_bi(&e->rng) * 5.0f * rd) : 0;
     int deg = v->deg + S->rnd_deg;
+    S->vshp = (vel - 0.6f) * 0.45f * (float)p->dyn * 0.01f;   /* DYNAMICS: harder notes brighter, softer darker, in the timbre */
     e->rnd_lp = S->rnd_f;                        /* (a black key's cutoff: the voice's, till the next note) */
     S->deg = deg;
     S->note_t = (float)(root_note(p) + deg_note(sc, 0, deg));
@@ -445,7 +457,7 @@ static void start_note(Engine *e, const Ev *v)
         S->glide_k = k;
     } else if (gl > 0.0f) S->glide_k = clampf(1.0f - fm_expf(-1.0f / (gl * gl * 0.4f * SR / (float)BLK + 1.0f)), 0.002f, 1.0f);
     else { S->glide_k = 1.0f; S->note = S->note_t; }
-    float v1 = 0.35f + 0.65f * vel;
+    float v1 = 1.0f - (1.0f - vel) * (0.65f + 0.3f * (float)p->dyn * 0.01f);   /* (DYNAMICS widening the soft end too) */
     int acc = (v->flags & SF_ACCENT) != 0;       /* ACCENT, a 303's: louder, the filter envelope opening further and quicker */
     if (acc) v1 = fm_minf(1.0f, v1 + 0.3f);
     if (!slide && !e->mute[s]) {
@@ -663,7 +675,7 @@ static void control_src(Engine *e, int s)
         inc *= fm_exp2f(oct * S->sw);
         S->sw *= fm_expf(-(float)BLK / (0.012f * SR));
     }
-    float shp = clamp01((float)sp->shape * 0.01f + S->l_shp + S->rnd_shp);
+    float shp = clamp01((float)sp->shape * 0.01f + S->l_shp + S->rnd_shp + S->vshp);
     {   float d = (float)sp->drive * 0.01f; S->drv = 1.0f + d * d * 9.0f; S->drv_n = (1.0f + S->drv) / S->drv * (0.55f + 0.45f / (1.0f + d * 3.0f)); }
     float lvl = (float)sp->level * 0.01f; lvl *= lvl;
     float g = lvl * TGAIN[sp->type % NUM_TYPES] * S->l_lvl * S->l_amp * S->mute_g;

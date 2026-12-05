@@ -63,7 +63,7 @@ static uint8_t *field(Patch *p, const char *k)
 #define M(x) if (!strcmp(k, #x)) return &p->x;
     M(vca) M(attack) M(decay) M(squelch) M(lp) M(reso) M(hp) M(fattack) M(fdecay) M(keytrk) M(drive) M(lofi) M(comp)
     M(width) M(drvtype) M(lofitype) M(cmptype) M(panning) M(lowcut) M(mood) M(drift) M(tangle) M(chaos) M(flow) M(vmode)
-    M(shift) M(shmix)
+    M(shift) M(shmix) M(dyn)
 #undef M
     if (!strcmp(k, "acc0")) return &p->q[0].accent;
     if (!strcmp(k, "sl0")) return &p->q[0].slide;

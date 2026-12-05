@@ -705,6 +705,11 @@ void patch_roll(Patch *p, uint32_t seed, int all)
     if (p->pers == PERS_SWAMP) { int dy = rng_chance(&r, 0.5f), bass = rng_chance(&r, 0.65f); swamp_seqs(p, &r, dy, bass); swamp_instrument(p, &r, dy, bass); }
     if (p->pers == PERS_BLOOM) { int st = rng_chance(&r, 0.6f); bloom_seqs(p, &r, st); bloom_instrument(p, &r, st); }
     if (p->pers == PERS_FIZZ) { fizz_seqs(p, &r); fizz_instrument(p, &r); }
+    {   /* DYNAMICS (its own dice: nothing else dealt moves) */
+        static const uint8_t DY[NUM_PERS][2] = { { 50, 75 }, { 40, 60 }, { 20, 40 }, { 40, 65 } };
+        Rng d; rng_seed(&d, seed ^ 0xD1Au);
+        p->dyn = (uint8_t)rr(&d, DY[p->pers % NUM_PERS][0], DY[p->pers % NUM_PERS][1]);
+    }
 }
 
 void patch_roll_patterns(Patch *p, uint32_t seed)
@@ -771,7 +776,7 @@ void patch_bring(Patch *p)
 {
     p->drive = 0; p->drvtype = CH_JUNO1; p->lofitype = 100; p->cmptype = CM_GLUE; p->panning = 50;   /* (DRIVE, gone, now
                                                   * CHORUS: off; a digital lo-fi as it was; COMP on GLUE; no panner) */
-    p->vmode = VM_ONE; p->shift = 50; p->shmix = 0; for (int i = 0; i < NLFO; i++) p->ltrig[i] = 0; for (int i = 0; i < 3; i++) p->reserve[i] = 0;
+    p->vmode = VM_ONE; p->shift = 50; p->shmix = 0; for (int i = 0; i < NLFO; i++) p->ltrig[i] = 0; p->dyn = 0; for (int i = 0; i < 2; i++) p->reserve[i] = 0;
     p->mood = 50;                                /* (MOOD means something new from v0.3: 12 o'clock, the patch as set) */
     if (p->fattack || p->fdecay || p->keytrk) return;
     p->fattack = p->attack; p->fdecay = p->decay; p->keytrk = 50;
@@ -793,6 +798,7 @@ int patch_ok(const Patch *p)
     }
     for (int i = 0; i < NCAB; i++) if (p->c[i].on > 1 || p->c[i].from >= NSRC || p->c[i].to >= NDST || p->c[i].amt > 100) return 0;
     for (int i = 0; i < NLFO; i++) if (p->ltrig[i] >= NUM_LTRIG) return 0;
+    if (p->dyn > 100) return 0;
     for (int i = 0; i < NLFO; i++) if (p->l[i].shape >= NUM_LSHAPES || p->l[i].rate >= NUM_LRATES || p->l[i].to >= NLDST || p->l[i].depth > 100) return 0;
     for (int i = 0; i < NSEQ; i++) {
         const SeqP *q = &p->q[i];

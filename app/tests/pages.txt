@@ -103,3 +103,11 @@ turn K3 -60
 expect lrate0 22
 turn K4 10
 expect ltrig0 3
+# DYNAMICS, PERSONALITY's second knob
+tap GLO
+tap GLO
+wait 200
+expect page 19
+turn K2 -60
+turn K2 15
+expect dyn 30
