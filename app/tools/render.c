@@ -107,7 +107,7 @@ static void describe(const Patch *p)
         const SrcP *q = &p->s[s];
         fprintf(stderr, "  %s %-6s shape %3d drive %3d oct %+d %s lvl %d%s\n", SRC_NAME[s], TYPE_NAME[q->type], q->shape, q->drive, q->octave, RATIO_NAME[q->ratio], q->level, q->level ? "" : " (hidden)");
     }
-    fprintf(stderr, "  voice: %s a%d d%d squelch %d  low-pass %d reso %d high-pass %d  out: DRIVE %d LO-FI %d COMP %d\n", VCA_NAME[p->vca], p->attack, p->decay, p->squelch, p->lp, p->reso, p->hp, p->drive, p->lofi, p->comp);
+    fprintf(stderr, "  voice: %s %s a%d d%d squelch %d  low-pass %d reso %d high-pass %d  out: CHORUS %d LO-FI %d COMP %d DYN %d\n", VCA_NAME[p->vca], p->vmode == VM_PAIRS ? "PAIRS" : "ONE", p->attack, p->decay, p->squelch, p->lp, p->reso, p->hp, p->drive, p->lofi, p->comp, p->dyn);
     for (int i = 0; i < NCAB; i++) if (p->c[i].on) { char d[16]; dst_text(p->c[i].to, d); fprintf(stderr, "  cable %s -> %s %d\n", SRC_NAME[p->c[i].from], d, p->c[i].amt); }
     for (int i = 0; i < NLFO; i++) { char d[16]; dst_text(p->l[i].to, d); fprintf(stderr, "  LFO %d %s %s -> %s %d\n", i + 1, LSHAPE_NAME[p->l[i].shape], LRATE_NAME[p->l[i].rate], d, p->l[i].depth); }
     for (int q = 0; q < NSEQ; q++) { const SeqP *s = &p->q[q]; char d[16]; dst_text(s->lane_to, d);

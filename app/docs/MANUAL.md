@@ -387,10 +387,10 @@ One envelope for the whole voice, opened by every note and every key (or, on PAI
 | K3 | **DECAY** (and the release) | 0 (15 ms) to 100 (about four seconds) |
 | K4 | **VOICES** | ONE, PAIRS |
 
-**VOICES.** **PAIRS** (every roll's): each sequencer's two oscillators through an envelope, a filter and a FILTER ENV
+**VOICES.** **PAIRS** (SWAMP's and TEMPLE's rolls, and half of FIZZ's and BLOOM's): each sequencer's two oscillators through an envelope, a filter and a FILTER ENV
 of their own, all set by these same knobs; each opened only by its own sequencer's notes, so the two ring out and
 overlap (the chords keep sounding under the lead, the bass under the stabs). **ONE**: all four oscillators through the
-one envelope and the one filter, as one tangled instrument. An oscillator neither sequencer plays goes with
+one envelope and the one filter, as one tangled instrument (the other half of FIZZ's and BLOOM's rolls). An oscillator neither sequencer plays goes with
 the first's.
 
 - **ENV**: each note an attack, then a decay to silence, however long the note.

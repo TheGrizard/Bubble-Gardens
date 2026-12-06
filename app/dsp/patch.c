@@ -264,8 +264,12 @@ static void deal_voice(Patch *p, Rng *r)
 {
     const Prof *pf = prof_of(p);
     p->vca = (uint8_t)pick(r, pf->vca, NUM_VCA);
-    p->vmode = VM_PAIRS;                         /* (every personality PAIRS: the owner's; ONE by hand for one tangled
-                                                  * voice; SWAMP, TEMPLE: each sequencer's notes ringing out over the other's) */
+    p->vmode = VM_PAIRS;                         /* (SWAMP, TEMPLE: PAIRS, each sequencer's notes ringing out over the other's) */
+    if (p->pers == PERS_FIZZ || p->pers == PERS_BLOOM) {   /* (FIZZ, BLOOM: half ONE, one tangled voice, half PAIRS: the
+                                                  * owner's; their own dice, nothing else dealt moves) */
+        Rng v; rng_seed(&v, p->seed ^ 0x0E1Au);
+        p->vmode = (uint8_t)(rng_chance(&v, 0.5f) ? VM_ONE : VM_PAIRS);
+    }
     p->attack = (uint8_t)rr(r, 0, pf->att_hi);
     p->decay = (uint8_t)rr(r, pf->dec_lo, pf->dec_hi);
     p->squelch = (uint8_t)(rng_chance(r, 0.75f) ? rr(r, 10, pf->squelch_hi) : 0);
