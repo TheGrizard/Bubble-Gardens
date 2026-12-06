@@ -77,7 +77,10 @@ extern const char *const KIND_NAME[NKINDS];
 #define DST_SWING (DST_LTYPE + 1)
 #define DST_RATE1 (DST_SWING + 1)
 #define DST_ACC1 (DST_RATE1 + NSEQ)
-#define NLDST (DST_ACC1 + NSEQ)           /* an LFO's or a lane's 53 */
+#define DST_VECX (DST_ACC1 + NSEQ)        /* (v1.2: VECTOR X and Y, a Prophet VS's: the mix moved round the four corners, A B
+                                          * below, C D above) */
+#define DST_VECY (DST_VECX + 1)
+#define NLDST (DST_VECY + 1)              /* an LFO's or a lane's 55 */
 
 enum { V_ENV, V_GATE, V_DRONE, V_LEGATO, NUM_VCA };
 enum { VM_ONE, VM_PAIRS, NUM_VMODES };
@@ -90,8 +93,10 @@ extern const char *const RATIO_NAME[NUM_RATIOS];
 extern const float RATIO_MUL[NUM_RATIOS];
 
 /* how a sequencer plays its two sources (SEQ again: VOICING) */
-enum { VO_UNISON, VO_HOCKET, VO_HARMONY, VO_DRONE, VO_CANON, VO_SPLIT, VO_RANDOM, NUM_VOICINGS };   /* RANDOM: each note to one of the
-                                                  * four oscillators, any, at random (not layered) */
+enum { VO_UNISON, VO_HOCKET, VO_HARMONY, VO_DRONE, VO_CANON, VO_SPLIT, VO_RANDOM, VO_CYCLE, VO_WSEQ, NUM_VOICINGS };   /* RANDOM: each
+                                                  * note to one of the four oscillators, any, at random (not layered); CYCLE
+                                                  * (v1.2): to each in turn, A, B, C, D; WAVE SEQ (v1.2): to all four, a
+                                                  * spotlight stepping through them within the note (a Wavestation's) */
 extern const char *const VOICING_NAME[NUM_VOICINGS];
 
 /* the LFOs' shapes and rates */

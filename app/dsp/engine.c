@@ -106,7 +106,8 @@ void engine_init(Engine *e, Patch *p)
     }
     for (int q = 0; q < NSEQ; q++) pattern_make(e, q);
     e->bpm = (float)(p->tempo + 40); e->rate = e->bpm * ((float)TPB / 60.0f) / SR;
-    e->gov = 1.0f; e->lev_g = e->lev_gc = 1.0f; e->duck_g = 1.0f; e->midi_ch = 0;
+    e->gov = 1.0f; e->lev_g = e->lev_gc = 1.0f; e->duck_g = 1.0f; e->midi_ch = 0; e->cur_q = 255;
+    for (int s = 0; s < NSRC; s++) { e->S[s].ws_q = 255; e->S[s].wsg = 1.0f; e->S[s].vgs = 1.0f; }
     for (int i = 0; i < NCAB; i++) e->cw[i].len = 3.0f + 1.7f * (float)i;
     e->df.len = 5.0f; e->dres.len = 6.3f; e->ddec.len = 8.1f; e->dfdec.len = 4.7f; for (int k = 0; k < 3; k++) { e->dfx[k].len = 9.0f + 3.1f * (float)k; e->fx_dr[k] = 1.0f; }
     e->ev_sec = -1; e->lpq = 1.0f; e->nv = 1;
@@ -171,7 +172,7 @@ static void push_ev(Engine *e, uint32_t tick, float sub, int src, int deg, int v
     if (e->nq >= EVQ) return;
     Ev *v = &e->q[e->nq++];
     v->tick = tick; v->sub = sub; v->src = (uint8_t)src; v->deg = (int8_t)clampi(deg, -40, 60); v->vel = (uint8_t)clampi(vel, 1, 127);
-    v->gate = (uint16_t)clampi(gate, 1, 4000); v->flags = (uint8_t)flags; v->qv = 0;
+    v->gate = (uint16_t)clampi(gate, 1, 4000); v->flags = (uint8_t)flags; v->qv = 0; v->q = e->cur_q;
 }
 
 /* a step's note given to the sequencer's two oscillators (dealt at random), as its VOICING says (a hidden modulator
@@ -179,6 +180,7 @@ static void push_ev(Engine *e, uint32_t tick, float sub, int src, int deg, int v
 static void voice_note(Engine *e, int q, uint32_t t, float sub, int deg, int vel, int gate, int flags, int step_i, uint32_t tps)
 {
     const Patch *p = e->p; const SeqP *sp = &p->q[q]; SeqS *Q = &e->Q[q];
+    e->cur_q = (uint8_t)q;                       /* (its events marked as this sequencer's) */
     int a = sp->to[0] % NSRC, b = sp->to[1] % NSRC, bh = p->s[b].level == 0, ah = p->s[a].level == 0;
     int to_a = 1, to_b = 1, deg_b = deg; uint32_t tb = t;
     switch (sp->voicing) {
@@ -196,7 +198,18 @@ static void voice_note(Engine *e, int q, uint32_t t, float sub, int deg, int vel
         for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0 && !e->mute[s]) cand[nc++] = s;
         if (nc) { a = cand[rng_int(&e->rng, nc)]; to_a = 1; to_b = 0; }
     }
+    if (sp->voicing == VO_CYCLE) {              /* CYCLE: each note to the next heard oscillator, A B C D in turn */
+        int cand[NSRC], nc = 0;
+        for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0 && !e->mute[s]) cand[nc++] = s;
+        if (nc) { a = cand[Q->cyc++ % nc]; to_a = 1; to_b = 0; }
+    }
     int n0 = e->nq;
+    if (sp->voicing == VO_WSEQ) {               /* WAVE SEQ: the note to every heard oscillator; a spotlight then steps through
+                                                  * them within it (control_src) */
+        int any = 0;
+        for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0 && !e->mute[s]) { push_ev(e, t, sub, s, deg, vel, gate, flags); any = 1; }
+        if (any) to_a = to_b = 0;
+    }
     if (to_a) push_ev(e, t, sub, a, deg, vel, gate, flags);
     if (to_b) push_ev(e, tb, sub, b, deg_b, vel, gate, flags);
     if (e->nq > n0) {                            /* (the first of them carries the melody, for SEQ 1 / SEQ 2: where the note
@@ -205,6 +218,7 @@ static void voice_note(Engine *e, int q, uint32_t t, float sub, int deg, int vel
         Ev *v = &e->q[n0]; v->flags |= (uint8_t)(EF_Q1 << q);
         v->qv = (int8_t)clampi((int)((float)(deg - sp->root - Q->shift) * 200.0f / (float)rg) - 100, -100, 100);
     }
+    e->cur_q = 255;
 }
 
 static float gate_ticks(int g, uint32_t tps)
@@ -469,6 +483,7 @@ static void start_note(Engine *e, const Ev *v)
     S->vshp = (vel - 0.6f) * 0.45f * (float)p->dyn * 0.01f;   /* DYNAMICS: harder notes brighter, softer darker, in the timbre */
     e->rnd_lp = S->rnd_f;                        /* (a black key's cutoff: the voice's, till the next note) */
     S->deg = deg;
+    S->ws_q = v->q; S->ws_t0 = v->tick;          /* (WAVE SEQ's: whose note it is, since when) */
     S->note_t = (float)(root_note(p) + deg_note(sc, 0, deg));
     for (int q = 0; q < NSEQ; q++) if (v->flags & (EF_Q1 << q)) { e->qv[q] = (float)v->qv * 0.01f; e->qtrig[q]++; }
     e->ntrig++;
@@ -635,7 +650,9 @@ static void mod_to(Engine *e, int to, float v, float d, int stepped, float hz)
     else if (to == DST_LTYPE) e->fxa[5] += v * d * 0.6f;
     else if (to == DST_SWING) e->l_swing += v * d * 0.5f;
     else if (to >= DST_RATE1 && to < DST_ACC1) e->l_rate[to - DST_RATE1] += v * d * 3.0f;   /* (steps of the RATE knob) */
-    else if (to >= DST_ACC1 && to < NLDST) e->l_acc[to - DST_ACC1] += v * d * 0.6f;
+    else if (to >= DST_ACC1 && to < DST_VECX) e->l_acc[to - DST_ACC1] += v * d * 0.6f;
+    else if (to == DST_VECX) e->l_vx += v * d * 0.5f;   /* (VECTOR: the mix moved round the four, a whole sweep at full depth) */
+    else if (to == DST_VECY) e->l_vy += v * d * 0.5f;
     else e->S[(to - DST_LEVEL) % NSRC].l_lvl *= 1.0f - fm_minf(1.0f, d) * (0.5f - 0.5f * v);
 }
 
@@ -653,7 +670,7 @@ static void control_mods(Engine *e, float beat, float dts)
     e->fx_add[0] = e->fxa[0]; e->fx_add[1] = e->fxa[1]; e->l_shift = e->fxa[2];   /* (the last block's, whole, to the FX core) */
     e->fx_add[2] = e->fxa[3]; e->fx_add[3] = e->fxa[4]; e->fx_add[4] = e->fxa[5];
     e->l_sq = e->l_width = e->l_tangle = 0; for (int k = 0; k < 6; k++) e->fxa[k] = 0;
-    e->l_swing = 0; for (int q = 0; q < NSEQ; q++) e->l_rate[q] = e->l_acc[q] = 0;
+    e->l_swing = e->l_vx = e->l_vy = 0; for (int q = 0; q < NSEQ; q++) e->l_rate[q] = e->l_acc[q] = 0;
     for (int q = 0; q < NSEQ; q++) e->l_gate[q] = e->l_act[q] = 0;
     /* DRIFT, the mixer (After Images'): the four fading in and out (each at its own pace, never all at once), wandering
      * round the stereo, their timbres and the filter morphing, the effects' amounts too; at 0 everything as set */
@@ -753,6 +770,30 @@ static void control_src(Engine *e, int s)
     {   float d = (float)sp->drive * 0.01f; S->drv = 1.0f + d * d * 9.0f; S->drv_n = (1.0f + S->drv) / S->drv * (0.55f + 0.45f / (1.0f + d * 3.0f)); }
     float lvl = (float)sp->level * 0.01f; lvl *= lvl;
     float g = lvl * TGAIN[sp->type % NUM_TYPES] * S->l_lvl * S->l_amp * S->mute_g;
+    {   /* VECTOR (a Prophet VS's): the mix moved round the four corners by an LFO, lane or cable on VECTOR X / Y (A and B
+         * along the bottom, C and D along the top), the corner's oscillator up to twice, the far ones out; at rest as set */
+        float vg = 1.0f;
+        if (e->l_vx != 0.0f || e->l_vy != 0.0f) {
+            float x = clamp01(0.5f + e->l_vx), y = clamp01(0.5f + e->l_vy);
+            float w = (s & 1 ? x : 1.0f - x) * (s & 2 ? y : 1.0f - y);
+            vg = fm_minf(2.0f, 4.0f * w);
+        }
+        S->vgs += (vg - S->vgs) * 0.15f;         /* (~5 ms: a stepped LFO on it never clicks) */
+        g *= S->vgs;
+    }
+    {   /* WAVE SEQ: a note played by a WAVE SEQ sequencer lit one oscillator at a time, stepping A B C D (the ones it
+         * plays, heard) every half step, at most a sixteenth, from the note's start; crossfaded over ~4 ms */
+        float wt = 1.0f; int q = S->ws_q;
+        if (q < NSEQ && p->q[q].voicing == VO_WSEQ) {
+            int ord[NSRC], n = 0, me = 0;
+            for (int o = 0; o < NSRC; o++) if (e->S[o].ws_q == q && p->s[o].level > 0 && !e->mute[o]) { if (o == s) me = n; ord[n++] = o; }
+            uint32_t st = RATE_TICKS[e->Q[q].pat.rate % NUM_RATES] / 2u; if (st > 24u) st = 24u; if (st < 6u) st = 6u;
+            if (n > 1) wt = (int)(((e->tk_now - S->ws_t0) / st) % (uint32_t)n) == me ? 1.0f : 0.0f;
+            (void)ord;
+        }
+        S->wsg += (wt - S->wsg) * 0.2f;
+        g *= S->wsg;
+    }
     /* PANNING: 0 SPREAD (A hard left, B left of centre, C right of centre, D hard right), 50 AS SET (its own PAN), past 50
      * MOVE (each note thrown somewhere new, glided to: slowly at first, quickly at the top); WIDTH scaling it all */
     static const float SPREAD[NSRC] = { 0.0f, 0.333f, 0.667f, 1.0f };
@@ -1056,6 +1097,7 @@ void engine_block_patch(Engine *e)
         const int own_gate = e->nv == 1 && p->vca != V_DRONE, own_hold = p->vca == V_GATE || p->vca == V_LEGATO;
         const float own_k = fm_sqrtf(e->dec_k);  /* (its own fall twice the envelope's time: on its own note the two together
                                                   * barely shorter than the envelope alone) */
+        e->tk_now = tk;
         control_mods(e, beat, dts);
         for (int s = 0; s < NSRC; s++) control_src(e, s);
         control_voice(e);
@@ -1095,6 +1137,8 @@ void engine_block_patch(Engine *e)
                 Src *S = &e->S[s]; const SrcP *sp = &p->s[s]; const int gv = e->grp[s];
                 if (sy[s]) { S->ph = 0; S->ph2 = 0; if (sp->type == T_PING) S->exc = 0.5f; else if (sp->type == T_BUBBLE) S->sw = 1.0f; }
                 float x = osc_tick(S, sp, S->inc, fmv[s], pmv[s] * 0.5f, clamp01(S->shp + sh[s]), e->V[gv].env) * am[s];
+                if (sy[s]) S->syd = S->last - x;   /* (a SYNC cable's reset: the jump eased over a few samples, not a raw edge) */
+                if (S->syd != 0.0f) { x += S->syd; S->syd *= 0.55f; if (fm_fabsf(S->syd) < 1e-5f) S->syd = 0.0f; }
                 {   float ax = fm_fabsf(x);      /* (a tangled loop kept in bounds: past 1, softly to at most 1.5) */
                     if (ax > 1.0f) { float o = ax - 1.0f; o = 1.0f + 0.5f * o / (0.5f + o); x = x < 0 ? -o : o; }
                 }

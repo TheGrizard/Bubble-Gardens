@@ -9,7 +9,7 @@ const char *const KIND_NAME[NKINDS] = { "FM", "PM", "SHAPE", "RING", "SYNC" };
 const char *const VCA_NAME[NUM_VCA] = { "ENV", "GATE", "DRONE", "LEGATO" };
 const char *const RATIO_NAME[NUM_RATIOS] = { "1:1", "2:1", "3:1", "4:1", "1:2", "3:2", "4:3", "5:4", "7:4", "1.41", "2.76", "3.53" };
 const float RATIO_MUL[NUM_RATIOS] = { 1.0f, 2.0f, 3.0f, 4.0f, 0.5f, 1.5f, 1.33333f, 1.25f, 1.75f, 1.41421f, 2.76f, 3.53f };
-const char *const VOICING_NAME[NUM_VOICINGS] = { "UNISON", "HOCKET", "HARMONY", "DRONE", "CANON", "SPLIT", "RANDOM" };
+const char *const VOICING_NAME[NUM_VOICINGS] = { "UNISON", "HOCKET", "HARMONY", "DRONE", "CANON", "SPLIT", "RANDOM", "CYCLE", "WAVE SEQ" };
 const char *const LSHAPE_NAME[NUM_LSHAPES] = { "SINE", "TRIANGLE", "RAMP", "SAW", "SQUARE", "RANDOM", "SMOOTH", "SEQ 1", "SEQ 2", "FUNC 1", "FUNC 2", "SLEW 1", "SLEW 2" };
 const char *const LRATE_NAME[NUM_LRATES] = { "4 BARS", "2 BARS", "1 BAR", "1/2", "1/4", "1/8", "1/16", "1/4T", "1/8T", "1/16T",
                                              "0.05 HZ", "0.1 HZ", "0.25 HZ", "0.6 HZ", "1.5 HZ", "4 HZ", "9 HZ", "20 HZ", "45 HZ", "110 HZ",
@@ -54,7 +54,9 @@ void dst_text(int dst, char *out)
     else if (dst == DST_LTYPE) b = "LO-FI TYPE";
     else if (dst == DST_SWING) b = "SWING";
     else if (dst >= DST_RATE1 && dst < DST_ACC1) b = dst == DST_RATE1 ? "RATE 1" : "RATE 2";
-    else if (dst >= DST_ACC1 && dst < NLDST) b = dst == DST_ACC1 ? "ACCENT 1" : "ACCENT 2";
+    else if (dst >= DST_ACC1 && dst < DST_VECX) b = dst == DST_ACC1 ? "ACCENT 1" : "ACCENT 2";
+    else if (dst == DST_VECX) b = "VECTOR X";
+    else if (dst == DST_VECY) b = "VECTOR Y";
     else { a = SRC_NAME[(dst - DST_LEVEL) % NSRC]; b = "LEVEL"; }
     int n = 0;
     while (*a) out[n++] = *a++;
