@@ -3,8 +3,9 @@
 #include "patch.h"
 
 const char *const SRC_NAME[NSRC] = { "A", "B", "C", "D" };
-const char *const TYPE_NAME[NUM_TYPES] = { "ANALOG", "SINE", "FOLD", "FM", "SYNC", "NOISE", "STRING", "PING", "SUB", "BUBBLE", "VOICE", "BITS", "KEYS", "REESE", "BOWED", "CZ", "WAVETABLE" };
-const char *const TYPE_SHORT[NUM_TYPES] = { "ANLG", "SINE", "FOLD", "FM", "SYNC", "NOIS", "STRG", "PING", "SUB", "BUBL", "VOX", "BITS", "KEYS", "REES", "BOW", "CZ", "WAVE" };
+const char *const TYPE_NAME[NUM_TYPES] = { "ANALOG", "SINE", "FOLD", "FM", "SYNC", "NOISE", "STRING", "PING", "SUB", "BUBBLE", "VOICE", "BITS", "KEYS", "REESE", "BOWED", "CZ", "WAVETABLE", "SCANNED", "MODAL", "CHAOS", "GRAINS",
+                                           "LOGIC", "TERRAIN" };
+const char *const TYPE_SHORT[NUM_TYPES] = { "ANLG", "SINE", "FOLD", "FM", "SYNC", "NOIS", "STRG", "PING", "SUB", "BUBL", "VOX", "BITS", "KEYS", "REES", "BOW", "CZ", "WAVE", "SCAN", "MODL", "CHAO", "GRN", "LOGC", "TERR" };
 const char *const KIND_NAME[NKINDS] = { "FM", "PM", "SHAPE", "RING", "SYNC" };
 const char *const VCA_NAME[NUM_VCA] = { "ENV", "GATE", "DRONE", "LEGATO" };
 const char *const RATIO_NAME[NUM_RATIOS] = { "1:1", "2:1", "3:1", "4:1", "1:2", "3:2", "4:3", "5:4", "7:4", "1.41", "2.76", "3.53" };

@@ -19,7 +19,8 @@ int engine_raw;                          /* (tools/render's measuring: 1 no leve
 #define LEV_RMS 0.085f                   /* the leveller's loudness: a little under Expectation Reality's 0.1, the drums on top */
 
 /* each type's level, so they sit together at the same LEVEL (measured in tools/render: `render types`) */
-static const float TGAIN[NUM_TYPES] = { 0.39f, 0.58f, 0.46f, 0.46f, 0.62f, 2.42f, 1.17f, 2.58f, 0.70f, 0.58f, 0.60f, 0.52f, 1.25f, 0.86f, 3.1f, 0.55f, 0.62f };
+static const float TGAIN[NUM_TYPES] = { 0.39f, 0.58f, 0.46f, 0.46f, 0.62f, 2.42f, 1.17f, 2.58f, 0.70f, 0.58f, 0.60f, 0.52f, 1.25f, 0.86f, 3.1f, 0.55f, 0.62f,
+                                         1.29f, 1.93f, 0.66f, 0.82f, 0.55f, 0.59f };   /* (v1.2's six, measured: tools/render types) */
 
 static inline int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 static inline float from16(int16_t v) { return (float)v * (1.0f / 16384.0f); }
@@ -107,7 +108,14 @@ void engine_init(Engine *e, Patch *p)
     for (int q = 0; q < NSEQ; q++) pattern_make(e, q);
     e->bpm = (float)(p->tempo + 40); e->rate = e->bpm * ((float)TPB / 60.0f) / SR;
     e->gov = 1.0f; e->lev_g = e->lev_gc = 1.0f; e->duck_g = 1.0f; e->midi_ch = 0; e->cur_q = 255;
-    for (int s = 0; s < NSRC; s++) { e->S[s].ws_q = 255; e->S[s].wsg = 1.0f; e->S[s].vgs = 1.0f; e->S[s].agm = 1.0f; }
+    for (int s = 0; s < NSRC; s++) {
+        Src *S = &e->S[s]; S->ws_q = 255; S->wsg = 1.0f; S->vgs = 1.0f; S->agm = 1.0f;
+        for (int i = 0; i < 16; i++) S->sc_y[i] = S->sc_yo[i] = sine_c((float)i / 16.0f);   /* (SCANNED at rest: a sine) */
+        S->lz[0] = 1.0f; S->lz[1] = 1.0f; S->lz[2] = 20.0f;
+        for (int g = 0; g < 4; g++) { S->gw[g] = 0.25f * (float)g; S->gra[g] = 1.0f; }
+        for (int k = 0; k < 5; k++) S->grs[k] = 1.0f;
+        for (int k = 0; k < 4; k++) S->md_r[k] = (float)(k + 1);
+    }
     for (int i = 0; i < NCAB; i++) e->cw[i].len = 3.0f + 1.7f * (float)i;
     e->df.len = 5.0f; e->dres.len = 6.3f; e->ddec.len = 8.1f; e->dfdec.len = 4.7f; for (int k = 0; k < 3; k++) { e->dfx[k].len = 9.0f + 3.1f * (float)k; e->fx_dr[k] = 1.0f; }
     e->ev_sec = -1; e->lpq = 1.0f; e->nv = 1;
@@ -554,6 +562,28 @@ static void start_note(Engine *e, const Ev *v)
             break;
         }
         case T_PING: if (!tie) S->exc = v1; break;
+        case T_MODAL: {                          /* MODAL: its four resonances tuned to the note's scale (bell: the root, the
+                                                  * octave, the fifth above that, the third two octaves up; glass, bar, bowl),
+                                                  * struck */
+            const int sn = sc->n ? sc->n : 7;
+            const int MO[4][4] = { { 0, sn, sn + 4, 2 * sn + 2 }, { 0, sn + 4, 2 * sn, 2 * sn + 4 }, { 0, sn, sn + 2, 2 * sn }, { 0, 4, sn + 2, 2 * sn } };
+            int base = deg_note(sc, 0, deg);
+            for (int k = 0; k < 4; k++) S->md_r[k] = fm_exp2f((float)(deg_note(sc, 0, deg + MO[sp->var & 3][k]) - base) * (1.0f / 12.0f));
+            if (!tie) S->exc = v1;
+            break;
+        }
+        case T_SCANNED: if (!tie) {              /* SCANNED: struck somewhere on the ring, a bump as wide as its variant says */
+            int c = (int)(xs(&S->noise) & 15u), w = 1 + (int)(sp->var & 3u);
+            for (int i = 0; i < 16; i++) { int d = (i - c + 16) & 15; if (d > 8) d = 16 - d; if (d < w) S->sc_v[i] += 0.5f * v1 * (1.0f - (float)d / (float)w); }
+        } break;
+        case T_GRAINS: {                         /* GRAINS: the notes near the played one they're picked from: it, the octaves,
+                                                  * the fifth, the third an octave up (wider on odd variants) */
+            const int sn = sc->n ? sc->n : 7, wide = (int)(sp->var & 1u);
+            const int GO[5] = { 0, sn, wide ? 2 * sn : -sn, 4, sn + 2 + (wide ? sn : 0) };
+            int base = deg_note(sc, 0, deg);
+            for (int k = 0; k < 5; k++) S->grs[k] = fm_exp2f((float)(deg_note(sc, 0, deg + GO[k]) - base) * (1.0f / 12.0f));
+            break;
+        }
         case T_BUBBLE: if (!tie) S->sw = 1.0f; break;
         case T_KEYS: {                           /* the chord on this note, in the scale: root, third, fifth, seventh (or, its
                                                   * odd variants, rootless: third, fifth, seventh, ninth), struck (rising over
@@ -785,6 +815,31 @@ static void control_src(Engine *e, int s)
     {   float d = (float)sp->drive * 0.01f; S->drv = 1.0f + d * d * 9.0f; S->drv_n = (1.0f + S->drv) / S->drv * (0.55f + 0.45f / (1.0f + d * 3.0f)); }
     float lvl = (float)sp->level * 0.01f; lvl *= lvl;
     float g = lvl * TGAIN[sp->type % NUM_TYPES] * S->l_lvl * S->l_amp * S->mute_g;
+    if (sp->type == T_SCANNED) {                 /* SCANNED: the masses moved a step (springs to their neighbours, pulled
+                                                  * back to a sine, damped), what the cables pushed in added where the
+                                                  * ring is being read; SHAPE soft and slow .. stiff and quick */
+        static const float REST[16] = { 0.0f, 0.383f, 0.707f, 0.924f, 1.0f, 0.924f, 0.707f, 0.383f, 0.0f, -0.383f, -0.707f, -0.924f, -1.0f, -0.924f, -0.707f, -0.383f };
+        float kk = 0.03f + 0.37f * shp, cr = 0.004f + 0.03f * shp, dm = 0.993f - 0.02f * shp, dc = 0.0f;
+        int at = (int)(S->ph * 16.0f) & 15;
+        S->sc_v[at] += clampf(S->sc_in * 0.02f, -0.3f, 0.3f); S->sc_in = 0.0f;
+        for (int i = 0; i < 16; i++) S->sc_yo[i] = S->sc_y[i];
+        for (int i = 0; i < 16; i++) {
+            float lap = S->sc_yo[(i + 15) & 15] + S->sc_yo[(i + 1) & 15] - 2.0f * S->sc_yo[i];
+            S->sc_v[i] = (S->sc_v[i] + kk * lap - cr * (S->sc_yo[i] - REST[i])) * dm;
+        }
+        for (int i = 0; i < 16; i++) { S->sc_y[i] = clampf(S->sc_y[i] + S->sc_v[i], -2.0f, 2.0f); dc += S->sc_y[i]; }
+        S->sc_dc += (dc * (1.0f / 16.0f) - S->sc_dc) * 0.2f;
+        S->sc_t = 0.0f;
+    } else if (sp->type == T_CHAOS) {            /* CHAOS: the Lorenz attractor a few steps on (quicker as SHAPE turns up), its
+                                                  * height the bend's breath */
+        float dt = 0.0015f * (1.0f + 3.0f * shp), *L = S->lz;
+        for (int k = 0; k < 2; k++) {
+            float dx = 10.0f * (L[1] - L[0]), dy = L[0] * (28.0f - L[2]) - L[1], dz = L[0] * L[1] - 2.6667f * L[2];
+            L[0] += dx * dt; L[1] += dy * dt; L[2] += dz * dt;
+        }
+        if (!(fm_fabsf(L[0]) < 100.0f) || !(fm_fabsf(L[2]) < 200.0f)) { L[0] = 1.0f; L[1] = 1.0f; L[2] = 20.0f; }   /* (never astray) */
+        S->hold = clamp01((L[2] - 8.0f) * (1.0f / 36.0f));
+    }
     {   /* ALGORITHM: a modulator isn't heard (its LEVEL is how hard it modulates); faded, never switched */
         float am_ = p->algo < NUM_ALGOS && algo_is_mod(p->algo, s) ? 0.0f : 1.0f;
         S->agm += (am_ - S->agm) * 0.15f;
@@ -1000,6 +1055,90 @@ static inline float osc_tick(Src *S, const SrcP *sp, float inc, float fmv, float
         const int16_t *A = WT[w0][lv], *B = WT[w0 + 1][lv];
         float a = (float)A[i0] + ((float)A[i1] - (float)A[i0]) * t, b = (float)B[i0] + ((float)B[i1] - (float)B[i0]) * t;
         x = (a + (b - a) * wf) * (1.0f / 32767.0f);
+        break;
+    }
+    case T_SCANNED: {                            /* SCANNED: the ring of masses read round as the wave (a block's movement
+                                                  * glided across it), its edges softened higher up */
+        S->ph += inc * clampf(1.0f + fmv, 0.05f, 4.0f); if (S->ph >= 1.0f) S->ph -= 1.0f;
+        float ph = S->ph + po; ph -= fm_floorf(ph);
+        float fi = ph * 16.0f; int i0 = (int)fi; float t = fi - (float)i0; i0 &= 15; int i1 = (i0 + 1) & 15;
+        float u = S->sc_t; S->sc_t = fm_minf(1.0f, S->sc_t + 1.0f / (float)BLK);
+        float a = S->sc_yo[i0] + (S->sc_y[i0] - S->sc_yo[i0]) * u, b = S->sc_yo[i1] + (S->sc_y[i1] - S->sc_yo[i1]) * u;
+        float y = a + (b - a) * t - S->sc_dc;
+        S->r1lp += clampf(1.0f - inc * 12.0f, 0.3f, 1.0f) * (y - S->r1lp);
+        x = S->r1lp;
+        break;
+    }
+    case T_MODAL: {                              /* MODAL: four resonances struck together (a soft push), tuned to the scale,
+                                                  * the higher ones dying sooner; SHAPE how long they ring */
+        float fb = 2.0f * PI_F * inc * clampf(1.0f + (fmv + po) * 0.3f, 0.3f, 3.0f), in = 0.0f;
+        if (S->exc > 0.0f) { if (S->hold <= 0.0f) S->hold = S->exc; S->hcnt += 1.0f / 32.0f; in = S->hold * sine_c(S->hcnt * 0.5f); if (S->hcnt >= 1.0f) { S->exc = 0; S->hold = 0; S->hcnt = 0; } }
+        static const float MA[4] = { 1.0f, 0.7f, 0.5f, 0.35f };
+        const float iv = 1.0f - shp, qd0 = 0.0012f + 0.05f * iv * iv;
+        float sum = 0.0f;
+        for (int k = 0; k < 4; k++) {
+            float fo = fb * S->md_r[k];
+            if (fo > 0.9f) continue;             /* (above the top: silent, never aliased) */
+            float qd = qd0 * (1.0f + 0.9f * (float)k);
+            S->md_lp[k] += fo * S->md_bp[k]; float hp = in * 0.028f * MA[k] / fo - S->md_lp[k] - qd * S->md_bp[k]; S->md_bp[k] += fo * hp;
+            sum += S->md_bp[k];
+        }
+        x = sum * 0.6f;
+        break;
+    }
+    case T_CHAOS: {                              /* CHAOS: two sines bending each other's phase, harder as SHAPE turns up, the
+                                                  * bend breathing with the attractor (hold, the control rate's); the pitch
+                                                  * steady, the tone gurgling */
+        static const float CR[8] = { 1.0f, 2.0f, 1.0f, 0.5f, 3.0f, 1.5f, 2.0f, 1.0f };
+        S->ph += inc * clampf(1.0f + fmv, -2.0f, 4.0f); S->ph -= fm_floorf(S->ph);
+        S->ph2 += inc * CR[sp->var & 7]; S->ph2 -= fm_floorf(S->ph2);
+        float k = shp * (0.25f + 1.1f * S->hold);
+        float x1 = sine_c(S->ph + po + k * S->fb);
+        S->fb = sine_c(S->ph2 + k * x1);
+        const float c = clampf(0.6f - inc * 4.0f, 0.2f, 0.6f);   /* (two poles at ~6 kHz: its chaos kept under the alias) */
+        S->r1lp += c * (x1 - S->r1lp); S->r2lp += c * (S->r1lp - S->r2lp);
+        x = S->r2lp;
+        break;
+    }
+    case T_GRAINS: {                             /* GRAINS: four at a time, overlapping, each a short sine on a note of the
+                                                  * scale near the played one, the next one's note picked as the last ends */
+        float ic = inc * clampf(1.0f + fmv, 0.05f, 4.0f), sum = 0.0f;
+        const float iv = 1.0f - shp, wi = (1.0f / SR) / (0.012f + 0.16f * iv * iv);   /* (each 12 ms .. 170 ms) */
+        for (int g = 0; g < 4; g++) {
+            S->gw[g] += wi;
+            if (S->gw[g] >= 1.0f) { S->gw[g] -= 1.0f; S->gra[g] = S->grs[xs(&S->noise) % 5u]; }
+            S->gp[g] += ic * S->gra[g]; S->gp[g] -= fm_floorf(S->gp[g]);
+            sum += (0.5f - 0.5f * sine_c(S->gw[g] + 0.25f)) * sine_c(S->gp[g] + po);
+        }
+        x = sum * 0.5f;
+        break;
+    }
+    case T_LOGIC: {                              /* LOGIC: two pulses, the second at a whole-number ratio (in tune), multiplied:
+                                                  * an exclusive OR, a Buchla's or a CMOS circuit's; SHAPE their widths */
+        static const float LR[8] = { 2.0f, 3.0f, 1.5f, 4.0f, 2.0f, 5.0f, 3.0f, 1.5f };
+        float ic = inc * clampf(1.0f + fmv, 0.05f, 4.0f), i2 = ic * LR[sp->var & 7];
+        S->ph += ic; if (S->ph >= 1.0f) S->ph -= 1.0f;
+        S->ph2 += i2; if (S->ph2 >= 1.0f) S->ph2 -= 1.0f;
+        float a = S->ph + po; a -= fm_floorf(a);
+        float w1 = 0.5f - 0.42f * shp, w2 = 0.5f - 0.25f * shp;
+        float q1 = a - w1; if (q1 < 0) q1 += 1.0f;
+        float q2 = S->ph2 - w2; if (q2 < 0) q2 += 1.0f;
+        float p1 = (a < w1 ? 1.0f : -1.0f) + blep_(a, ic) - blep_(q1, ic);
+        float p2 = (S->ph2 < w2 ? 1.0f : -1.0f) + blep_(S->ph2, i2) - blep_(q2, i2);
+        S->r1lp += 0.7f * (p1 * p2 - S->r1lp);
+        x = S->r1lp * 0.8f;
+        break;
+    }
+    case T_TERRAIN: {                            /* TERRAIN: an orbit (two sines, the second at a whole-number ratio, slowly
+                                                  * turning) round a folded surface, read as the wave: in tune, its colour
+                                                  * always moving; SHAPE the folds */
+        static const float TR[8] = { 1.0f, 2.0f, 3.0f, 1.0f, 2.0f, 4.0f, 1.0f, 3.0f };
+        S->ph += inc * clampf(1.0f + fmv, 0.05f, 4.0f); S->ph -= fm_floorf(S->ph);
+        S->rot += (0.08f + 0.1f * (float)(sp->var & 1u)) * (1.0f / SR); if (S->rot >= 1.0f) S->rot -= 1.0f;
+        float ph = S->ph + po, X = sine_c(ph), Y = sine_c(ph * TR[sp->var & 7] + S->rot);
+        float z = sine_c(0.25f * X + (0.2f + 1.3f * shp) * X * Y);
+        S->r1lp += clampf(1.0f - inc * 10.0f, 0.25f, 1.0f) * (z - S->r1lp);
+        x = S->r1lp;
         break;
     }
     case T_PING: {                               /* a resonance struck (a short soft push, never a one-sample click) */

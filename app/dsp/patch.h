@@ -39,6 +39,14 @@ enum {
     T_BOWED,    /* a string bowed (or a pipe blown): the Karplus line kept sounding, fed a breath of noise: SHAPE the pressure */
     T_CZ,       /* Casio CZ phase distortion: a sine bent to a saw (var 0) or a resonant sweep (var 1): SHAPE how far */
     T_WAVE,     /* a wavetable, PPG-like: SHAPE sweeps eight waves (sine, soft, triangle, saw, square, two formants, buzz) */
+    /* v1.2 (the owner's: new synthesis): */
+    T_SCANNED,  /* scanned synthesis: a ring of sixteen masses on springs, read as the wave; each note strikes it and it
+                 * wobbles back to a sine: SHAPE soft and slow .. stiff and quick */
+    T_MODAL,    /* four resonances struck together, tuned to the scale (bell, glass, bar, bowl: var): SHAPE how long they ring */
+    T_CHAOS,    /* two sines bending each other's phase, the bend breathing with a Lorenz attractor: SHAPE calm .. chaos */
+    T_GRAINS,   /* four grains at a time, each a short sine on a note of the scale near the played one: SHAPE long .. short */
+    T_LOGIC,    /* two pulses at in-tune ratios combined like a logic gate (XOR): SHAPE the pulses' widths */
+    T_TERRAIN,  /* wave terrain: an orbit round a surface, turning slowly, read as the wave: SHAPE the surface's folds */
     NUM_TYPES
 };
 extern const char *const TYPE_NAME[NUM_TYPES];

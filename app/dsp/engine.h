@@ -38,6 +38,11 @@ typedef struct {
     float r1lp, r1bp, r2lp, r2bp, exc;
     uint32_t noise;
     int16_t ks[KS_MAX]; int ks_len, ks_pos; float ks_frac, ks_lp, ks_gl, bw;
+    float sc_y[16], sc_yo[16], sc_v[16], sc_t, sc_in, sc_dc;   /* SCANNED: the masses now and a block ago, their speeds */
+    float md_lp[4], md_bp[4], md_r[4];   /* MODAL: four resonances, their ratios to the note */
+    float lz[3];                         /* CHAOS: its Lorenz attractor */
+    float gp[4], gw[4], gra[4], grs[5];  /* GRAINS: each grain's phase, window, ratio; the scale's ratios near the note */
+    float rot;                           /* TERRAIN: the orbit's slow turn */
     uint8_t ws_q; uint32_t ws_t0; float wsg, vgs, syd, agm;   /* (WAVE SEQ: the sequencer that played it last, when; its spotlight's
                                                   * gain; VECTOR's gain, smoothed; a SYNC cable's reset, eased) */
     float own; int own_on, own_att; uint32_t own_off;   /* (VOICES ONE: its own note's life, so it sounds only after its own
