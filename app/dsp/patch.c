@@ -334,6 +334,18 @@ static void deal_instrument(Patch *p, Rng *r)
     deal_lfos(p, r, 1);
 }
 
+/* LENGTHS, musical (the owner's: interesting, never aimless): one sequencer ANCHORS the bar (8, 16 or 32 steps), the
+ * other leans against it, mostly three against four (12, 6 or 24: back on the one every few bars, so the ear hears it
+ * come round), sometimes 10 or 14, only now and then an odd 5, 7, 9 or 13; never the anchor's length, nor dividing it */
+static int poly_len(Rng *r, int anchor)
+{
+    static const uint8_t PL[9] = { 12, 6, 24, 10, 14, 5, 7, 9, 13 }, PW[9] = { 30, 12, 15, 10, 10, 3, 5, 3, 3 };
+    int l = 12, guard = 0;
+    do l = PL[pick(r, PW, 9)]; while ((l == anchor || l % anchor == 0 || anchor % l == 0) && guard++ < 20);
+    if (l == anchor || l % anchor == 0 || anchor % l == 0) l = 12;
+    return l;
+}
+
 static void deal_patterns(Patch *p, Rng *r)
 {
     const Prof *pf = prof_of(p);
@@ -354,6 +366,10 @@ static void deal_patterns(Patch *p, Rng *r)
             int a = p->q[0].len, guard = 0;
             while ((q->len == a || q->len % a == 0 || a % q->len == 0) && guard++ < 20) q->len = (uint8_t)clampi(rr(r, pf->len_lo, pf->len_hi) | 1, MINLEN, MAXLEN);
             if (q->len == a) q->len = (uint8_t)(a < MAXLEN ? a + 1 : a - 1);
+            /* (then made musical, by dice of their own: the first an anchor, the second leaning against it) */
+            Rng L; rng_seed(&L, p->seed * 2654435761u ^ (uint32_t)(p->q[0].len * 977 + q->len * 131 + p->q[0].gen * 7 + q->gen));
+            int an = p->q[0].len <= 11 ? 8 : p->q[0].len <= 23 ? 16 : 32;
+            p->q[0].len = (uint8_t)an; q->len = (uint8_t)poly_len(&L, an);
         }
         q->density = (uint8_t)rr(r, 10, 25);   /* (dealt sparse: ACTIVITY to fill it up; DENSITY up to 100 by hand) */
         q->rate = (uint8_t)pick(r, pf->rates, NUM_RATES);
@@ -457,8 +473,7 @@ static void swamp_seq2(Patch *p, Rng *r, int dy, int bass)
 {
     int sn = SCALES[p->scale % NUM_SCALES].n;
     SeqP *b = &p->q[1];
-    static const uint8_t LENS[7] = { 6, 7, 9, 10, 11, 12, 13 };
-    b->len = LENS[rng_int(r, 7)];
+    b->len = (uint8_t)poly_len(r, p->q[0].len);  /* (against the chords' 8 or 16) */
     if (bass) {
         static const uint8_t BASS[4] = { G_MARKOV, G_EUCLID, G_DRUNK, G_MELODY }, BW[4] = { 4, 3, 2, 2 };
         b->gen = BASS[pick(r, BW, 4)];
@@ -566,13 +581,11 @@ static void bloom_seqs(Patch *p, Rng *r, int stab)
     int sn = SCALES[p->scale % NUM_SCALES].n;
     SeqP *a = &p->q[0], *b = &p->q[1];
     static const uint8_t BG[4] = { G_EUCLID, G_TURING, G_MARKOV, G_PHASE }, BGW[4] = { 4, 3, 3, 1 };
-    static const uint8_t BL[5] = { 16, 16, 12, 14, 10 };
+    static const uint8_t BL[5] = { 16, 16, 16, 8, 32 };   /* (the bass anchors the bar) */
     a->gen = BG[pick(r, BGW, 4)]; a->rate = (uint8_t)(rng_chance(r, 0.6f) ? R_16 : R_8);
     a->len = BL[rng_int(r, 5)]; a->range = (uint8_t)rr(r, 3, 5); a->root = 0; a->density = (uint8_t)rr(r, 18, 25);
     a->voicing = VO_UNISON; a->lane_to = (uint8_t)DST_LP; a->lane_amt = (uint8_t)rr(r, 0, 30);
-    static const uint8_t SL[9] = { 5, 7, 9, 11, 13, 6, 10, 12, 14 };
-    int guard = 0;
-    do b->len = SL[rng_int(r, 9)]; while ((b->len == a->len || a->len % b->len == 0 || b->len % a->len == 0) && guard++ < 20);
+    b->len = (uint8_t)poly_len(r, a->len);       /* (the stabs or the line leaning against it) */
     b->density = (uint8_t)rr(r, 15, 25);
     if (stab) {
         static const uint8_t SG[4] = { G_EUCLID, G_MARKOV, G_TURING, G_PHASE }, SGW[4] = { 3, 3, 2, 1 };
@@ -631,16 +644,14 @@ static void fizz_seqs(Patch *p, Rng *r)
     SeqP *a = &p->q[0], *b = &p->q[1];
     static const uint8_t LG[2] = { G_ARP, G_TURING }, LGW[2] = { 1, 1 };   /* (the owner's: an ARP or a TURING, busy, in
                                                   * sixteenths) */
-    static const uint8_t LL[5] = { 32, 24, 28, 20, 32 };
+    static const uint8_t LL[5] = { 32, 16, 32, 16, 32 };   /* (the lead anchors the bar: a long phrase of 32, or 16) */
     a->gen = LG[pick(r, LGW, 2)]; a->len = LL[rng_int(r, 5)];
     (void)rng_chance(r, 0.75f); a->rate = R_16;  /* (the old dice kept) */
     a->range = (uint8_t)clampi(rr(r, sn + 2, 2 * sn), 3, 14); a->root = 0; a->density = (uint8_t)rr(r, 65, 85);
     a->voicing = (uint8_t)(rng_chance(r, 0.2f) ? VO_UNISON : VO_UNISON);   /* (the lead and its sub together; the dice kept) */
     static const uint8_t BG[4] = { G_TURING, G_MARKOV, G_EUCLID, G_ACID }, BGW[4] = { 3, 3, 2, 2 };
-    static const uint8_t BL[8] = { 7, 9, 11, 13, 6, 10, 12, 14 };
     b->gen = BG[pick(r, BGW, 4)];
-    int guard = 0;
-    do b->len = BL[rng_int(r, 8)]; while ((a->len % b->len == 0 || b->len % a->len == 0) && guard++ < 20);
+    b->len = (uint8_t)poly_len(r, a->len);       /* (the bass leaning against it) */
     b->rate = (uint8_t)(rng_chance(r, 0.6f) ? R_16 : R_8);
     b->range = (uint8_t)rr(r, 3, 6); b->root = 0; b->density = (uint8_t)rr(r, 18, 25);
     b->voicing = VO_UNISON;
