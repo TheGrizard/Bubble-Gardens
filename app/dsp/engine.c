@@ -218,7 +218,7 @@ static void deal_step(Engine *e, int q, uint32_t t)
     Patch *p = e->p; SeqS *Q = &e->Q[q]; const SeqP *sp = &p->q[q];
     int len = Q->pat.len ? Q->pat.len : 16;
     float tps = (float)RATE_TICKS[Q->pat.rate % NUM_RATES];
-    int pu = e->pu;
+    int pu = e->pu_eff;
     if (pu == PU_HALF) tps *= 2.0f; else if (pu == PU_DOUBLE) tps *= 0.5f;
     int i = (Q->pos % len + len) % len;
     if (pu == PU_FREEZE) i = (e->frozen_pos[q] % len + len) % len;
@@ -263,7 +263,7 @@ static void deal_step(Engine *e, int q, uint32_t t)
     /* WARP: the time loosened, the velocity varied; SWING: the off-beat sixteenths (or eighths) late */
     float off = 0.0f;
     uint32_t base_tps = RATE_TICKS[Q->pat.rate % NUM_RATES];
-    if ((base_tps == 24u || base_tps == 48u) && (t / base_tps) & 1u) off += (float)p->swing * 0.01f * 0.33f * (float)base_tps;
+    if ((base_tps == 24u || base_tps == 48u) && (t / base_tps) & 1u) off += clampf((float)p->swing * 0.01f + e->l_swing, 0.0f, 1.0f) * 0.33f * (float)base_tps;
     if (W > 0) { off += rng_bi(&e->rng) * W * 0.12f * tps; vel = clampi(vel + (int)(rng_bi(&e->rng) * W * 30.0f), 8, 127); }
     if (p->dyn) {                                /* DYNAMICS: the downbeats leaning in, the off-steps lighter (a groove), a slow
                                                   * swell and ebb over two bars (phrases), and each step its own touch (fixed
@@ -280,9 +280,9 @@ static void deal_step(Engine *e, int q, uint32_t t)
     uint32_t t0 = t + (uint32_t)off; float sub = off - fm_floorf(off);
     /* ACCENT and SLIDE (the sequencer's, beside its type's own: a 303's): which steps, fixed for the step, so the line
      * repeats as written; a sliding step held over into the next, which glides in */
-    if (plays && (sp->accent | sp->slide)) {
+    if (plays && (sp->accent | sp->slide || e->l_acc[q] > 0.0f)) {
         uint32_t h = ((uint32_t)i * 2654435761u) ^ (p->pseed * 40503u + (uint32_t)q * 977u); h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
-        if ((int)(h % 100u) < sp->accent) flags |= SF_ACCENT;
+        if ((int)(h % 100u) < sp->accent + (int)(e->l_acc[q] * 100.0f)) flags |= SF_ACCENT;
         if ((int)((h >> 8) % 100u) < sp->slide) flags |= SF_SLIDE;
     }
     float gt = gate_ticks(gate, (uint32_t)tps);
@@ -377,7 +377,22 @@ void engine_block_begin(Engine *e, int nsub)
     if (e->er_snare != e->er_snare_seen) { e->er_snare_seen = e->er_snare; if (rng_chance(&e->rng, (float)p->link * 0.01f)) e->Q[rng_int(&e->rng, NSEQ)].poke = 1; }
     float span = r * (float)n, endf = e->frac + span;
     uint32_t end = e->tick + (uint32_t)endf;
-    if (e->pu != PU_FREEZE) for (int q = 0; q < NSEQ; q++) e->frozen_pos[q] = e->Q[q].pos > 0 ? e->Q[q].pos - 1 : 0;   /* (FREEZE: the step
+    {   /* BREAKS: on a beat now and then (more as it turns up), a performance effect throws itself in for a beat, two or
+         * four, as if a black key were pressed (the one you hold wins) */
+        int bt = (int)(e->tick / TPB);
+        if (bt != e->brk_beat) {
+            e->brk_beat = bt;
+            if (e->pu_auto) { if ((e->brk_left -= 1.0f) <= 0.0f) e->pu_auto = 0; }
+            else if (e->playing && p->brk && rng_chance(&e->rng, (float)p->brk * 0.01f * 0.18f)) {
+                static const uint8_t BK[8] = { PU_FREEZE, PU_STUTTER, PU_HALF, PU_DOUBLE, PU_SCATTER, PU_LPF, PU_HPF, PU_OCTUP };
+                static const uint8_t BL[4] = { 1, 2, 2, 4 };
+                e->pu_auto = BK[rng_int(&e->rng, 8)]; e->brk_left = (float)BL[rng_int(&e->rng, 4)];
+            }
+        }
+        if (!p->brk || !e->playing) e->pu_auto = 0;
+        e->pu_eff = e->pu ? e->pu : e->pu_auto;
+    }
+    if (e->pu_eff != PU_FREEZE) for (int q = 0; q < NSEQ; q++) e->frozen_pos[q] = e->Q[q].pos > 0 ? e->Q[q].pos - 1 : 0;   /* (FREEZE: the step
                                                   * playing as it was pressed, again and again) */
     if (e->playing) {
         /* the bars: the key's root out on the first channel, each bar (Expectation Reality's FOLLOW) */
@@ -393,12 +408,18 @@ void engine_block_begin(Engine *e, int nsub)
         for (int q = 0; q < NSEQ; q++) {
             SeqS *Q = &e->Q[q];
             uint32_t tps = RATE_TICKS[Q->pat.rate % NUM_RATES];
-            if (e->pu == PU_HALF) tps *= 2u; else if (e->pu == PU_DOUBLE) tps = tps / 2u < 6u ? 6u : tps / 2u;
+            if (e->l_rate[q] > 0.5f || e->l_rate[q] < -0.5f) {   /* (an LFO's or a lane's RATE: the knob's next settings, up
+                                                  * to three either way, slower to the left) */
+                int at = 0; while (at < NUM_RATES && RATE_ORD[at] != Q->pat.rate % NUM_RATES) at++;
+                at = clampi(at + (int)fm_floorf(e->l_rate[q] + 0.5f), 0, NUM_RATES - 1);
+                tps = RATE_TICKS[RATE_ORD[at]];
+            }
+            if (e->pu_eff == PU_HALF) tps *= 2u; else if (e->pu_eff == PU_DOUBLE) tps = tps / 2u < 6u ? 6u : tps / 2u;
             int guard = 0;
             while ((int32_t)(Q->next_tick - (uint32_t)LOOK - end) <= 0 && guard++ < 16) {
                 deal_step(e, q, Q->next_tick);
                 Q->next_tick += tps;
-                Q->pos += e->pu == PU_REVERSE ? -1 : 1;
+                Q->pos += e->pu_eff == PU_REVERSE ? -1 : 1;
                 if (Q->pos < 0) Q->pos += Q->pat.len * 64;
             }
         }
@@ -598,7 +619,13 @@ static void mod_to(Engine *e, int to, float v, float d, int stepped, float hz)
     else if (to == DST_WIDTH) e->l_width += v * d;
     else if (to == DST_TANGLE) e->l_tangle += v * d;
     else if (to >= DST_GATE1 && to < DST_BUSY1) e->l_gate[to - DST_GATE1] += v * d * 1.5f;   /* (octaves of a note's length) */
-    else if (to >= DST_BUSY1 && to < NLDST) e->l_act[to - DST_BUSY1] += v * d * 0.5f;      /* (ACTIVITY, that sequencer's) */
+    else if (to >= DST_BUSY1 && to < DST_COMP) e->l_act[to - DST_BUSY1] += v * d * 0.5f;      /* (ACTIVITY, that sequencer's) */
+    else if (to == DST_COMP) e->fxa[3] += v * d * 0.5f;
+    else if (to == DST_SHMIX) e->fxa[4] += v * d * 0.6f;
+    else if (to == DST_LTYPE) e->fxa[5] += v * d * 0.6f;
+    else if (to == DST_SWING) e->l_swing += v * d * 0.5f;
+    else if (to >= DST_RATE1 && to < DST_ACC1) e->l_rate[to - DST_RATE1] += v * d * 3.0f;   /* (steps of the RATE knob) */
+    else if (to >= DST_ACC1 && to < NLDST) e->l_acc[to - DST_ACC1] += v * d * 0.6f;
     else e->S[(to - DST_LEVEL) % NSRC].l_lvl *= 1.0f - fm_minf(1.0f, d) * (0.5f - 0.5f * v);
 }
 
@@ -614,7 +641,9 @@ static void control_mods(Engine *e, float beat, float dts)
     for (int s = 0; s < NSRC; s++) { Src *S = &e->S[s]; S->l_semi = S->l_shp = S->l_pan = 0; S->l_amp = S->l_lvl = 1; S->l_deg = 0; }
     e->l_lp = e->l_hp = e->l_reso = 0; e->l_dec = e->l_fdec = e->l_att = e->l_fatt = 0;
     e->fx_add[0] = e->fxa[0]; e->fx_add[1] = e->fxa[1]; e->l_shift = e->fxa[2];   /* (the last block's, whole, to the FX core) */
-    e->l_sq = e->l_width = e->l_tangle = 0; e->fxa[0] = e->fxa[1] = e->fxa[2] = 0;
+    e->fx_add[2] = e->fxa[3]; e->fx_add[3] = e->fxa[4]; e->fx_add[4] = e->fxa[5];
+    e->l_sq = e->l_width = e->l_tangle = 0; for (int k = 0; k < 6; k++) e->fxa[k] = 0;
+    e->l_swing = 0; for (int q = 0; q < NSEQ; q++) e->l_rate[q] = e->l_acc[q] = 0;
     for (int q = 0; q < NSEQ; q++) e->l_gate[q] = e->l_act[q] = 0;
     /* DRIFT, the mixer (After Images'): the four fading in and out (each at its own pace, never all at once), wandering
      * round the stereo, their timbres and the filter morphing, the effects' amounts too; at 0 everything as set */
@@ -749,10 +778,10 @@ static void control_voice(Engine *e)
     float ftd = 0.015f * fm_exp2f((float)p->fdecay * 0.01f * 8.0f + mo * 3.6f + e->l_fdec);
     e->fatt_k = 1.0f - fm_expf(-1.0f / (fta * SR));
     e->fdec_k = fm_expf(-6.9f / (ftd * SR));
-    e->pu_hp += ((e->pu == PU_HPF ? 5.3f : 0.0f) - e->pu_hp) * 0.04f;   /* (the black key's HIGH-PASS: up ~5 octaves, the low
+    e->pu_hp += ((e->pu_eff == PU_HPF ? 5.3f : 0.0f) - e->pu_hp) * 0.04f;   /* (the black key's HIGH-PASS: up ~5 octaves, the low
                                                   * end thinning away, back as it's let go) */
     float hc = 20.0f * fm_exp2f(hp * 7.0f + e->l_hp + e->pu_hp);
-    e->pu_lp += ((e->pu == PU_LPF ? -3.0f : 0.0f) - e->pu_lp) * 0.04f;   /* (the black key's LOW-PASS: closing ~3 octaves over
+    e->pu_lp += ((e->pu_eff == PU_LPF ? -3.0f : 0.0f) - e->pu_lp) * 0.04f;   /* (the black key's LOW-PASS: closing ~3 octaves over
                                                   * ~25 ms, opening again as it's let go) */
     e->lp_open = p->lp >= 100 && e->l_lp + e->rnd_lp + e->pu_lp <= 0.0f && p->squelch == 0;
     e->hp_on = p->hp > 0 || e->l_hp > 0.05f || e->pu_hp > 0.05f;
@@ -1170,8 +1199,8 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
     float L = (float)p->link * 0.01f;
     float clean_t = e->clean ? 0.0f : 1.0f;      /* (USB AUDIO's OUTPUT CLEAN: the output's effects out) */
     /* (DRIFT morphing the amounts a little, each its own pace) */
-    float ch_amt = clamp01((float)p->drive * 0.01f * e->fx_dr[0] + e->fx_add[0]), lofi_t = clamp01((float)p->lofi * 0.01f * e->fx_dr[1] + e->fx_add[1]), cmp_t = clamp01((float)p->comp * 0.01f * e->fx_dr[2]);
-    float lty_t = (float)p->lofitype * 0.01f, cty_t = (float)(p->cmptype % NUM_CMODES);
+    float ch_amt = clamp01((float)p->drive * 0.01f * e->fx_dr[0] + e->fx_add[0]), lofi_t = clamp01((float)p->lofi * 0.01f * e->fx_dr[1] + e->fx_add[1]), cmp_t = clamp01((float)p->comp * 0.01f * e->fx_dr[2] + e->fx_add[2]);
+    float lty_t = clamp01((float)p->lofitype * 0.01f + e->fx_add[4]), cty_t = (float)(p->cmptype % NUM_CMODES);
     const int chty = p->drvtype % NUM_CHORUS;
     for (int sb = 0; sb < n / BLK; sb++) {
         float dk = 1.0f / (float)BLK;
@@ -1298,7 +1327,7 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
             static const float FA[4] = { 0.6923878f * 0.6923878f, 0.9360654322959f * 0.9360654322959f, 0.9882295226860f * 0.9882295226860f, 0.9987488452737f * 0.9987488452737f },
                                FB[4] = { 0.4021921162426f * 0.4021921162426f, 0.8561710882420f * 0.8561710882420f, 0.9722909545651f * 0.9722909545651f, 0.9952884791278f * 0.9952884791278f };
             float d = ((float)p->shift - 50.0f) * 0.02f, hz_t = 300.0f * d * fm_fabsf(d) + e->l_shift;   /* (fine near the middle) */
-            float m0 = e->fs_mix; e->fs_mix += ((float)p->shmix * 0.01f * e->clean_g - e->fs_mix) * 0.05f; const float md = (e->fs_mix - m0) * dk;
+            float m0 = e->fs_mix; e->fs_mix += (clamp01((float)p->shmix * 0.01f + e->fx_add[3]) * e->clean_g - e->fs_mix) * 0.05f; const float md = (e->fs_mix - m0) * dk;
             float h0 = e->fs_hz; e->fs_hz += (hz_t - e->fs_hz) * 0.05f; const float hd = (e->fs_hz - h0) * dk;
             if (m0 > 0.0005f || e->fs_mix > 0.0005f) {
                 float ph_end = e->fs_ph;

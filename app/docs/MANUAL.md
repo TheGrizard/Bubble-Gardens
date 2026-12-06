@@ -322,8 +322,15 @@ notes near their neighbours, which ACTIVITY past 50 brings in.
 |---|---|---|
 | K1 | **PLAYS**: the two oscillators it plays | A + B, A + C, A + D, B + C, B + D, C + D |
 | K2 | **VOICING**: how it plays them | six, below |
-| K3 | **RANGE**: how many of the scale's notes it spans | 3 to 14 |
-| K4 | **ROOT**: how far above the key's root it sits, in the scale's notes | 0 to 14 |
+| K3 | **RANGE**: how wide the tune can roam, from its lowest note to its highest, counted in the scale's notes | 3 NOTES to 2 OCT |
+| K4 | **ROOT**: the note the tune is built up from: its lowest note | the key's root, or a note of the scale above it |
+
+**RANGE and ROOT in plain words.** Think of the scale laid out on a keyboard. ROOT picks where the tune starts: at
+0 it shows the key's root (C in C minor, say); turn it up and it climbs the scale one note at a time, showing the note
+and how many steps up it is (D# +2: two scale notes above C in C minor). RANGE is how far up from there the tune is
+allowed to wander: 3 NOTES keeps it to a tight little riff, 1 OCT a whole octave of the scale, 2 OCT a sweeping line.
+The sequencer's notes always land somewhere between ROOT and ROOT plus RANGE, and always in the scale. (A whole
+octave shows as 1 OCT whatever the scale: seven notes in a major or minor scale, five in a pentatonic.)
 
 **The six voicings:**
 
@@ -544,7 +551,9 @@ SLEW, the LFO shapes, from its notes.
 the LOW-PASS, HIGH-PASS, RESONANCE; DECAY, F.DECAY, ATTACK, F.ATTACK; SQUELCH (the FILTER ENV's depth); CHORUS and
 LO-FI (their amounts); SHIFT (the frequency shifter's Hz, heard with SHIFT MIX up); WIDTH; TANGLE (every cable's
 depth); GATE 1, GATE 2 (each sequencer's note lengths, a quarter to four times); BUSY 1, BUSY 2 (each sequencer's
-ACTIVITY: more notes or fewer).
+ACTIVITY: more notes or fewer); COMP, SHIFT MIX and LO-FI TYPE (tape to digital); SWING; RATE 1, RATE 2 (each
+sequencer's speed, up to three steps of its RATE knob either way: half time, double time and between); ACCENT 1,
+ACCENT 2 (how many of each sequencer's notes are accented). None of them moves a pitch, so nothing goes out of tune.
 
 ![An LFO's slot](img/matrix_lfo.png)
 
@@ -677,7 +686,7 @@ What REC deals. Each is made to sit with one of Expectation Reality's, at its te
 | **FIZZ** | BRAINDANCE | 140 | Warp-style braindance. The first sequencer a **long, busy lead** (16 or 32 steps in sixteenths, DENSITY 65-85) as an ARP or a TURING, on one of four classic sounds: an **SH-101** (a saw or square with its sub, the filter squelching: acid), a **Juno** (pulses, PWM or REESE strings, through its chorus), a **DX** bell or e-piano, or the old FIZZ's glitches. The second a **bass** on a length against it: a **DX "Lately"** FM bass, a **REESE** or an SH-101 square, a sub an octave under each. Two to four cables, into the timbres and the filter; LFOs no faster than an eighth; GLUE; a chorus always |
 | **BLOOM** | FLOORS | 130 | techno, round, not acid. The first sequencer a deep **bassline** (a SUB, a dark FM bass or a REESE, with a saw under it: EUCLID, TURING, MARKOV or PHASE, sixteenths or eighths, on 16 steps mostly, or 8 or 32); the second leaning against it (**polymetric**, three against four mostly), either **dub-techno stabs** (two oscillators a third or a fifth apart: FM, saws, folds or REESE) or a hypnotic **plucked line** (PING or STRING). Little resonance or squelch; one to three cables, into the timbres and the filter; GATE; GLUE; a chorus always |
 | **TEMPLE** | CLOUDS | 65 | slow, harmonious, meditative drones: always **DRONE**, VOICES **PAIRS**; sines, gentle folds, soft FM and vowels (a string, a ping or KEYS now and then; one roll in ten a quiet breath of noise an octave down); both sequencers **FALL** on the home chord's notes, quarter-note steps on long loops; the filter envelope swelling each note in over half a second to a few seconds; no pitch movement (no glides, no LFO or lane on a pitch), smooth LFOs only, half of them off; consonant scales; harmonic ratios only, no ring or sync; clean |
-| **SWAMP** | IMPLODE | 85 | lo-fi hip hop, VOICES **PAIRS**, GATE (now and then LEGATO); gentle resonance and filter envelope. The first sequencer the chords: CHORDS on **KEYS** (a 7th chord from each note) or **two-note chords** (HARMONY on a soft FM electric piano, sines or folds). The second, one roll in three, a **bassline** (a SUB and a dark saw an octave down, root, third and fifth in eighths: EUCLID, MARKOV, DRUNK or MELODY), otherwise a melody above (a Moog-ish saw lead with a little glide, or warm saws or vowels in two-note chords). Minor or dorian; heavily swung; tape lo-fi, a warm tape drive, glue compression; slow, gentle LFOs, never on a pitch |
+| **SWAMP** | IMPLODE | 85 | experimental, broken and unpredictable: two worlds at once, VOICES **PAIRS**. The first sequencer **slow** (FALL, DRUNK, MELODY or TURING, a step every bar to every two bars, on 8 or 16 steps): long bowed tones, breathy vowels, wavetables, dusty KEYS or strings. The second **fast and broken** (GLITCH, MUTANT, TURING or RATCHET in 1/16T, 1/32, 1/16 or 1/8T): pings and CZ resonance, or crushed BITS and BUBBLE, accented and sliding, its lane on F.DECAY or the LOW-PASS. Heavy tape and digital lo-fi, sometimes the frequency shifter swirling, a little swing; **BREAKS** up (45-75), so it trips over itself now and then |
 
 Choosing a personality changes what the **next** REC deals; the patch playing stays. Stopped, it brings its tempo.
 
@@ -687,6 +696,11 @@ as played) and a breath of chance. Velocity also colours the **timbre**: harder 
 (more FM, more fold, a wider saw), softer ones darker, and the FILTER ENV opens further on harder notes. At 0 the
 notes play as written. Every roll deals some: TEMPLE gentle (20-40), BLOOM 40-60, SWAMP 40-65, FIZZ 50-75. Patches
 from before v0.7 come in at 0.
+
+**BREAKS** (K3 on this page) lets the sequencers break by themselves: now and then, on a beat, one of the black keys'
+effects kicks in on its own (FREEZE, STUTTER, HALF or DOUBLE TIME, SCATTER, the LOW-PASS or HIGH-PASS, OCTAVE UP) for
+one to four beats, then lets go. 0 never; 100 often. SWAMP's rolls deal 45-75, the others 0. A black key you hold or
+latch always wins over it. Patches from before v1.1 come in at 0.
 
 Whatever the personality, every roll starts **gentle**, for you to push:
 
@@ -828,7 +842,8 @@ alone.
 ![The keys' octave](img/keysoct.png)
 
 **The black keys are performance effects.** Hold one and the sequencers change while it's held; let go and they're back
-as they were. Holding several, the last pressed wins. Low to high:
+as they were. Holding several, the last pressed wins. (BREAKS, on the PERSONALITY page, plays some of them by itself.)
+Low to high:
 
 | Key | Effect |
 |---|---|

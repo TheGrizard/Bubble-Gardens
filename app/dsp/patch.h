@@ -70,7 +70,14 @@ extern const char *const KIND_NAME[NKINDS];
 #define DST_TANGLE (DST_WIDTH + 1)
 #define DST_GATE1 (DST_TANGLE + 1)
 #define DST_BUSY1 (DST_GATE1 + NSEQ)
-#define NLDST (DST_BUSY1 + NSEQ)          /* an LFO's or a lane's 45 */
+#define DST_COMP (DST_BUSY1 + NSEQ)       /* (and COMP's amount, SHIFT MIX, LO-FI's character (tape .. digital), SWING, each
+                                          * sequencer's RATE (up to three steps of the RATE knob either way) and ACCENTS) */
+#define DST_SHMIX (DST_COMP + 1)
+#define DST_LTYPE (DST_SHMIX + 1)
+#define DST_SWING (DST_LTYPE + 1)
+#define DST_RATE1 (DST_SWING + 1)
+#define DST_ACC1 (DST_RATE1 + NSEQ)
+#define NLDST (DST_ACC1 + NSEQ)           /* an LFO's or a lane's 53 */
 
 enum { V_ENV, V_GATE, V_DRONE, V_LEGATO, NUM_VCA };
 enum { VM_ONE, VM_PAIRS, NUM_VMODES };
@@ -156,7 +163,9 @@ typedef struct {
     uint8_t dyn;                         /* DYNAMICS (PERSONALITY's K2): how much the notes' velocities move (a groove, phrases
                                           * swelling, every note a little different) and how much velocity colours the
                                           * timbre; 0 as before v0.7 */
-    uint8_t reserve[2];                  /* (room for what comes later: zero) */
+    uint8_t brk;                         /* BREAKS (PERSONALITY's K3, v1.1): how often a performance effect throws itself in
+                                          * for a beat or a few (0 never: as before) */
+    uint8_t reserve[1];                  /* (room for what comes later: zero) */
     Cable cx[NCAB - NCAB0];              /* (v1.1: cables 7 to 10; 0 before) */
 } Patch;
 #define PATCH_V4_SIZE (sizeof(Patch) - 4 * (NCAB - NCAB0))   /* a patch as v0.3-1.0 saved it: all but the last cables */

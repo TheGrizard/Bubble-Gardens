@@ -36,7 +36,7 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   to the low-pass, opened further by higher and harder notes (KEY).
 - **Personalities.** FIZZ (braindance: long SH-101, Juno or DX leads over a DX, Reese or SH-101 bass), BLOOM (techno:
   deep polymetric basslines under dub-techno stabs or plucked lines), TEMPLE (slow harmonious drones on FALL, the home chord's notes)
-  and SWAMP (lo-fi hip hop: KEYS 7th chords over a sub and a saw lead, or two-note chords), each balanced against pink
+  and SWAMP (experimental: slow bowed and breathy tones against fast broken glitches, breaking by itself), each balanced against pink
   noise, with a gentle automatic tilt.
 - **The macros, as on its siblings.** MOOD (12 o'clock as set, darker or brighter either way, the notes blurring
   longer), ACTIVITY, EVOLVE (the sequences rewriting themselves, the balance shifting in sections) and DRIFT (After

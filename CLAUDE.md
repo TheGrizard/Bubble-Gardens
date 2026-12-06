@@ -143,6 +143,12 @@ effects) shared by all four oscillators: one voice.
   `fxa` -> `fx_add`, `l_shift`, a block late). Ten cables (`NCAB` 10: `c[NCAB0]` in place, `cx[4]` at the patch's end;
   `pcab()`); a cable FROM SEQ 1/2 (`SRC_SEQ1`) is control-rate (`mod_to` with `qv_s`) to any of `NLDST`. Settings v5
   (patches 16 bytes longer; v2-v4 brought forward by `PATCH_V4_SIZE`, fixture v10_flash.bin). Tests fail on `abs(`.
+  SWAMP remade experimental (the owner's: "slow fast unpredictable broken"): `swamp_seqs` slow (FALL/DRUNK/MELODY/
+  TURING, 1 BAR to 4 BARS), `swamp_seq2` fast (GLITCH/MUTANT/TURING/RATCHET, 1/32 to 1/8T, accent and slide); BOWED/
+  VOICE/WAVE or KEYS/STRING against PING+CZ or BITS+BUBBLE; lofi 25-55 any type, the shifter 30%. BREAKS (`brk`,
+  PERSONALITY K3): auto performance effects on beats (`pu_auto`, `pu_eff` = held/latched else auto), SWAMP 45-75.
+  More destinations: COMP, SHIFT MIX, LO-FI TYPE, SWING, RATE 1/2 (`l_rate`, RATE_ORD steps), ACCENT 1/2 (`NLDST` 53).
+  SWAMP ~112 M/s in callgrind against FIZZ's ~96 (the effects). RANGE/ROOT shown in words (N NOTES / N OCT, note name).
 - Lengths musical (the owner's): `poly_len` (12/6/24 mostly, 10/14, rarely 5/7/9/13) against an anchor of 8/16/32;
   FIZZ's lead, BLOOM's bass, SWAMP's chords anchor; the generic dealing (TEMPLE) remade by its own dice.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,
