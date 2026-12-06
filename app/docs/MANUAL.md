@@ -131,7 +131,7 @@ Bubble Gardens is one voice, wired as a small modular synth. This is the whole p
                      OUTPUT
 ```
 
-- **Four oscillators**, A, B, C and D, each one of seventeen types. They run all the time, so the cables between them
+- **Four oscillators**, A, B, C and D, each one of twenty-three types. They run all the time, so the cables between them
   are always alive, even when the envelope is closed: what you hear when a note opens it is whatever they're doing to
   each other at that moment.
 - **Cables**: up to ten. Each carries one oscillator's sound into another's input at audio rate (or into its own:
@@ -211,12 +211,12 @@ Choose the oscillator with **SEL** (A, B, C, D in turn) or the **SELECT** knob. 
 
 | Knob | Setting | Range |
 |---|---|---|
-| K1 | **TYPE** (also the PRESET knob, from any page) | seventeen types, below |
+| K1 | **TYPE** (also the PRESET knob, from any page) | twenty-three types, below |
 | K2 | **SHAPE**: what it does depends on the type | 0 to 100 |
 | K3 | **RATIO**: its pitch against the note | twelve ratios, below |
 | K4 | **DRIVE**: its own saturation, before the mix | 0 to 100 |
 
-**The seventeen types:**
+**The twenty-three types:**
 
 | Type | What it is | SHAPE turns it | Good for |
 |---|---|---|---|
@@ -237,6 +237,12 @@ Choose the oscillator with **SEL** (A, B, C, D in turn) or the **SELECT** knob. 
 | **BOWED** | a string bowed or a pipe blown: the STRING's line kept sounding, fed a breath of noise all the time | the bow's pressure: soft and breathy (0) to bright and scratchy (100) | drones, slow lines, TEMPLE |
 | **CZ** | Casio CZ phase distortion: a sine whose phase is bent. Two kinds (dealt): SAW, the sine leaning into a saw; RESO, a resonant zap, a higher sine swept inside each cycle | how far: a sine (0) to a full saw or a high resonant zap (100) | braindance leads, zappy basses |
 | **WAVETABLE** | eight waves in a row, PPG-style: sine, soft, triangle, saw, square, a low vowel, a higher glassy formant, a bright buzz (each with only as many harmonics as the note allows: no alias) | sweeps through the eight, blending between neighbours | stabs, pads, glassy movement under an LFO |
+| **SCANNED** | scanned synthesis: a ring of sixteen masses on springs, read round as the wave. Each note strikes it somewhere and it wobbles, ripples and settles back to a sine: the tone alive under every note (EXCITE and FM cables keep pushing it) | soft and slow (long, liquid wobbles) to stiff and quick (short, bright shivers) | organic leads, singing pads, sounds that breathe |
+| **MODAL** | four resonances struck together, like a bell, a glass, a bar or a bowl (its variant), every one tuned to a note of the scale, so it rings in key; the higher ones die sooner | how long it rings: a dull knock to a long shimmer | bells, mallets, singing bowls above the drums |
+| **CHAOS** | two sines bending each other's phase, the bend breathing with a Lorenz attractor (the LORENZ sequencer's maths, at the oscillator's speed): the pitch steady, the tone gurgling, never quite repeating | calm (a sine) to chaos (a gargle) | the swamp's gurgles, unstable leads |
+| **GRAINS** | four tiny grains at a time, each a short sine on a note of the scale near the played one (it, the octaves, the fifth, the third): a fizzing cloud around the note | long, smooth grains to short, fizzy ones | clouds, swarms, sparkling pads (the heaviest type: REC deals one at most) |
+| **LOGIC** | two pulses at whole-number ratios (in tune) combined like a logic gate, an exclusive OR, as a Buchla or a CMOS circuit does: gritty, chirpy, square | the pulses' widths: hollow to thin and nasal | glitchy leads, digital buzz |
+| **TERRAIN** | wave terrain: an orbit round a folded surface, turning slowly, read as the wave: in tune, its colour always moving | how folded the surface is: round to metallic | evolving drones, shifting stabs |
 
 Cables can move any of them: an FM cable bends their pitch, PM pushes their phase, a SHAPE cable sweeps the SHAPE
 above at audio rate (a VOICE's vowel gurgling, a FOLD's folds shimmering), and a SYNC cable restarts them (PING,
@@ -351,6 +357,8 @@ spread with a **~** (~1 OCT) until you turn the knob.
 | **CANON** | the second plays the same notes one to three steps behind |
 | **SPLIT** | low notes to the first, high notes to the second |
 | **RANDOM** | each note to one of the four oscillators, any, at random (not layered): the melody hopping between sounds |
+| **CYCLE** | each note to the next oscillator in turn, A, B, C, D (the ones heard): a steady pattern of sounds under the melody |
+| **WAVE SEQ** | each note to all four, with a spotlight stepping through them while it sounds (every half step, at most a sixteenth): the sound changing within the note, as a Wavestation's wave sequences do |
 
 A hidden modulator always plays every note, whatever the voicing, so its FM keeps to its partner's pitch.
 
@@ -561,7 +569,9 @@ LO-FI (their amounts); SHIFT (the frequency shifter's Hz, heard with SHIFT MIX u
 depth); GATE 1, GATE 2 (each sequencer's note lengths, a quarter to four times); BUSY 1, BUSY 2 (each sequencer's
 ACTIVITY: more notes or fewer); COMP, SHIFT MIX and LO-FI TYPE (tape to digital); SWING; RATE 1, RATE 2 (each
 sequencer's speed, up to three steps of its RATE knob either way: half time, double time and between); ACCENT 1,
-ACCENT 2 (how many of each sequencer's notes are accented). None of them moves a pitch, so nothing goes out of tune.
+ACCENT 2 (how many of each sequencer's notes are accented); VECTOR X and VECTOR Y (below). None of them moves a pitch, so nothing goes out of tune.
+
+**VECTOR X and Y** (as a Prophet VS's joystick): the mix moved round the four oscillators as corners, A and B along the bottom, C and D along the top. An LFO on VECTOR X slides from the left pair to the right; one on Y from the bottom to the top; both together circle round all four. At a corner its oscillator comes up (to twice), the far ones fade out; with nothing on them, the mix is as set.
 
 ![An LFO's slot](img/matrix_lfo.png)
 
@@ -573,7 +583,9 @@ ACCENT 2 (how many of each sequencer's notes are accented). None of them moves a
 | **PM** | pushes its phase: phase modulation, cleaner and glassier than FM, its pitch steadier |
 | **SHAPE** | sweeps its SHAPE at audio rate: buzzing PWM, shimmering folds, gurgling vowels |
 | **RING** | multiplies its level: ring modulation at full, metallic and inharmonic; AM (tremolo, rough at audio rate) below |
-| **SYNC** | restarts it each time the source's wave rises through zero: hard sync's tearing; the struck types struck again |
+| **SYNC** | restarts it each time the source's wave rises through zero: hard sync's tearing; the struck types struck again (each restart eased over a few samples, so it tears without clicking) |
+| **EXCITE** | the source's sound plays the oscillator's body: a STRING or BOWED's string, a PING or MODAL's resonances, SCANNED's masses, NOISE's resonance, VOICE's formants (a BUBBLE plucking a string, noise bowing a bell). On the other types it gently pushes the phase |
+| **FOLLOW** | the oscillator's level follows the source's loudness: it sounds when the source does, like a sidechain or a vocoder's band |
 
 or the voice's **LOW-PASS** or **HIGH-PASS** cutoff, at audio rate.
 
@@ -698,6 +710,32 @@ What REC deals. Each is made to sit with one of Expectation Reality's, at its te
 
 Choosing a personality changes what the **next** REC deals; the patch playing stays. Stopped, it brings its tempo.
 
+**Temperaments** (new in v1.2). Every REC (and SEL + REC) is also dealt a temperament, shown in the popup:
+
+| Temperament | How often | What it deals |
+|---|---|---|
+| **TAME** | FIZZ 30%, BLOOM 35%, TEMPLE 45%, SWAMP 20% | the personality's patch as it always was: clean and gentle |
+| **ALIVE** | about 40-45% | the cables twice as deep; one or two cross-modulation cables back (FM, PM, RING, SYNC, EXCITE, FOLLOW), only ever between oscillators playing the same notes on whole-number ratios, so in tune; now and then a new type (SCANNED, MODAL, TERRAIN...), a VECTOR morph, a hopping voicing (RANDOM, CYCLE, WAVE SEQ), a DX ALGORITHM; the chorus off a third of the time |
+| **FERAL** | FIZZ 25%, BLOOM 20%, TEMPLE 15%, SWAMP 40% | the cables three times as deep, two or three cross-modulation cables, one or two of the strange types (CHAOS, LOGIC, GRAINS...), an oscillator driven, an LFO gurgling quickly on a timbre, the compressor sometimes SP-404 or FOLD, the chorus mostly off, BREAKS up, and now and then the second sequencer glitching (GLITCH, MUTANT, RATCHET or PROB) |
+
+Each personality leans its own way: FIZZ and BLOOM towards DX ALGORITHMS and in-tune FM, TEMPLE towards VECTOR morphs, SCANNED, MODAL bowls and GRAINS clouds, SWAMP towards all of the strange ones. Turn TANGLE down (MOTION) to calm a FERAL patch, or up to push a TAME one.
+
+**ALGORITHM** (K4 on this page; new in v1.2): the four oscillators as a DX100's four FM operators, A B C D as its operators 1 2 3 4, wired in one of its eight layouts:
+
+| ALGORITHM | The wiring (an arrow: modulates) | Heard |
+|---|---|---|
+| OFF | the cables only, as before | all four |
+| 1 CHAIN | D > C > B > A | A |
+| 2 BRANCH | C and D > B > A | A |
+| 3 TWO INTO 1 | C > B > A, and D > A | A |
+| 4 TWO STACKS | D > C > A, and B > A | A |
+| 5 TWO PAIRS | B > A, D > C | A and C |
+| 6 ONE TO THREE | D > A, B and C | A, B, C |
+| 7 PAIR + TWO | D > C | A, B, C |
+| 8 ALL FOUR | none (four sines added) | all four |
+
+In an algorithm a modulator isn't heard: its **LEVEL** is how hard it modulates (its brightness), and its RATIO and OCTAVE set the colour, as a DX's operators' levels and frequencies do; it always plays its carrier's notes, so it stays in tune. The brightness falls with the FILTER ENV (its DECAY), as a DX's modulator envelope does. A sequencer's note to a modulator goes to the carrier it feeds. Use SINE oscillators for the classic DX sound (SINE's SHAPE is its feedback: D's, a DX's operator 4), or any other type for something stranger. The screen draws the algorithm's wiring as straight lines. REC deals algorithms on FIZZ and BLOOM (DX leads, "Lately" basses, FM stabs), sometimes elsewhere.
+
 **DYNAMICS** (K2 on this page) is how alive the notes' touch is: the downbeats leaning in and the off-steps lighter
 (a groove), the level swelling and ebbing over two bars (phrases), each step its own touch (fixed, so a line repeats
 as played) and a breath of chance. Velocity also colours the **timbre**: harder notes brighter and more complex
@@ -813,7 +851,7 @@ ways. The line under the page's name says what it's doing (its name on FIND ME, 
 ![REC](img/rec.png)
 
 REC re-deals the patch. While it plays, the new one comes in at the **next two-bar line** (the popup says NEXT BAR);
-stopped, at once. The popup shows its name, key, scale and how many cables it has.
+stopped, at once. The popup shows its name, key and scale, and its **temperament** (TAME, ALIVE or FERAL: PERSONALITY, below); for the other rolls, how many cables it has.
 
 | Press | What's new | What's kept |
 |---|---|---|

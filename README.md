@@ -20,10 +20,12 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
 ## What makes it different
 
 - **A patch, not four voices.** Four oscillators (ANALOG with PWM, SINE, FOLD, FM, SYNC, NOISE, STRING, PING, SUB,
-  BUBBLE, VOICE, BITS, KEYS, REESE, BOWED, CZ phase distortion, WAVETABLE) run all the time, feeding each other through up to ten audio-rate cables (or a sequencer's melody to anything): FM, PM, timbre,
-  ring modulation, sync, the filter's cutoffs, feedback loops. Their mix goes through one low-pass and high-pass
+  BUBBLE, VOICE, BITS, KEYS, REESE, BOWED, CZ phase distortion, WAVETABLE, SCANNED synthesis, MODAL bells, CHAOS,
+  GRAINS, LOGIC, wave TERRAIN) run all the time, feeding each other through up to ten audio-rate cables (or a sequencer's melody to anything): FM, PM, timbre,
+  ring modulation, sync, EXCITE (one playing another's string or bell), FOLLOW, the filter's cutoffs, feedback loops; or wired as a
+  DX100's four FM operators in one of its eight ALGORITHMS. VECTOR morphs round the four, Prophet VS-style. Their mix goes through one low-pass and high-pass
   filter and one envelope: one voice, mutant FM.
-- **REC re-patches it.** Tapped: everything new. Held: new sequencers on the same instrument. SEL held: a new
+- **REC re-patches it**, each roll TAME, ALIVE or FERAL. Tapped: everything new. Held: new sequencers on the same instrument. SEL held: a new
   instrument playing the same sequences. HOME held: the cables and LFOs rewired. FX, ENV, LFO or EDIT held: new effects,
   envelopes, LFOs, or the same oscillators with their sounds moved.
 - **Polymetric sequencers.** Two, each patched to two oscillators at random, on lengths that never match: After

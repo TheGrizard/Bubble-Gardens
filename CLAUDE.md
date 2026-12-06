@@ -166,6 +166,21 @@ effects) shared by all four oscillators: one voice.
   filter and FILTER ENV taken), LFO held + REC `patch_roll_lfos` (`deal_lfos(.., 1)`), EDIT held + REC
   `patch_roll_timbres` (types, octaves, ratios, levels, pans kept; SHAPE moved 18-40 either way, `var` anew, DRIVE by
   the personality, none on FIZZ/BLOOM). Tests: `markall` and `same*` in rec.txt. render PART=env|lfo|edit|fx.
+- v1.2 (the owner's, overnight: "build everything", "too nice and generic"): voicings CYCLE (`Q->cyc`) and WAVE SEQ
+  (notes to every heard oscillator, a spotlight `wsg` stepping by `ws_q`/`ws_t0`, `Ev.q` from `e->cur_q`); VECTOR X/Y
+  LFO destinations (`l_vx/l_vy`, bilinear corner gains `vgs`, NLDST 55); SYNC cable resets eased (`syd`). ALGORITHMS
+  (`Patch.algo`, the reserve's last byte; `ALGO_MODS`, `algo_is_mod`, `algo_root`): modulators unheard (`agm`), their
+  LEVEL the index (`aix_s`, x the root carrier's FILTER ENV), PM per sample into the carrier; notes to a modulator go to
+  its root carrier (voice_note) and a carrier's start brings its modulators (start_note, `q` 254 = follower).
+  Types SCANNED (16 masses at the control rate to a sine rest), MODAL (4 SVF modes on scale ratios, var material),
+  CHAOS (cross-PM pair, Lorenz `lz` per block), GRAINS (4 Hann sine grains, `grs` scale ratios), LOGIC (two BLEP pulses
+  multiplied), TERRAIN (orbit `rot` on sin(0.25X + kXY)); TGAIN measured; worst cases 126-156 M/s (GRAINS heaviest).
+  Cable inputs EXCITE/FOLLOW numbered after NLDST (`DST_EXC`, `DST_FOL`, `NCDST`, `cab_to_ok`): no settings change;
+  `osc_tick(.., exc)`, `cfol[]`. Temperaments (`temper()`, own dice seed^0x7E3F, `patch_temper`, popup's third line):
+  TAME as v1.1, ALIVE/FERAL: cables x2/x3, `wild_cables` (pitch/ring/sync only `same_notes` on whole ratios; EXCITE
+  into bodies; FOLLOW), new types by personality, `deal_algo` (sequencers to A+B / C+D), VECTOR LFOs, voicings, FERAL
+  drive, chorus off, SP-404/FOLD, quick timbre LFO, BREAKS, the second sequencer glitching. render TEMPER=, CABn=,
+  NOCAB=, PART=; census of 2000 rolls a personality all patch_ok.
 - Lengths musical (the owner's): `poly_len` (12/6/24 mostly, 10/14, rarely 5/7/9/13) against an anchor of 8/16/32;
   FIZZ's lead, BLOOM's bass, SWAMP's chords anchor; the generic dealing (TEMPLE) remade by its own dice.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,
