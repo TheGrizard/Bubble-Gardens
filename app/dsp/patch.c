@@ -9,6 +9,29 @@ const char *const KIND_NAME[NKINDS] = { "FM", "PM", "SHAPE", "RING", "SYNC" };
 const char *const VCA_NAME[NUM_VCA] = { "ENV", "GATE", "DRONE", "LEGATO" };
 const char *const RATIO_NAME[NUM_RATIOS] = { "1:1", "2:1", "3:1", "4:1", "1:2", "3:2", "4:3", "5:4", "7:4", "1.41", "2.76", "3.53" };
 const float RATIO_MUL[NUM_RATIOS] = { 1.0f, 2.0f, 3.0f, 4.0f, 0.5f, 1.5f, 1.33333f, 1.25f, 1.75f, 1.41421f, 2.76f, 3.53f };
+/* ALGORITHMS, the DX100's (TX81Z's): A B C D as operators 1 2 3 4; who modulates whom */
+const char *const ALGO_NAME[NUM_ALGOS] = { "OFF", "1 CHAIN", "2 BRANCH", "3 TWO INTO 1", "4 TWO STACKS", "5 TWO PAIRS", "6 ONE TO THREE",
+                                           "7 PAIR + TWO", "8 ALL FOUR" };
+#define M_(a, b, c, d) { a, b, c, d }
+const uint8_t ALGO_MODS[NUM_ALGOS][NSRC] = {
+    M_(0, 0, 0, 0),
+    M_(2, 4, 8, 0),        /* 1: D > C > B > A */
+    M_(2, 12, 0, 0),       /* 2: C and D > B > A */
+    M_(10, 4, 0, 0),       /* 3: C > B > A, D > A */
+    M_(6, 0, 8, 0),        /* 4: D > C > A, B > A */
+    M_(2, 0, 8, 0),        /* 5: B > A, D > C */
+    M_(8, 8, 8, 0),        /* 6: D > A, B and C */
+    M_(0, 0, 8, 0),        /* 7: D > C; A and B alone */
+    M_(0, 0, 0, 0),        /* 8: all four heard */
+};
+#undef M_
+int algo_is_mod(int algo, int s) { if (algo <= 0 || algo >= NUM_ALGOS) return 0; for (int c = 0; c < NSRC; c++) if (ALGO_MODS[algo][c] >> s & 1u) return 1; return 0; }
+int algo_root(int algo, int s)
+{
+    for (int g = 0; g < NSRC && algo_is_mod(algo, s); g++)
+        for (int c = 0; c < NSRC; c++) if (ALGO_MODS[algo][c] >> s & 1u) { s = c; break; }
+    return s;
+}
 const char *const VOICING_NAME[NUM_VOICINGS] = { "UNISON", "HOCKET", "HARMONY", "DRONE", "CANON", "SPLIT", "RANDOM", "CYCLE", "WAVE SEQ" };
 const char *const LSHAPE_NAME[NUM_LSHAPES] = { "SINE", "TRIANGLE", "RAMP", "SAW", "SQUARE", "RANDOM", "SMOOTH", "SEQ 1", "SEQ 2", "FUNC 1", "FUNC 2", "SLEW 1", "SLEW 2" };
 const char *const LRATE_NAME[NUM_LRATES] = { "4 BARS", "2 BARS", "1 BAR", "1/2", "1/4", "1/8", "1/16", "1/4T", "1/8T", "1/16T",
@@ -851,7 +874,7 @@ void patch_bring(Patch *p)
 {
     p->drive = 0; p->drvtype = CH_JUNO1; p->lofitype = 100; p->cmptype = CM_GLUE; p->panning = 50;   /* (DRIVE, gone, now
                                                   * CHORUS: off; a digital lo-fi as it was; COMP on GLUE; no panner) */
-    p->vmode = VM_ONE; p->shift = 50; p->shmix = 0; for (int i = 0; i < NLFO; i++) p->ltrig[i] = 0; p->dyn = 0; p->brk = 0; p->reserve[0] = 0;
+    p->vmode = VM_ONE; p->shift = 50; p->shmix = 0; for (int i = 0; i < NLFO; i++) p->ltrig[i] = 0; p->dyn = 0; p->brk = 0; p->algo = 0;
     p->mood = 50;                                /* (MOOD means something new from v0.3: 12 o'clock, the patch as set) */
     if (p->fattack || p->fdecay || p->keytrk) return;
     p->fattack = p->attack; p->fdecay = p->decay; p->keytrk = 50;
@@ -875,7 +898,7 @@ int patch_ok(const Patch *p)
                                                   * sequencer, to anything an LFO can) */
         if (c->on > 1 || c->from >= NSRC + NSEQ || c->to >= (c->from < NSRC ? NDST : NLDST) || c->amt > 100) return 0; }
     for (int i = 0; i < NLFO; i++) if (p->ltrig[i] >= NUM_LTRIG) return 0;
-    if (p->dyn > 100 || p->brk > 100) return 0;
+    if (p->dyn > 100 || p->brk > 100 || p->algo >= NUM_ALGOS) return 0;
     for (int i = 0; i < NLFO; i++) if (p->l[i].shape >= NUM_LSHAPES || p->l[i].rate >= NUM_LRATES || p->l[i].to >= NLDST || p->l[i].depth > 100) return 0;
     for (int i = 0; i < NSEQ; i++) {
         const SeqP *q = &p->q[i];

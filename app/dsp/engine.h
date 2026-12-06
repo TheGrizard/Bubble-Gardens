@@ -38,7 +38,7 @@ typedef struct {
     float r1lp, r1bp, r2lp, r2bp, exc;
     uint32_t noise;
     int16_t ks[KS_MAX]; int ks_len, ks_pos; float ks_frac, ks_lp, ks_gl, bw;
-    uint8_t ws_q; uint32_t ws_t0; float wsg, vgs, syd;   /* (WAVE SEQ: the sequencer that played it last, when; its spotlight's
+    uint8_t ws_q; uint32_t ws_t0; float wsg, vgs, syd, agm;   /* (WAVE SEQ: the sequencer that played it last, when; its spotlight's
                                                   * gain; VECTOR's gain, smoothed; a SYNC cable's reset, eased) */
     float own; int own_on, own_att; uint32_t own_off;   /* (VOICES ONE: its own note's life, so it sounds only after its own
                                                   * notes, not under every note of the other sequencer's) */
@@ -143,7 +143,7 @@ struct Engine {
                                                   * made up) */   /* the filters' resonance and their fading in and out, shared */
     float l_lp, l_hp, l_reso, rnd_lp, l_dec, l_fdec, l_att, l_fatt, l_sq, l_width, l_tangle, l_gate[NSEQ], l_act[NSEQ];
     float fxa[6]; volatile float fx_add[5], l_shift;   /* (fx_add: CHORUS, LO-FI, COMP, SHIFT MIX, LO-FI TYPE) */
-    float l_swing, l_rate[NSEQ], l_acc[NSEQ], l_vx, l_vy; uint32_t tk_now; uint8_t cur_q;   /* (the LFOs' on SWING, the RATEs, the ACCENTS) */
+    float l_swing, l_rate[NSEQ], l_acc[NSEQ], l_vx, l_vy; uint32_t tk_now; uint8_t cur_q; float aix_s[NSRC];   /* (the LFOs' on SWING, the RATEs, the ACCENTS) */
     int pu_auto, pu_eff, brk_beat; float brk_left;   /* BREAKS: an effect thrown in by itself; pu_eff the one in play */
       /* (the LFOs' on the CHORUS's and LO-FI's amounts and the SHIFT's Hz;
                                                   * gathered in fxa, handed to the FX core once whole) */

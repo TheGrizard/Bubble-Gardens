@@ -107,7 +107,7 @@ void engine_init(Engine *e, Patch *p)
     for (int q = 0; q < NSEQ; q++) pattern_make(e, q);
     e->bpm = (float)(p->tempo + 40); e->rate = e->bpm * ((float)TPB / 60.0f) / SR;
     e->gov = 1.0f; e->lev_g = e->lev_gc = 1.0f; e->duck_g = 1.0f; e->midi_ch = 0; e->cur_q = 255;
-    for (int s = 0; s < NSRC; s++) { e->S[s].ws_q = 255; e->S[s].wsg = 1.0f; e->S[s].vgs = 1.0f; }
+    for (int s = 0; s < NSRC; s++) { e->S[s].ws_q = 255; e->S[s].wsg = 1.0f; e->S[s].vgs = 1.0f; e->S[s].agm = 1.0f; }
     for (int i = 0; i < NCAB; i++) e->cw[i].len = 3.0f + 1.7f * (float)i;
     e->df.len = 5.0f; e->dres.len = 6.3f; e->ddec.len = 8.1f; e->dfdec.len = 4.7f; for (int k = 0; k < 3; k++) { e->dfx[k].len = 9.0f + 3.1f * (float)k; e->fx_dr[k] = 1.0f; }
     e->ev_sec = -1; e->lpq = 1.0f; e->nv = 1;
@@ -193,21 +193,27 @@ static void voice_note(Engine *e, int q, uint32_t t, float sub, int deg, int vel
     }
     if (bh) { to_b = 1; deg_b = deg; tb = t; }      /* (a hidden modulator: every note, with its carrier) */
     if (ah) { to_a = 1; }
+    const int al = p->algo < NUM_ALGOS ? p->algo : 0;
+    if (al) {                                    /* ALGORITHM: a note to a modulator goes to the carrier it feeds (which brings
+                                                  * its modulators with it, start_note); one oscillator, one note at a time */
+        a = algo_root(al, a); b = algo_root(al, b);
+        if (a == b && tb == t) { if (!to_a) { to_a = 1; deg = deg_b; } to_b = 0; }
+    }
     if (sp->voicing == VO_RANDOM) {             /* RANDOM: the note to one of the four, any that's heard, a new one each time */
         int cand[NSRC], nc = 0;
-        for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0 && !e->mute[s]) cand[nc++] = s;
+        for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0 && !e->mute[s] && !algo_is_mod(al, s)) cand[nc++] = s;
         if (nc) { a = cand[rng_int(&e->rng, nc)]; to_a = 1; to_b = 0; }
     }
     if (sp->voicing == VO_CYCLE) {              /* CYCLE: each note to the next heard oscillator, A B C D in turn */
         int cand[NSRC], nc = 0;
-        for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0 && !e->mute[s]) cand[nc++] = s;
+        for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0 && !e->mute[s] && !algo_is_mod(al, s)) cand[nc++] = s;
         if (nc) { a = cand[Q->cyc++ % nc]; to_a = 1; to_b = 0; }
     }
     int n0 = e->nq;
     if (sp->voicing == VO_WSEQ) {               /* WAVE SEQ: the note to every heard oscillator; a spotlight then steps through
                                                   * them within it (control_src) */
         int any = 0;
-        for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0 && !e->mute[s]) { push_ev(e, t, sub, s, deg, vel, gate, flags); any = 1; }
+        for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0 && !e->mute[s] && !algo_is_mod(al, s)) { push_ev(e, t, sub, s, deg, vel, gate, flags); any = 1; }
         if (any) to_a = to_b = 0;
     }
     if (to_a) push_ev(e, t, sub, a, deg, vel, gate, flags);
@@ -473,6 +479,9 @@ static void start_note(Engine *e, const Ev *v)
 {
     Patch *p = e->p; int s = v->src; Src *S = &e->S[s]; const SrcP *sp = &p->s[s];
     const Scale *sc = &SCALES[p->scale % NUM_SCALES];
+    /* ALGORITHM: a modulator plays only its carrier's notes, following it (fol: v->q 254); never its own */
+    const int al = p->algo < NUM_ALGOS ? p->algo : 0, fol = v->q == 254;
+    if (al && !fol && algo_is_mod(al, s)) return;
     float vel = (float)v->vel / 127.0f;
     /* the black keys: a new random value held for this note */
     float rd = e->rnd_depth[s]; uint8_t rb = e->rnd_bits[s];
@@ -498,8 +507,8 @@ static void start_note(Engine *e, const Ev *v)
     /* (only while the last is held: LEGATO's, or after a SLIDE step, a 303's: no new attack, the pitch gliding) */
     int tie = (p->vca == V_LEGATO || V->slide_next) && V->stage && V->stage < 3 && !together;
     int slide = tie;
-    if (!together) V->slide_next = (uint8_t)((v->flags & SF_SLIDE) != 0);
-    if (!together || !V->on_tie) { V->on_tick = v->tick; V->on_set = 1; V->on_tie = slide; }
+    if (!together && !fol) V->slide_next = (uint8_t)((v->flags & SF_SLIDE) != 0);
+    if ((!together || !V->on_tie) && !fol) { V->on_tick = v->tick; V->on_set = 1; V->on_tie = slide; }
     if (together && !V->on_tie) slide = 0;      /* (its partner opened the envelope: this one with it) */
     if (together && V->on_tie) slide = 1;
     float gl = (float)sp->glide * 0.01f;
@@ -513,7 +522,7 @@ static void start_note(Engine *e, const Ev *v)
     float v1 = 1.0f - (1.0f - vel) * (0.65f + 0.3f * (float)p->dyn * 0.01f);   /* (DYNAMICS widening the soft end too) */
     int acc = (v->flags & SF_ACCENT) != 0;       /* ACCENT, a 303's: louder, the filter envelope opening further and quicker */
     if (acc) v1 = fm_minf(1.0f, v1 + 0.3f);
-    if (!slide && !e->mute[s]) {
+    if (!slide && !e->mute[s] && !fol) {        /* (a follower opens nothing: its carrier did) */
         V->acc = (uint8_t)acc;
         if (p->vca != V_DRONE) V->stage = 1;    /* its voice's envelope, from wherever it is */
         V->vel_t = p->vca == V_DRONE ? 0.85f : v1;   /* (a drone: one level; the velocity in the filter envelope) */
@@ -557,12 +566,18 @@ static void start_note(Engine *e, const Ev *v)
         default: break;
         }
     }
+    if (fol) { S->own_on = 1; S->own_off = v->tick + v->gate; if (!tie) S->own_att = 1; e->events[s]++; return; }
     V->off_tick = v->tick + v->gate; V->off_on = 1;
     S->own_on = 1; S->own_off = V->off_tick; if (!tie) S->own_att = 1;
     UiNote u = { (uint8_t)s, (uint8_t)clampi((int)S->note_t, 0, 127), v->vel };
     e->uiq[e->uiq_head % UI_Q] = u; e->uiq_head++;
     e->events[s]++;
     if (engine_note_hook) engine_note_hook(s, v->tick, (int)S->note_t, v->vel, tie, v->flags);
+    if (al && !algo_is_mod(al, s))               /* (its modulators to its note: in tune, as a DX's operators) */
+        for (int m = 0; m < NSRC; m++) if (m != s && algo_is_mod(al, m) && algo_root(al, m) == s) {
+            Ev f = *v; f.src = (uint8_t)m; f.q = 254; f.flags = (uint8_t)(f.flags & (SF_SLIDE | SF_ACCENT));
+            start_note(e, &f);
+        }
 }
 
 /* ------------------------------------------------------------------ the LFOs and lanes: the control rate */
@@ -770,6 +785,11 @@ static void control_src(Engine *e, int s)
     {   float d = (float)sp->drive * 0.01f; S->drv = 1.0f + d * d * 9.0f; S->drv_n = (1.0f + S->drv) / S->drv * (0.55f + 0.45f / (1.0f + d * 3.0f)); }
     float lvl = (float)sp->level * 0.01f; lvl *= lvl;
     float g = lvl * TGAIN[sp->type % NUM_TYPES] * S->l_lvl * S->l_amp * S->mute_g;
+    {   /* ALGORITHM: a modulator isn't heard (its LEVEL is how hard it modulates); faded, never switched */
+        float am_ = p->algo < NUM_ALGOS && algo_is_mod(p->algo, s) ? 0.0f : 1.0f;
+        S->agm += (am_ - S->agm) * 0.15f;
+        g *= S->agm;
+    }
     {   /* VECTOR (a Prophet VS's): the mix moved round the four corners by an LFO, lane or cable on VECTOR X / Y (A and B
          * along the bottom, C and D along the top), the corner's oscillator up to twice, the far ones out; at rest as set */
         float vg = 1.0f;
@@ -1083,6 +1103,7 @@ void engine_block_patch(Engine *e)
         e->grp[s] = g;
     }
     float beat = e->beat0, dbeat = e->rate * (float)BLK / (float)TPB, dts = (float)BLK / SR;
+    const int al = p->algo < NUM_ALGOS ? p->algo : 0;
     int ei = 0;
     for (int i = 1; i < e->nq; i++) { Ev v = e->q[i]; int j = i; while (j > 0 && ((int32_t)(e->q[j - 1].tick - v.tick) > 0 || (e->q[j - 1].tick == v.tick && e->q[j - 1].sub > v.sub))) { e->q[j] = e->q[j - 1]; j--; } e->q[j] = v; }
     for (int sb = 0; sb < nsub; sb++) {
@@ -1101,6 +1122,18 @@ void engine_block_patch(Engine *e)
         control_mods(e, beat, dts);
         for (int s = 0; s < NSRC; s++) control_src(e, s);
         control_voice(e);
+        /* ALGORITHM: each modulator's depth, its LEVEL (squared, up to ~10 radians), brightest at the note's start and
+         * settling as its voice's FILTER ENV falls (a DX's modulator envelope, roughly), glided across the sub-block */
+        float aix[NSRC] = { 0, 0, 0, 0 };
+        if (al) {
+            for (int m = 0; m < NSRC; m++) {
+                if (algo_is_mod(al, m)) {
+                    float lv = (float)p->s[m].level * 0.01f, fe = e->V[e->grp[algo_root(al, m)]].fenv;
+                    float want = lv * lv * 3.2f * (0.35f + 0.65f * fe) * e->S[m].mute_g;
+                    e->aix_s[m] += (want - e->aix_s[m]) * 0.3f; aix[m] = e->aix_s[m];
+                } else e->aix_s[m] = 0.0f;
+            }
+        }
         beat += dbeat;
         for (int j = 0; j < BLK; j++) {
             /* the envelopes, each voice's */
@@ -1120,6 +1153,10 @@ void engine_block_patch(Engine *e)
             /* the cables: each oscillator's inputs from the others' last sample (and the cutoffs') */
             float fmv[NSRC] = { 0, 0, 0, 0 }, pmv[NSRC] = { 0, 0, 0, 0 }, sh[NSRC] = { 0, 0, 0, 0 }, am[NSRC] = { 1, 1, 1, 1 }, lpm = 0, hpm = 0;
             int sy[NSRC] = { 0, 0, 0, 0 };
+            if (al) for (int c = 0; c < NSRC; c++) {   /* ALGORITHM: each carrier's phase pushed by its modulators (a DX's) */
+                uint8_t mm = ALGO_MODS[al][c];
+                for (int m = 0; mm; m++, mm >>= 1) if (mm & 1u) pmv[c] += e->S[m].last * aix[m];
+            }
             for (int c = 0; c < nc; c++) {
                 const Src *F = &e->S[cf[c]]; float x = F->last, a = ca[c]; ca[c] += cd[c];
                 switch (ck[c]) {

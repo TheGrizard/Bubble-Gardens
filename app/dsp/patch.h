@@ -120,6 +120,11 @@ extern const float LRATE_VAL[NUM_LRATES];  /* beats a cycle (tied), or Hz (free)
 enum { PERS_FIZZ, PERS_BLOOM, PERS_TEMPLE, PERS_SWAMP, NUM_PERS };   /* (v0.1-0.3 had a fifth, FERAL (4): read as FIZZ) */
 extern int patch_cab_max;              /* the cables' greatest dealt AMOUNT (the rolls start gentle; turned up by hand) */
 extern const char *const PERS_NAME[NUM_PERS];
+#define NUM_ALGOS 9
+extern const char *const ALGO_NAME[NUM_ALGOS];
+extern const uint8_t ALGO_MODS[NUM_ALGOS][NSRC];   /* each oscillator's modulators (bit m: m modulates it) */
+int algo_is_mod(int algo, int s);                  /* s modulates another (so isn't heard: its LEVEL its depth) */
+int algo_root(int algo, int s);                    /* the carrier at the end of s's chain (s itself, a carrier) */
 extern const uint8_t PERS_TEMPO[NUM_PERS];
 
 typedef struct {
@@ -170,7 +175,8 @@ typedef struct {
                                           * timbre; 0 as before v0.7 */
     uint8_t brk;                         /* BREAKS (PERSONALITY's K3, v1.1): how often a performance effect throws itself in
                                           * for a beat or a few (0 never: as before) */
-    uint8_t reserve[1];                  /* (room for what comes later: zero) */
+    uint8_t algo;                        /* ALGORITHM (PERSONALITY's K4, v1.2): 0 OFF, 1-8 the DX100's four-operator FM
+                                          * layouts, A B C D its operators 1 2 3 4 (the reserve's last byte: 0 before) */
     Cable cx[NCAB - NCAB0];              /* (v1.1: cables 7 to 10; 0 before) */
 } Patch;
 #define PATCH_V4_SIZE (sizeof(Patch) - 4 * (NCAB - NCAB0))   /* a patch as v0.3-1.0 saved it: all but the last cables */

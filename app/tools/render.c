@@ -63,7 +63,7 @@ static uint8_t *field(Patch *p, const char *k)
 #define M(x) if (!strcmp(k, #x)) return &p->x;
     M(vca) M(attack) M(decay) M(squelch) M(lp) M(reso) M(hp) M(fattack) M(fdecay) M(keytrk) M(drive) M(lofi) M(comp)
     M(width) M(drvtype) M(lofitype) M(cmptype) M(panning) M(lowcut) M(mood) M(drift) M(tangle) M(chaos) M(flow) M(vmode)
-    M(shift) M(shmix) M(dyn) M(brk) M(swing)
+    M(shift) M(shmix) M(dyn) M(brk) M(swing) M(algo)
 #undef M
     if (!strcmp(k, "acc0")) return &p->q[0].accent;
     if (!strcmp(k, "sl0")) return &p->q[0].slide;
@@ -72,6 +72,10 @@ static uint8_t *field(Patch *p, const char *k)
     if (!strcmp(k, "voi0")) return &p->q[0].voicing;
     if (!strcmp(k, "voi1")) return &p->q[1].voicing;
     if (k[0] == 't' && k[1] == 'y' && k[2] >= '0' && k[2] <= '3' && !k[3]) return &p->s[k[2] - '0'].type;
+    if (k[0] == 'l' && k[1] == 'v' && k[2] >= '0' && k[2] <= '3' && !k[3]) return &p->s[k[2] - '0'].level;
+    if (k[0] == 'r' && k[1] == 't' && k[2] >= '0' && k[2] <= '3' && !k[3]) return &p->s[k[2] - '0'].ratio;
+    if (k[0] == 'o' && k[1] == 'c' && k[2] >= '0' && k[2] <= '3' && !k[3]) return (uint8_t *)&p->s[k[2] - '0'].octave;
+    if (k[0] == 'd' && k[1] == 'r' && k[2] >= '0' && k[2] <= '3' && !k[3]) return &p->s[k[2] - '0'].drive;
     if (k[0] == 's' && k[1] == 'h' && k[2] >= '0' && k[2] <= '3' && !k[3]) return &p->s[k[2] - '0'].shape;
     return 0;
 }

@@ -332,7 +332,7 @@ static const char *const PAGE_NAME[NPAGES] = { "HOME", "OSCILLATOR", "TUNING", "
 static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_ENV, B_ENV, B_ENV, B_FX, B_FX, B_FX, B_LFO,
     B_LFO, B_LFO, B_GLO, B_GLO, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_ARP };
 enum { K_NONE, K_PCT, K_TYPE, K_RATIO, K_OCT, K_PAN, K_GEN, K_LEN, K_RATE, K_VOICING, K_RANGE, K_LDST, K_OSCS, K_VCA,
-       K_LOWCUT, K_SLOT, K_FROM, K_TO, K_AMT, K_LFO, K_LSHAPE, K_LRATE, K_PERS, K_STYLE, K_KEY, K_SCALE, K_TEMPO, K_ONOFF,
+       K_LOWCUT, K_SLOT, K_FROM, K_TO, K_AMT, K_LFO, K_LSHAPE, K_LRATE, K_PERS, K_ALGO, K_STYLE, K_KEY, K_SCALE, K_TEMPO, K_ONOFF,
        K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING, K_VMODE, K_SHIFT, K_LTRIG,
        K_BT, K_BTDEV, K_BTLINK };   /* (Bluetooth's last: from K_BT on, knob_turn treats a knob as Bluetooth's) */
 /* where: 0 the patch, 1 the chosen oscillator, 2 the settings, 3 sequencer 1, 4 sequencer 2, 5 the matrix's slot,
@@ -363,7 +363,7 @@ static const Knob PAGES[NPAGES][4] = {
     { { "LFO", K_LFO, 6, 0 }, { "SHAPE", K_LSHAPE, 6, LO(shape) }, { "RATE", K_LRATE, 6, LO(rate) }, { "RESTART", K_LTRIG, 7, 0 } },
     { { "LINK", K_PCT, 0, PO(link) }, { "TANGLE", K_PCT, 0, PO(tangle) }, { "FLOW", K_PCT, 0, PO(flow) }, { "CHAOS", K_PCT, 0, PO(chaos) } },
     { { "MOOD", K_PCT, 0, PO(mood) }, { "ACTIVITY", K_PCT, 0, PO(activity) }, { "EVOLVE", K_PCT, 0, PO(evolve) }, { "DRIFT", K_PCT, 0, PO(drift) } },
-    { { "PERSONALITY", K_PERS, 0, PO(pers) }, { "DYNAMICS", K_PCT, 0, PO(dyn) }, { "BREAKS", K_PCT, 0, PO(brk) }, { "", K_NONE, 0, 0 } },
+    { { "PERSONALITY", K_PERS, 0, PO(pers) }, { "DYNAMICS", K_PCT, 0, PO(dyn) }, { "BREAKS", K_PCT, 0, PO(brk) }, { "ALGORITHM", K_ALGO, 0, PO(algo) } },
     { { "STYLE", K_STYLE, 2, SO(style) }, { "SPEED", K_PCT, 2, SO(speed) }, { "BRIGHT", K_PCT, 2, SO(bright) }, { "", K_NONE, 2, 0 } },
     { { "KEY", K_KEY, 0, PO(key) }, { "SCALE", K_SCALE, 0, PO(scale) }, { "SWING", K_PCT, 0, PO(swing) }, { "TEMPO", K_TEMPO, 0, PO(tempo) } },
     { { "CLOCK", K_CLOCK, 2, SO(sync) }, { "NOTES OUT", K_ONOFF, 2, SO(midi_on) }, { "LISTEN", K_ONOFF, 2, SO(listen) }, { "CC IN", K_ONOFF, 2, SO(cc_in) } },
@@ -564,6 +564,7 @@ static void knob_text(int pg, int k, char *s)
     }
     case K_LRATE: text_cat(s, (set.cur.l[ui.lfo].shape == LS_SEQ1 || set.cur.l[ui.lfo].shape == LS_SEQ2) ? "ITS NOTES" : LRATE_NAME[v % NUM_LRATES]); break;
     case K_PERS: text_cat(s, PERS_NAME[v % NUM_PERS]); break;
+    case K_ALGO: text_cat(s, ALGO_NAME[v % NUM_ALGOS]); break;
     case K_ULVL: int_text(v, s); break;
     case K_CLOCK: text_cat(s, SYNC_NAME[CLK_THRU ? NSYNC : v % NSYNC]); break;
     case K_KEY: text_cat(s, NOTE_NAME[v % 12]); break;
@@ -619,6 +620,7 @@ static float knob_frac(int pg, int k)
     case K_LTRIG: return (float)v / (NUM_LTRIG - 1);
     case K_LRATE: return (float)ord_pos(LRATE_ORD, NUM_LRATES, v) / (NUM_LRATES - 1);
     case K_PERS: return (float)v / (NUM_PERS - 1);
+    case K_ALGO: return (float)v / (NUM_ALGOS - 1);
     case K_CLOCK: return (float)(CLK_THRU ? NSYNC : v) / NSYNC;
     case K_KEY: return (float)v / 11.0f;
     case K_SCALE: return (float)v / (NUM_SCALES - 1);
@@ -928,6 +930,7 @@ static void knob_turn(int k, int d)
     case K_SHIFT: step = 1; break;
     case K_LRATE: hi = NUM_LRATES - 1; step = 1; break;
     case K_PERS: hi = NUM_PERS - 1; step = 1; break;
+    case K_ALGO: hi = NUM_ALGOS - 1; step = 1; break;
     case K_CLOCK: hi = NSYNC; step = 1; break;
     case K_KEY: hi = 11; step = 1; wrap = 1; break;
     case K_SCALE: hi = NUM_SCALES - 1; step = 1; wrap = 1; break;
@@ -1326,6 +1329,12 @@ static void draw_patch(int bx, int by, int bw, int bh)
             px = x; py = y;
         }
     }
+    if (set.cur.algo && set.cur.algo < NUM_ALGOS)   /* ALGORITHM's links: straight and taut (a DX's wiring, not a cable) */
+        for (int c = 0; c < NSRC; c++) for (int m = 0; m < NSRC; m++) if (ALGO_MODS[set.cur.algo][c] >> m & 1u) {
+            int x0, y0, x1, y1; node_xy(m, bx, by, bw, bh, &x0, &y0); node_xy(c, bx, by, bw, bh, &x1, &y1);
+            uint16_t col = dim(OSC_C[m], br * 0.8f);
+            cv_line(x0, y0, x1, y1, col); cv_line(x0 + 1, y0, x1 + 1, y1, col);
+        }
     for (int i = 0; i < 5; i++) {
         int x, y; node_xy(i, bx, by, bw, bh, &x, &y);
         uint16_t col = i < NSRC ? dim(OSC_C[i], br * (set.cur.s[i].level ? 1.0f : 0.45f)) : dim(C_TXT, br);
