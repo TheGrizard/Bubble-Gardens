@@ -133,6 +133,8 @@ effects) shared by all four oscillators: one voice.
   DENSITY 65-85. Rolls rare: CHAOS C*0.06 doubled, ER's snare poke 0.25*L^2, MUTANT stutters 6%, mutation never adds
   one. SWAMP: bassline 30% (melodic lead back), GATE mostly, squelch <=25 and reso <=35, chorus mostly JUNO, COMP GLUE
   mostly. render: NOTELOG=1 logs every note (`engine_note_hook`, none on the device).
+- The device has no C library beyond what fm1-base gives (memcpy, memcmp, memset...): no abs(), labs() and the like.
+  The host build links them, so the simulator can't catch it: v1.0's firmware failed to link on `abs`.
 - Lengths musical (the owner's): `poly_len` (12/6/24 mostly, 10/14, rarely 5/7/9/13) against an anchor of 8/16/32;
   FIZZ's lead, BLOOM's bass, SWAMP's chords anchor; the generic dealing (TEMPLE) remade by its own dice.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,
