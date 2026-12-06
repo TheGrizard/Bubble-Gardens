@@ -404,11 +404,11 @@ the first's.
 - **DRONE**: no attack and no release: the voice is always open, **playing or stopped**. The four oscillators and their
   cables sound all the time; notes and keys just move their pitch (and the FILTER ENV, below, shapes each one). The only
   fade is a short one when DRONE is first switched on. Stop with PLAY and it keeps sounding: play the keys over it.
-- **LEGATO**: a mono synth's legato. Each sequencer note is held two steps, so a note that comes while the last one is
-  still held ties on to it: no new attack, no new filter envelope, nothing struck again, the pitch **gliding** there
-  (about 15 ms, a quick slide, or slower if that oscillator's GLIDE is). Runs of notes flow as one gliding phrase; after a gap or a
-  rest, the next note starts fresh. On the keys: hold one, press another, and it glides there; let go of all of them
-  and it releases.
+- **LEGATO**: a mono synth's single trigger, as on a Bass Station: a note that comes while the last one is still held
+  (its gate long enough to reach it, or a SLIDE step's) ties on: no new attack, no new filter envelope, nothing struck
+  again, the pitch gliding there (about 15 ms, or slower if that oscillator's GLIDE is). Otherwise each note starts
+  fresh. On the keys: hold one, press another, and it glides there; let go of all of them and it releases. For
+  303-style ties, turn up SLIDE on the ACCENTS page.
 
 MOOD lengthens ATTACK and DECAY either side of 12 o'clock (at 12, as set). Each note opens the envelope from wherever
 it is, never from silence with a jump, and a new note's loudness glides in rather than jumping, so nothing clicks.

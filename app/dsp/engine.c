@@ -287,8 +287,9 @@ static void deal_step(Engine *e, int q, uint32_t t)
     }
     float gt = gate_ticks(gate, (uint32_t)tps);
     if (flags & SF_SLIDE) gt = fm_maxf(gt, tps * 1.1f + 1.0f);   /* (held over the next step's start: it ties on) */
-    if (p->vca == V_LEGATO) gt = fm_maxf(gt, 2.0f * tps + 1.0f);   /* (LEGATO, as Lemonade Sandwich's TIDE: each note held two
-                                                  * steps, so the next one within them ties on, gliding; after a gap, a new note) */
+    /* (LEGATO, a Bass Station's single trigger, the owner's: a note ties on only where the last is still held, its gate
+     * long enough to reach it, or a SLIDE step's; otherwise each note its own attack. The notes' gates are their own:
+     * held on into every next step, a busy lead was one endless gliding tone) */
     if (rat > 1) {                              /* rolled: the step's notes evenly across it, each a little softer */
         float dt = tps / (float)rat;
         for (int k = 0; k < rat; k++) {
@@ -729,7 +730,8 @@ static void control_voice(Engine *e)
     e->lpq = 1.4f - 1.32f * clamp01((float)p->reso * 0.01f + e->l_reso);
     {   float rz = clamp01((float)p->reso * 0.01f + e->l_reso);   /* (the ladder's RESO: up to the edge of singing; the
                                                   * level it loses in the low end as it rises half made up) */
-        e->lk = 3.85f * rz * (0.6f + 0.4f * rz); e->lcomp = 1.0f + 0.5f * e->lk;
+        e->lk = 3.6f * rz * fm_sqrtf(rz) * (0.75f + 0.25f * rz); e->lcomp = 1.0f + 0.5f * e->lk;   /* (gentler low and middle: a
+                                                  * resonance that sings only when asked, never a whistle over the top) */
     }
     const float k = 1.0f / (float)BLK;
     float ho = clampf(2.0f * PI_F * hc / SR, 0.0005f, 0.85f);

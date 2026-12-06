@@ -208,7 +208,7 @@ static void deal_cables(Patch *p, Rng *r)
 static void deal_lfos(Patch *p, Rng *r, int shapes_too)
 {
     const Prof *pf = prof_of(p);
-    static const uint8_t W0[10] = { 0, 0, 6, 2, 1, 6, 2, 2, 3, 2 }, WC[10] = { 0, 0, 6, 0, 0, 7, 1, 2, 3, 1 };   /* (FIZZ, BLOOM: no
+    static const uint8_t W0[10] = { 0, 0, 6, 2, 1, 6, 2, 2, 3, 2 }, WC[10] = { 0, 0, 6, 0, 0, 7, 1, 0, 3, 1 };   /* (FIZZ, BLOOM: no
                                                   * ring or sync from an LFO, fewer levels: a clean tone) */
     const uint8_t *W = p->pers == PERS_FIZZ || p->pers == PERS_BLOOM ? WC : W0;   /* (never the pitch: the owner's, out of tune) FM PM SHAPE RING SYNC  LOW-PASS HIGH-PASS RESO  PAN LEVEL */
     for (int i = 0; i < NLFO; i++) {
@@ -626,7 +626,7 @@ static void bloom_instrument(Patch *p, Rng *r, int stab)
         set_src(&p->s[b1], t, rr(r, 30, 70), 0, rr(r, 56, 70), 0, 0);
     }
     p->reso = (uint8_t)rr(r, 5, 35); p->squelch = (uint8_t)rr(r, 0, 18); p->lp = (uint8_t)rr(r, 28, 50);
-    if (p->vca == V_DRONE) p->vca = V_GATE;      /* (techno: the notes cut, the bass's gaps the groove) */
+    if (p->vca == V_DRONE || p->vca == V_LEGATO) p->vca = V_GATE;   /* (techno: the notes cut, the bass's gaps the groove) */
     p->hp = 0;
     if (p->lofi) { p->lofi = (uint8_t)(p->lofi > 20 ? 20 : p->lofi); p->lofitype = 0; }
     for (int s = 0; s < NSRC; s++) p->s[s].drive = 0;
@@ -667,7 +667,7 @@ static void fizz_instrument(Patch *p, Rng *r)
     if (x < 40) {                                /* SH-101: acid */
         set_src(&p->s[a0], T_ANALOG, rr(r, 0, 55), rr(r, 0, 10), rr(r, 74, 86), 0, rr(r, 0, 10));
         set_src(&p->s[a1], T_SUB, rr(r, 0, 40), 0, rr(r, 28, 42), p->s[a0].octave, p->s[a0].glide);
-        p->reso = (uint8_t)rr(r, 55, 80); p->squelch = (uint8_t)rr(r, 45, 80); p->lp = (uint8_t)rr(r, 18, 38);
+        p->reso = (uint8_t)rr(r, 40, 65); p->squelch = (uint8_t)rr(r, 45, 80); p->lp = (uint8_t)rr(r, 18, 38);
         p->fattack = 0; p->fdecay = (uint8_t)rr(r, 22, 42); p->keytrk = (uint8_t)rr(r, 40, 60);
     } else if (x < 65) {                         /* JUNO: pulses, PWM, chorus */
         set_src(&p->s[a0], T_ANALOG, rr(r, 55, 80), 0, rr(r, 70, 80), 0, rr(r, 0, 8));
@@ -685,7 +685,13 @@ static void fizz_instrument(Patch *p, Rng *r)
         set_src(&p->s[a0], T_FM, rr(r, 30, 60), 0, rr(r, 70, 82), 0, 0); p->s[a0].var = (uint8_t)(rng_chance(r, 0.5f) ? 1 : 2);
         set_src(&p->s[a1], T_FM, rr(r, 20, 45), 0, rr(r, 40, 52), -1, 0); p->s[a1].var = 0;
         p->reso = (uint8_t)rr(r, 5, 25); p->squelch = (uint8_t)rr(r, 10, 35); p->lp = (uint8_t)rr(r, 34, 52);
-    }                                            /* (else the glitches, as dealt) */
+    } else {                                     /* WAVETABLE: a PPG lead, the waves swept by its LFOs and lane (the old
+                                                  * dealt glitch sources gone: a sine an octave over the top, whistling on, the
+                                                  * owner's) */
+        set_src(&p->s[a0], T_WAVE, rr(r, 20, 80), 0, rr(r, 72, 84), 0, rr(r, 0, 8));
+        set_src(&p->s[a1], T_WAVE, rr(r, 10, 50), 0, rr(r, 40, 52), -1, p->s[a0].glide);
+        p->reso = (uint8_t)rr(r, 10, 35); p->squelch = (uint8_t)rr(r, 20, 50); p->lp = (uint8_t)rr(r, 35, 60);
+    }
     int y = rng_int(r, 100);
     if (y < 45) {                                /* DX "Lately": FM 1:1, its index falling with each note */
         set_src(&p->s[b0], T_FM, rr(r, 40, 62), 0, rr(r, 74, 86), -1, 0); p->s[b0].var = 0;
