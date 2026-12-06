@@ -7,4 +7,8 @@ render: ../dsp/*.c ../dsp/*.h render.c
 	$(CC) $(CFLAGS) -o render render.c $(SRC) -lm
 clean-render:
 	rm -f render
+# the bug sweep: every setting scrambled, played hard, under the sanitizers (./fuzz ROUNDS SECONDS SEED; ONLY=n tells
+# what round n did)
+fuzz: ../dsp/*.c ../dsp/*.h fuzz.c
+	$(CC) $(CFLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -o fuzz fuzz.c $(SRC) -lm
 .PHONY: clean-render

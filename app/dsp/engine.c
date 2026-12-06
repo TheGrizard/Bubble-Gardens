@@ -112,7 +112,7 @@ void engine_init(Engine *e, Patch *p)
     e->ev_sec = -1; e->lpq = 1.0f; e->nv = 1;
     for (int v = 0; v < 2; v++) { e->V[v].lpf = 0.3f; e->V[v].hpf = 0.003f; }
     for (int c = 0; c < 4; c++) svf_set(&e->lc[c], 120.0f, c & 1 ? 1.31f : 0.54f);   /* (LOW CUT: 24 dB an octave, two stages) */
-    e->lc_hz = 120.0f; e->cmp_g = 1.0f; e->dr_mk = 1.0f; e->cm_mk = 1.0f; e->ch_dg = 0.35f;
+    e->lc_hz = 120.0f; e->cmp_g = 1.0f; e->dr_mk = 1.0f; e->cm_mk = e->cm_gr = 1.0f; e->ch_dg = 0.35f;
 }
 
 void engine_overload(Engine *e) { e->shed++; }
@@ -213,13 +213,27 @@ static float gate_ticks(int g, uint32_t tps)
     return (float)tps * (float)g / 8.0f;
 }
 
-static void deal_step(Engine *e, int q, uint32_t t)
+/* a sequencer's step as it plays now, in ticks: its RATE, moved by an LFO's or a lane's RATE (the knob's next settings,
+ * up to three either way, slower to the left), HALF or DOUBLE time (a black key, BREAKS) */
+static uint32_t step_tps(const Engine *e, int q)
+{
+    const SeqS *Q = &e->Q[q];
+    uint32_t tps = RATE_TICKS[Q->pat.rate % NUM_RATES];
+    if (e->l_rate[q] > 0.5f || e->l_rate[q] < -0.5f) {
+        int at = 0; while (at < NUM_RATES && RATE_ORD[at] != Q->pat.rate % NUM_RATES) at++;
+        at = clampi(at + (int)fm_floorf(e->l_rate[q] + 0.5f), 0, NUM_RATES - 1);
+        tps = RATE_TICKS[RATE_ORD[at]];
+    }
+    if (e->pu_eff == PU_HALF) tps *= 2u; else if (e->pu_eff == PU_DOUBLE) tps = tps / 2u < 6u ? 6u : tps / 2u;
+    return tps;
+}
+
+static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
 {
     Patch *p = e->p; SeqS *Q = &e->Q[q]; const SeqP *sp = &p->q[q];
     int len = Q->pat.len ? Q->pat.len : 16;
-    float tps = (float)RATE_TICKS[Q->pat.rate % NUM_RATES];
+    float tps = (float)tps_i;                    /* (the step as it plays: its rolls and gates fit it) */
     int pu = e->pu_eff;
-    if (pu == PU_HALF) tps *= 2.0f; else if (pu == PU_DOUBLE) tps *= 0.5f;
     int i = (Q->pos % len + len) % len;
     if (pu == PU_FREEZE) i = (e->frozen_pos[q] % len + len) % len;
     const Step *st = &Q->pat.s[i];
@@ -262,8 +276,7 @@ static void deal_step(Engine *e, int q, uint32_t t)
     int full = deg + sp->root + Q->shift;
     /* WARP: the time loosened, the velocity varied; SWING: the off-beat sixteenths (or eighths) late */
     float off = 0.0f;
-    uint32_t base_tps = RATE_TICKS[Q->pat.rate % NUM_RATES];
-    if ((base_tps == 24u || base_tps == 48u) && (t / base_tps) & 1u) off += clampf((float)p->swing * 0.01f + e->l_swing, 0.0f, 1.0f) * 0.33f * (float)base_tps;
+    if ((tps_i == 24u || tps_i == 48u) && (t / tps_i) & 1u) off += clampf((float)p->swing * 0.01f + e->l_swing, 0.0f, 1.0f) * 0.33f * (float)tps_i;
     if (W > 0) { off += rng_bi(&e->rng) * W * 0.12f * tps; vel = clampi(vel + (int)(rng_bi(&e->rng) * W * 30.0f), 8, 127); }
     if (p->dyn) {                                /* DYNAMICS: the downbeats leaning in, the off-steps lighter (a groove), a slow
                                                   * swell and ebb over two bars (phrases), and each step its own touch (fixed
@@ -400,24 +413,21 @@ void engine_block_begin(Engine *e, int nsub)
         /* a patch waiting for the phrase's end, the end in reach: the old dealt up to it, then the new */
         if (e->pend_on && (int32_t)(e->pend_at - (uint32_t)LOOK - end) <= 0) {
             for (int q = 0; q < NSEQ; q++) {
-                SeqS *Q = &e->Q[q]; uint32_t tps = RATE_TICKS[Q->pat.rate % NUM_RATES]; int guard = 0;
-                while ((int32_t)(Q->next_tick - e->pend_at) < 0 && guard++ < 16) { deal_step(e, q, Q->next_tick); Q->next_tick += tps; Q->pos++; }
+                SeqS *Q = &e->Q[q]; uint32_t tps = step_tps(e, q); int guard = 0;
+                while ((int32_t)(Q->next_tick - e->pend_at) < 0 && guard++ < 16) { deal_step(e, q, Q->next_tick, tps); Q->next_tick += tps; Q->pos++; }
             }
             patch_switch(e, e->pend_at);
         }
         for (int q = 0; q < NSEQ; q++) {
             SeqS *Q = &e->Q[q];
-            uint32_t tps = RATE_TICKS[Q->pat.rate % NUM_RATES];
-            if (e->l_rate[q] > 0.5f || e->l_rate[q] < -0.5f) {   /* (an LFO's or a lane's RATE: the knob's next settings, up
-                                                  * to three either way, slower to the left) */
-                int at = 0; while (at < NUM_RATES && RATE_ORD[at] != Q->pat.rate % NUM_RATES) at++;
-                at = clampi(at + (int)fm_floorf(e->l_rate[q] + 0.5f), 0, NUM_RATES - 1);
-                tps = RATE_TICKS[RATE_ORD[at]];
+            uint32_t tps = step_tps(e, q);
+            if (tps != Q->eff_tps) {             /* (a new speed, and back: the next step onto its grid, so the sequencer comes
+                                                  * back in time with the bar, and Expectation Reality, not a fraction off) */
+                Q->next_tick = (Q->next_tick + tps - 1u) / tps * tps; Q->eff_tps = tps;
             }
-            if (e->pu_eff == PU_HALF) tps *= 2u; else if (e->pu_eff == PU_DOUBLE) tps = tps / 2u < 6u ? 6u : tps / 2u;
             int guard = 0;
             while ((int32_t)(Q->next_tick - (uint32_t)LOOK - end) <= 0 && guard++ < 16) {
-                deal_step(e, q, Q->next_tick);
+                deal_step(e, q, Q->next_tick, tps);
                 Q->next_tick += tps;
                 Q->pos += e->pu_eff == PU_REVERSE ? -1 : 1;
                 if (Q->pos < 0) Q->pos += Q->pat.len * 64;
@@ -1427,6 +1437,12 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
                 e->cm_in += (cmi - e->cm_in) * 0.0015f; e->cm_out += (cmo - e->cm_out) * 0.0015f;
                 float t = con && e->cm_out > 1e-10f ? fm_sqrtf(e->cm_in / e->cm_out) : 1.0f;
                 e->cm_mk += (clampf(t, 0.25f, 16.0f) - e->cm_mk) * 0.006f;
+                /* (never more make-up than the squash it makes up for: the compressor's gain, followed down at once and
+                 * back up over ~0.2 s, a little over. A patch squashed hard then let go (silence, COMP turned down, its
+                 * mode changed, an LFO on it) once kept its x12 and the next note came out 20 dB too loud) */
+                if (e->cmp_g < e->cm_gr) e->cm_gr = e->cmp_g; else e->cm_gr += (e->cmp_g - e->cm_gr) * 0.004f;
+                const float cap = 1.6f / fm_maxf(e->cm_gr, 0.0625f);
+                if (e->cm_mk > cap) e->cm_mk = cap;
                 const float md = (e->cm_mk - m0) * dk;
                 for (int j = 0; j < BLK; j++) { float g = m0 + md * (float)(j + 1); bl[j] *= g; br[j] *= g; }
             }
@@ -1467,15 +1483,21 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
                 oL[j] = l; oR[j] = r;
             }
             e->top[0] = t0; e->top[1] = t1; e->duck_g = dg_; e->duck = du; e->lev_ss = ss; e->lev_pk = pk;
-            /* the leveller's gain, glided across the block (never a step); a block whose peak it would push past -2 dB
-             * (a loud note after a quiet stretch it had turned up: TEMPLE's ping after a long drone) pulls it down within
-             * the block, and it comes back up slowly, as it does: the limiter after it left with little to do */
+            /* the leveller's gain, glided across the block (never a step), and a block late: it sees each block before
+             * it plays (0.7 ms, nothing to hear or to clock), so a loud one (a note after a quiet stretch it had turned
+             * up, TEMPLE's ping after a long drone; a hard attack on a block's first sample) never passes -2 dB: the gain
+             * is down to it by the time it starts, and comes back up slowly, as it does. The limiter after it has
+             * nothing to do */
             {
-                float g0 = e->lev_gc, g1 = e->lev_g;
-                if (bm * g1 > 0.8f) { g1 = 0.8f / bm; if (g1 < e->lev_g) e->lev_g = g1; }
+                float g0 = e->lev_gc, g1 = e->lev_g, worst = fm_maxf(bm, e->la_pk);
+                if (worst * g1 > 0.8f) { g1 = 0.8f / worst; if (g1 < e->lev_g) e->lev_g = g1; }
                 const float gd = (g1 - g0) * (1.0f / (float)BLK);
-                for (int j = 0; j < BLK; j++) { float g = g0 + gd * (float)(j + 1); oL[j] *= g; oR[j] *= g; }
-                e->lev_gc = g1;
+                for (int j = 0; j < BLK; j++) {
+                    float g = g0 + gd * (float)(j + 1), l = e->la[0][j], r = e->la[1][j];
+                    e->la[0][j] = oL[j]; e->la[1][j] = oR[j];
+                    oL[j] = l * g; oR[j] = r * g;
+                }
+                e->lev_gc = g1; e->la_pk = bm;
             }
         }
     }

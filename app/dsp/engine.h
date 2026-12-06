@@ -60,6 +60,7 @@ typedef struct {
 typedef struct {
     Pattern pat; uint32_t sig;           /* the pattern, and what it was written from */
     uint32_t next_tick; int pos;         /* its next step: when, and where in the pattern */
+    uint32_t eff_tps;                    /* (the step's length as last played: RATE, an LFO's on it, HALF / DOUBLE)*/
     uint32_t count;                      /* steps dealt since the start (HOCKET's turn) */
     int8_t shift;                        /* EVOLVE past 60: the pair wandering a degree or two (not kept) */
     float lane, lane_t;                  /* the lane: now (smoothed), the step's */
@@ -121,13 +122,15 @@ struct Engine {
     float fs_x[2][8][2], fs_y[2][8][2], fs_dly[2], fs_ph, fs_hz, fs_mix;   /* the FREQUENCY SHIFTER (the FX core's) */   /* its LFOs, WARBLE's drift, each voice's delay now (samples),
                                           * its voices' weights (ENSEMBLE's three), its mix */
     float cmp_avg;                       /* (unused since v0.6: COMP's make-up is cm_*) */
-    float cm_in, cm_out, cm_mk;          /* COMP's make-up: the stage's level in and out (mean squares, ~0.5 s), its gain */
+    float cm_in, cm_out, cm_mk, cm_gr;   /* COMP's make-up: the stage's level in and out (mean squares, ~0.5 s), its gain;
+                                          * the compressor's own gain, followed (the make-up's ceiling) */
     float tl_m[4], tl_elo, tl_ehi, tl_db, tl_s[2];   /* the balance: the mix's 125-500 Hz and 1-4 kHz weighed, the mix tilted
                                           * round 700 Hz toward a pink balance (see engine_block_mix) */
     Svf lc[4]; float lc_hz;              /* LOW CUT: the garden kept off the kick's floor (24 dB: two stages a side) */
     float top[2];                        /* the top's gentle slope */
     float duck, duck_g;                  /* Expectation Reality's kick: its dip */
     float lev_ss, lev_g, lev_pk, lev_gc; /* the leveller: the loudness, its gain (and as last applied), the recent peak */
+    float la[2][BLK], la_pk;             /* (the leveller's look ahead: the block before, waiting, and its peak) */
     /* the voice: one filter, one envelope */
     float att_k, dec_k, fatt_k, fdec_k;  /* the envelopes' rates (ENVELOPE's and FILTER ENV's, MOOD's), shared */
     Voice V[2]; int nv, grp[NSRC];       /* the voices: one (VOICES ONE) or each sequencer's pair's (PAIRS); each oscillator's */

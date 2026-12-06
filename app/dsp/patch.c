@@ -839,6 +839,8 @@ int patch_ok(const Patch *p)
         if (q->gen >= NUM_GENS || q->len < MINLEN || q->len > MAXLEN || q->density > 100 || q->rate >= NUM_RATES) return 0;
         if (q->voicing >= NUM_VOICINGS || (q->range & RANGE_OCT ? !(q->range == (RANGE_OCT | 1) || q->range == (RANGE_OCT | 2) || q->range == (RANGE_OCT | 4)) : q->range < 3 || q->range > 14) || q->lane_to >= NLDST || q->lane_amt > 100) return 0;
         if (q->to[0] >= NSRC || q->to[1] >= NSRC || q->accent > 100 || q->slide > 100) return 0;
+        if (q->root > 14 || q->interval > 8) return 0;   /* (a damaged save: CANON's delay of 255 steps once filled the notes'
+                                                  * queue and the sequencer fell silent) */
     }
     return 1;
 }

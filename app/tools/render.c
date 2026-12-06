@@ -63,7 +63,7 @@ static uint8_t *field(Patch *p, const char *k)
 #define M(x) if (!strcmp(k, #x)) return &p->x;
     M(vca) M(attack) M(decay) M(squelch) M(lp) M(reso) M(hp) M(fattack) M(fdecay) M(keytrk) M(drive) M(lofi) M(comp)
     M(width) M(drvtype) M(lofitype) M(cmptype) M(panning) M(lowcut) M(mood) M(drift) M(tangle) M(chaos) M(flow) M(vmode)
-    M(shift) M(shmix) M(dyn) M(brk)
+    M(shift) M(shmix) M(dyn) M(brk) M(swing)
 #undef M
     if (!strcmp(k, "acc0")) return &p->q[0].accent;
     if (!strcmp(k, "sl0")) return &p->q[0].slide;
@@ -137,6 +137,7 @@ static void run(Wav *w, double seconds)
         if (w) for (int i = 0; i < BLKN; i++) wav_put(w, L[i], R[i]);
         double t = (double)(b + 1) * BLKN / 44100.0;
         if (getenv("STOP") && eng.playing && t >= atof(getenv("STOP"))) { eng.playing = 0; engine_all_off(&eng); }
+        if (getenv("LFOOFF") && t >= atof(getenv("LFOOFF"))) for (int i = 0; i < NLFO; i++) pt.l[i].depth = 0;   /* (the LFOs off from then: to see what they leave behind) */
         if (getenv("SWEEP")) {                   /* (a knob turned steadily across the render) */
             char k[16]; int a, z;
             if (sscanf(getenv("SWEEP"), "%15[a-z],%d,%d", k, &a, &z) == 3) { uint8_t *f = field(&pt, k); if (f) *f = (uint8_t)(a + (double)(z - a) * t / seconds + 0.5); }

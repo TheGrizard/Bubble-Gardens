@@ -153,6 +153,15 @@ effects) shared by all four oscillators: one voice.
   (ROOT to the top note inclusive, any scale); patches from before keep their count of notes (shown "~1 OCT"). ROOT
   shown by note name (HIGH an octave up), its knob to 2*sn-1. The leveller glided per block (`lev_gc`) and a block
   it would push past 0.8 pulls it down within the block (TEMPLE's ping after a long drone hit the limiter 8 dB over).
+  Bug sweep before v1.1 (`app/tools/fuzz.c`, `make -C app/tools fuzz`: rolls scrambled within every range, all ten
+  cables, any LFO destination, black keys, keys, stop/start, patch switches; ASan+UBSan; 1600 x 8 s and 96 x 150 s
+  clean). Found and fixed: COMP's make-up (`cm_mk`, up to x16) kept after its squash ended (silence, COMP or its mode
+  changed, an LFO on COMP): the next note 20 dB over; now capped at 1.6 / the compressor's gain followed (`cm_gr`).
+  A note's hard attack at a block's start got past the leveller: it looks one sub-block ahead (`la`, `la_pk`; 32
+  samples' latency) so the engine's output never passes 0.8. RATE modulation, HALF/DOUBLE (keys, BREAKS) left a
+  sequencer off its grid for good: `step_tps()`, `eff_tps` snaps the next step to the new grid; rolls, gates and
+  SWING follow the step as played. patch_ok checks ROOT <= 14 and the interval <= 8. Worst case (KEYS x4, ten cables,
+  all LFOs, every macro and effect up, PAIRS) ~150 M/s in callgrind against ~96-112 for usual rolls.
 - Lengths musical (the owner's): `poly_len` (12/6/24 mostly, 10/14, rarely 5/7/9/13) against an anchor of 8/16/32;
   FIZZ's lead, BLOOM's bass, SWAMP's chords anchor; the generic dealing (TEMPLE) remade by its own dice.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,
