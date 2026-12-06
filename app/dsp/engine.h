@@ -134,7 +134,10 @@ struct Engine {
     float qv[NSEQ], qv_s[NSEQ];          /* each sequencer's melody now (and slid), -1..1: SEQ 1, SEQ 2 as LFO shapes */
     float lpq, lk, lcomp; int lp_open, hp_on; float lp_ow, hp_w;   /* (lk: the ladder's feedback, RESO; lcomp its level
                                                   * made up) */   /* the filters' resonance and their fading in and out, shared */
-    float l_lp, l_hp, l_reso, rnd_lp, l_dec, l_fdec, l_att, l_fatt; Drift df, dres, ddec, dfdec;  /* the LFOs', lanes' and DRIFT's on the cutoffs and resonance */
+    float l_lp, l_hp, l_reso, rnd_lp, l_dec, l_fdec, l_att, l_fatt, l_sq, l_width, l_tangle, l_gate[NSEQ], l_act[NSEQ];
+    float fxa[3]; volatile float fx_add[2], l_shift;   /* (the LFOs' on the CHORUS's and LO-FI's amounts and the SHIFT's Hz;
+                                                  * gathered in fxa, handed to the FX core once whole) */
+    Drift df, dres, ddec, dfdec;  /* the LFOs', lanes' and DRIFT's on the cutoffs and resonance */
     Drift dfx[3]; float fx_dr[3];        /* DRIFT: the effects' amounts (DRIVE, LO-FI, COMP) morphing (1: as set), for the
                                           * effects' core */
     int ev_sec;                          /* EVOLVE: the two-bar section it last looked at */

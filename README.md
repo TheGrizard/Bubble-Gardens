@@ -20,7 +20,7 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
 ## What makes it different
 
 - **A patch, not four voices.** Four oscillators (ANALOG with PWM, SINE, FOLD, FM, SYNC, NOISE, STRING, PING, SUB,
-  BUBBLE, VOICE, BITS, KEYS, REESE, BOWED, CZ phase distortion, WAVETABLE) run all the time, feeding each other through up to six audio-rate cables: FM, PM, timbre,
+  BUBBLE, VOICE, BITS, KEYS, REESE, BOWED, CZ phase distortion, WAVETABLE) run all the time, feeding each other through up to ten audio-rate cables (or a sequencer's melody to anything): FM, PM, timbre,
   ring modulation, sync, the filter's cutoffs, feedback loops. Their mix goes through one low-pass and high-pass
   filter and one envelope: one voice, mutant FM.
 - **REC re-patches it.** Tapped: everything new. Held: new sequencers on the same instrument. SEL held: a new

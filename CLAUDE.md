@@ -139,6 +139,10 @@ effects) shared by all four oscillators: one voice.
   coefficients every 8 samples, glided (`lG`, `linv`), its saturation a cubic: no divisions per sample (v1.0.1 read 59%
   on the device). FX held + REC: `patch_roll_fx`. Black keys: HIGH-PASS (`pu_hp`), HALF, DOUBLE, ... LOW-PASS (no
   REVERSE); the latched key lit.
+  More LFO destinations: SQUELCH, CHORUS, LO-FI, SHIFT, WIDTH, TANGLE, GATE 1/2, BUSY 1/2 (`NLDST` 45; FX core's via
+  `fxa` -> `fx_add`, `l_shift`, a block late). Ten cables (`NCAB` 10: `c[NCAB0]` in place, `cx[4]` at the patch's end;
+  `pcab()`); a cable FROM SEQ 1/2 (`SRC_SEQ1`) is control-rate (`mod_to` with `qv_s`) to any of `NLDST`. Settings v5
+  (patches 16 bytes longer; v2-v4 brought forward by `PATCH_V4_SIZE`, fixture v10_flash.bin). Tests fail on `abs(`.
 - Lengths musical (the owner's): `poly_len` (12/6/24 mostly, 10/14, rarely 5/7/9/13) against an anchor of 8/16/32;
   FIZZ's lead, BLOOM's bass, SWAMP's chords anchor; the generic dealing (TEMPLE) remade by its own dice.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,

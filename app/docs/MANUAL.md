@@ -131,7 +131,7 @@ Bubble Gardens is one voice, wired as a small modular synth. This is the whole p
 - **Four oscillators**, A, B, C and D, each one of seventeen types. They run all the time, so the cables between them
   are always alive, even when the envelope is closed: what you hear when a note opens it is whatever they're doing to
   each other at that moment.
-- **Cables**: up to six. Each carries one oscillator's sound into another's input at audio rate (or into its own:
+- **Cables**: up to ten. Each carries one oscillator's sound into another's input at audio rate (or into its own:
   feedback), or into the filter's cutoff. Every roll chains them so they interact: one into the next one's pitch,
   often back again, and across into a third.
 - **Their mix**, each at its LEVEL and PAN, goes through **one filter** (low-pass and high-pass) and **one envelope**.
@@ -522,21 +522,29 @@ The matrix shows the patch: the four oscillators round the filter (**F**), each 
 its source's colour, brighter as it bites; a cable into its own oscillator is a small loop above it. Each oscillator's
 circle is ringed by its wave and swells as it sounds; a hidden one is dim. The chosen slot is drawn white.
 
-The matrix has **fourteen slots**: six cables, six LFOs and the two sequencers' **lanes**. Choose one with **K1 (SLOT)** or
-the **SELECT** knob.
+The matrix has **eighteen slots**: ten cables, six LFOs and the two sequencers' **lanes**. Choose one with **K1 (SLOT)**
+or the **SELECT** knob.
 
-| Knob | A cable (slots 1 to 6) | An LFO (slots 7 to 12) | A lane (13, 14) |
+| Knob | A cable (slots 1 to 10) | An LFO (slots 11 to 16) | A lane (17, 18) |
 |---|---|---|
-| K1 **SLOT** | CABLE 1 to CABLE 6 | LFO 1 to LFO 6 | LANE 1, LANE 2 |
-| K2 **FROM** | OFF, or the oscillator it carries: A, B, C, D | its shape (SEQ 1 or SEQ 2: a sequencer's melody) | SEQ 1 or SEQ 2 (its lane: a value on every step) |
-| K3 **TO** | another oscillator's input, or its own, or a cutoff | any destination | any destination |
+| K1 **SLOT** | CABLE 1 to CABLE 10 | LFO 1 to LFO 6 | LANE 1, LANE 2 |
+| K2 **FROM** | OFF, an oscillator (A, B, C, D), or a sequencer's melody (SEQ 1, SEQ 2) | its shape (SEQ 1 or SEQ 2: a sequencer's melody) | SEQ 1 or SEQ 2 (its lane: a value on every step) |
+| K3 **TO** | from an oscillator: another's input, its own, or a cutoff; from a sequencer: any destination an LFO has | any destination | any destination |
 | K4 **AMOUNT** | how deep, 0 to 100 | its depth, 0 to 100 | how much, 0 to 100 (0: off) |
 
 ![A lane's slot](img/matrix_lane.png)
 
-So a sequencer can be a source two ways: its **lane** (LANE 1, 2: the values written on its steps, sliding from one to
-the next) or its **melody** (an LFO on the SEQ 1 or SEQ 2 shape: low notes low, high notes high). The lanes are the same
-as on SEQ's LANES page.
+So a sequencer is a source three ways. Its **melody**: a cable FROM SEQ 1 or SEQ 2 (as many as you like, one cable for
+each place: the filter, a decay, the chorus, all following the tune), or an LFO on the SEQ 1 or SEQ 2 shape; low notes
+low, high notes high, sliding note to note. Its **lane** (LANE 1, 2): a separate row of values written on its steps,
+nothing to do with the notes' pitches, sliding from one to the next (the same as on SEQ's LANES page). And FUNC and
+SLEW, the LFO shapes, from its notes.
+
+**Every LFO destination**, for LFOs, lanes and a sequencer's cables: any oscillator's SHAPE, RING, SYNC, PAN or LEVEL;
+the LOW-PASS, HIGH-PASS, RESONANCE; DECAY, F.DECAY, ATTACK, F.ATTACK; SQUELCH (the FILTER ENV's depth); CHORUS and
+LO-FI (their amounts); SHIFT (the frequency shifter's Hz, heard with SHIFT MIX up); WIDTH; TANGLE (every cable's
+depth); GATE 1, GATE 2 (each sequencer's note lengths, a quarter to four times); BUSY 1, BUSY 2 (each sequencer's
+ACTIVITY: more notes or fewer).
 
 ![An LFO's slot](img/matrix_lfo.png)
 

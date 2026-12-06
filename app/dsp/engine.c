@@ -286,6 +286,7 @@ static void deal_step(Engine *e, int q, uint32_t t)
         if ((int)((h >> 8) % 100u) < sp->slide) flags |= SF_SLIDE;
     }
     float gt = gate_ticks(gate, (uint32_t)tps);
+    if (e->l_gate[q] != 0.0f) gt = fm_maxf(1.0f, gt * fm_exp2f(e->l_gate[q]));   /* (an LFO's or a lane's GATE) */
     if (flags & SF_SLIDE) gt = fm_maxf(gt, tps * 1.1f + 1.0f);   /* (held over the next step's start: it ties on) */
     /* (LEGATO, a Bass Station's single trigger, the owner's: a note ties on only where the last is still held, its gate
      * long enough to reach it, or a SLIDE step's; otherwise each note its own attack. The notes' gates are their own:
@@ -363,7 +364,7 @@ void engine_block_begin(Engine *e, int nsub)
         }
         /* ACTIVITY: the threshold a step's level must reach (0: each pattern's strongest; 50: as written; 100: every
          * ghost); never past the pattern's strongest, so something always plays */
-        float A = (float)p->activity * 0.01f;
+        float A = clamp01((float)p->activity * 0.01f + e->l_act[q]);   /* (and an LFO's or a lane's BUSY) */
         int thr = A < 0.5f ? (int)(205.0f - 109.0f * A * 2.0f) : (int)(96.0f - 95.0f * (A - 0.5f) * 2.0f), mx = 1;
         for (int i = 0; i < Q->pat.len; i++) if (Q->pat.s[i].lvl > mx) mx = Q->pat.s[i].lvl;
         Q->thr = (uint8_t)clampi(thr < mx ? thr : mx, 1, 255);
@@ -590,6 +591,14 @@ static void mod_to(Engine *e, int to, float v, float d, int stepped, float hz)
     else if (to == DST_FDECAY) e->l_fdec += v * d * 2.0f;    /* (the FILTER ENV's decay) */
     else if (to == DST_ATTACK) e->l_att += v * d * 3.0f;     /* (ATTACK: three octaves of time either way, 2 ms at the least) */
     else if (to == DST_FATTACK) e->l_fatt += v * d * 3.0f;
+    else if (to == DST_SQUELCH) e->l_sq += v * d;          /* (the FILTER ENV's depth: none to twice and more) */
+    else if (to == DST_CHORUS) e->fxa[0] += v * d * 0.6f;
+    else if (to == DST_LOFI) e->fxa[1] += v * d * 0.5f;
+    else if (to == DST_SHIFT) e->fxa[2] += v * d * 120.0f;   /* (Hz, the shifter's: heard with SHIFT MIX up) */
+    else if (to == DST_WIDTH) e->l_width += v * d;
+    else if (to == DST_TANGLE) e->l_tangle += v * d;
+    else if (to >= DST_GATE1 && to < DST_BUSY1) e->l_gate[to - DST_GATE1] += v * d * 1.5f;   /* (octaves of a note's length) */
+    else if (to >= DST_BUSY1 && to < NLDST) e->l_act[to - DST_BUSY1] += v * d * 0.5f;      /* (ACTIVITY, that sequencer's) */
     else e->S[(to - DST_LEVEL) % NSRC].l_lvl *= 1.0f - fm_minf(1.0f, d) * (0.5f - 0.5f * v);
 }
 
@@ -604,6 +613,9 @@ static void control_mods(Engine *e, float beat, float dts)
     const Patch *p = e->p;
     for (int s = 0; s < NSRC; s++) { Src *S = &e->S[s]; S->l_semi = S->l_shp = S->l_pan = 0; S->l_amp = S->l_lvl = 1; S->l_deg = 0; }
     e->l_lp = e->l_hp = e->l_reso = 0; e->l_dec = e->l_fdec = e->l_att = e->l_fatt = 0;
+    e->fx_add[0] = e->fxa[0]; e->fx_add[1] = e->fxa[1]; e->l_shift = e->fxa[2];   /* (the last block's, whole, to the FX core) */
+    e->l_sq = e->l_width = e->l_tangle = 0; e->fxa[0] = e->fxa[1] = e->fxa[2] = 0;
+    for (int q = 0; q < NSEQ; q++) e->l_gate[q] = e->l_act[q] = 0;
     /* DRIFT, the mixer (After Images'): the four fading in and out (each at its own pace, never all at once), wandering
      * round the stereo, their timbres and the filter morphing, the effects' amounts too; at 0 everything as set */
     float D = (float)p->drift * 0.01f, C = (float)p->chaos * 0.01f;
@@ -669,6 +681,11 @@ static void control_mods(Engine *e, float beat, float dts)
         if (d > 0.0f) mod_to(e, l->to, v, d, l->shape == LS_RANDOM || l->shape == LS_SQUARE || l->shape == LS_SEQ1 || l->shape == LS_SEQ2, hz);
     }
     for (int q = 0; q < NSEQ; q++) e->qv_s[q] += (e->qv[q] - e->qv_s[q]) * 0.07f;
+    for (int i = 0; i < NCAB; i++) {             /* a sequencer's cables (v1.1, the owner's: one melody to as many places as
+                                                  * there are cables): its melody, slid to, into anything an LFO can reach */
+        const Cable *c = pcab_c(p, i);
+        if (c->on && c->from >= NSRC && c->from < NSRC + NSEQ && c->amt) mod_to(e, c->to, e->qv_s[c->from - NSRC], (float)c->amt * 0.01f, 0, 0.0f);
+    }
     for (int q = 0; q < NSEQ; q++) {             /* the lanes: each step's value, slid to over ~10 ms */
         SeqS *Q = &e->Q[q]; const SeqP *sp = &p->q[q];
         Q->lane += (Q->lane_t - Q->lane) * 0.07f;
@@ -704,8 +721,8 @@ static void control_src(Engine *e, int s)
     float own = (float)sp->pan * 0.01f;
     if (pg < 1.0f) own = SPREAD[s] + (own - SPREAD[s]) * pg;
     S->pan_r += ((mv > 0.0f ? S->pan_rt * mv : 0.0f) - S->pan_r) * (0.0015f + 0.08f * mv * mv);
-    float pan = clamp01(0.5f + (clampf(own + S->pan_r, 0.0f, 1.0f) - 0.5f) * (float)p->width * 0.02f
-                        + S->l_pan * fm_minf(1.0f, (float)p->width * 0.02f));   /* (WIDTH under 50 narrowing an LFO's panning too) */
+    float wd = fm_maxf(0.0f, (float)p->width * 0.02f + e->l_width * 2.0f);   /* (WIDTH, and an LFO's on it) */
+    float pan = clamp01(0.5f + (clampf(own + S->pan_r, 0.0f, 1.0f) - 0.5f) * wd + S->l_pan * fm_minf(1.0f, wd));   /* (WIDTH under 50 narrowing an LFO's panning too) */
     float gl = g * sine_c(0.25f - 0.25f * pan), gr = g * sine_c(0.25f * pan);
     const float k = 1.0f / (float)BLK;
     S->inc_d = (inc - S->inc) * k; if (fm_fabsf(inc - S->inc) > S->inc * 0.5f) { S->inc = inc; S->inc_d = 0; }   /* (a jump: at once) */
@@ -956,11 +973,13 @@ void engine_block_patch(Engine *e)
     uint32_t c0 = e->clock ? e->clock() : 0;
     float *oL = e->dry[e->dcur][0], *oR = e->dry[e->dcur][1];
     /* TANGLE: the cables' depth (0 none, 50 as dealt, 100 twice) */
-    float T = (float)p->tangle * 0.01f, tg = T < 0.5f ? T * 2.0f : 1.0f + (T - 0.5f) * 2.0f;
+    float T = (float)p->tangle * 0.01f, tg = (T < 0.5f ? T * 2.0f : 1.0f + (T - 0.5f) * 2.0f) * clampf(1.0f + e->l_tangle, 0.0f, 2.5f);
     /* the cables in use this block: from, to (an oscillator and its input, or a cutoff), the amount gliding across it */
     int cf[NCAB], ct[NCAB], ck[NCAB], nc = 0; float ca[NCAB], cd[NCAB];
     for (int i = 0; i < NCAB; i++) {
-        const Cable *c = &p->c[i];
+        const Cable *c = pcab_c(p, i);
+        if (c->from >= NSRC) { e->cab_lvl[i] = c->on ? (float)c->amt * 0.01f : 0.0f; continue; }   /* (a sequencer's: above, at the
+                                                  * control rate) */
         float want = c->on ? (float)c->amt * 0.01f * tg : 0.0f;
         float Dh = clamp01(((float)p->drift * 0.01f - 0.5f) * 2.0f);
         if (c->on && (T > 0.0f || Dh > 0.0f)) {   /* TANGLE: each cable's depth wandering too, tangling and untangling by
@@ -1067,7 +1086,7 @@ void engine_block_patch(Engine *e)
                      * ~5), as an analogue's does, so it opens with a snap and closes like a voice */
                     if ((j & 7) == 0) {                  /* (the cutoff's exponential, its tan and the two divisions worked out
                                                   * every 8 samples only, glided between: the device's divisions are dear) */
-                        float fo = V->lpf * clampf(1.0f + lpm, 0.08f, 12.0f) * fm_exp2f(V->sq * V->fenv + LAD_OCT);
+                        float fo = V->lpf * clampf(1.0f + lpm, 0.08f, 12.0f) * fm_exp2f(V->sq * V->fenv * clampf(1.0f + e->l_sq, 0.0f, 3.0f) + LAD_OCT);
                         float x = fm_minf(0.5f * fo, 1.2f), x2 = x * x, g = x * (15.0f - x2) / (15.0f - 6.0f * x2);   /* (tan, Pade) */
                         float Gt = g / (1.0f + g), G2t = Gt * Gt, it = 1.0f / (1.0f + e->lk * G2t * G2t);
                         V->lGd = (Gt - V->lG) * 0.125f; V->linvd = (it - V->linv) * 0.125f;
@@ -1151,7 +1170,7 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
     float L = (float)p->link * 0.01f;
     float clean_t = e->clean ? 0.0f : 1.0f;      /* (USB AUDIO's OUTPUT CLEAN: the output's effects out) */
     /* (DRIFT morphing the amounts a little, each its own pace) */
-    float ch_amt = clamp01((float)p->drive * 0.01f * e->fx_dr[0]), lofi_t = clamp01((float)p->lofi * 0.01f * e->fx_dr[1]), cmp_t = clamp01((float)p->comp * 0.01f * e->fx_dr[2]);
+    float ch_amt = clamp01((float)p->drive * 0.01f * e->fx_dr[0] + e->fx_add[0]), lofi_t = clamp01((float)p->lofi * 0.01f * e->fx_dr[1] + e->fx_add[1]), cmp_t = clamp01((float)p->comp * 0.01f * e->fx_dr[2]);
     float lty_t = (float)p->lofitype * 0.01f, cty_t = (float)(p->cmptype % NUM_CMODES);
     const int chty = p->drvtype % NUM_CHORUS;
     for (int sb = 0; sb < n / BLK; sb++) {
@@ -1278,7 +1297,7 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
              * allpasses, Olli Niemitalo's), each turned by a quadrature sine, and summed */
             static const float FA[4] = { 0.6923878f * 0.6923878f, 0.9360654322959f * 0.9360654322959f, 0.9882295226860f * 0.9882295226860f, 0.9987488452737f * 0.9987488452737f },
                                FB[4] = { 0.4021921162426f * 0.4021921162426f, 0.8561710882420f * 0.8561710882420f, 0.9722909545651f * 0.9722909545651f, 0.9952884791278f * 0.9952884791278f };
-            float d = ((float)p->shift - 50.0f) * 0.02f, hz_t = 300.0f * d * fm_fabsf(d);   /* (fine near the middle) */
+            float d = ((float)p->shift - 50.0f) * 0.02f, hz_t = 300.0f * d * fm_fabsf(d) + e->l_shift;   /* (fine near the middle) */
             float m0 = e->fs_mix; e->fs_mix += ((float)p->shmix * 0.01f * e->clean_g - e->fs_mix) * 0.05f; const float md = (e->fs_mix - m0) * dk;
             float h0 = e->fs_hz; e->fs_hz += (hz_t - e->fs_hz) * 0.05f; const float hd = (e->fs_hz - h0) * dk;
             if (m0 > 0.0005f || e->fs_mix > 0.0005f) {

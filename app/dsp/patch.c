@@ -41,6 +41,14 @@ void dst_text(int dst, char *out)
     else if (dst == DST_FDECAY) b = "F.DECAY";
     else if (dst == DST_ATTACK) b = "ATTACK";
     else if (dst == DST_FATTACK) b = "F.ATTACK";
+    else if (dst == DST_SQUELCH) b = "SQUELCH";
+    else if (dst == DST_CHORUS) b = "CHORUS";
+    else if (dst == DST_LOFI) b = "LO-FI";
+    else if (dst == DST_SHIFT) b = "SHIFT";
+    else if (dst == DST_WIDTH) b = "WIDTH";
+    else if (dst == DST_TANGLE) b = "TANGLE";
+    else if (dst >= DST_GATE1 && dst < DST_BUSY1) b = dst == DST_GATE1 ? "GATE 1" : "GATE 2";
+    else if (dst >= DST_BUSY1 && dst < NLDST) b = dst == DST_BUSY1 ? "BUSY 1" : "BUSY 2";
     else { a = SRC_NAME[(dst - DST_LEVEL) % NSRC]; b = "LEVEL"; }
     int n = 0;
     while (*a) out[n++] = *a++;
@@ -164,13 +172,13 @@ static int pick_dst(Rng *r, const Prof *pf, int to, int from_noise)
 
 static int cable_exists(const Patch *p, int n, int from, int to)
 {
-    for (int i = 0; i < n; i++) if (p->c[i].on && p->c[i].from == from && p->c[i].to == to) return 1;
+    for (int i = 0; i < n; i++) if (pcab_c(p, i)->on && pcab_c(p, i)->from == from && pcab_c(p, i)->to == to) return 1;
     return 0;
 }
 static void add_cable(Patch *p, int *n, int from, int dst, int amt)
 {
     if (*n >= NCAB || cable_exists(p, *n, from, dst)) return;
-    Cable *c = &p->c[(*n)++]; c->on = 1; c->from = (uint8_t)from; c->to = (uint8_t)dst;
+    Cable *c = pcab(p, (*n)++); c->on = 1; c->from = (uint8_t)from; c->to = (uint8_t)dst;
     c->amt = (uint8_t)clampi((amt * patch_cab_max + 42) / 85, 1, patch_cab_max);   /* (dealt gentle: up to patch_cab_max) */
 }
 
@@ -180,7 +188,7 @@ static void add_cable(Patch *p, int *n, int from, int dst, int amt)
 static void deal_cables(Patch *p, Rng *r)
 {
     const Prof *pf = prof_of(p);
-    memset(p->c, 0, sizeof p->c);
+    memset(p->c, 0, sizeof p->c); memset(p->cx, 0, sizeof p->cx);
     int want = rr(r, pf->cab_lo, pf->cab_hi), n = 0;
     for (int s = 0; s < NSRC; s++) {
         if (!hidden(p, s)) continue;
@@ -569,10 +577,10 @@ static int swamp_bass(const Patch *p) { int a = p->q[1].to[0] % NSRC, b = p->q[1
 static void clean_cables(Patch *p)
 {
     for (int i = 0; i < NCAB; i++) {
-        Cable *c = &p->c[i];
+        Cable *c = pcab(p, i);
         if (!c->on || c->to >= DST_LP || c->to % NKINDS == K_SHAPE) continue;
         c->to = (uint8_t)(c->to / NKINDS * NKINDS + K_SHAPE);
-        for (int j = 0; j < i; j++) if (p->c[j].on && p->c[j].from == c->from && p->c[j].to == c->to) { c->on = 0; break; }
+        for (int j = 0; j < i; j++) if (pcab(p, j)->on && pcab(p, j)->from == c->from && pcab(p, j)->to == c->to) { c->on = 0; break; }
     }
 }
 
@@ -795,7 +803,7 @@ void patch_roll_cables(Patch *p, uint32_t seed)
 
 void patch_type_changed(Patch *p, int src) { p->s[src].var = (uint8_t)((p->seed >> (src * 3)) & 7u); }
 
-int patch_ncables(const Patch *p) { int n = 0; for (int i = 0; i < NCAB; i++) n += p->c[i].on != 0; return n; }
+int patch_ncables(const Patch *p) { int n = 0; for (int i = 0; i < NCAB; i++) n += pcab_c(p, i)->on != 0; return n; }
 
 void patch_default(Patch *p)
 {
@@ -833,7 +841,9 @@ int patch_ok(const Patch *p)
         if (q->type >= NUM_TYPES || q->shape > 100 || q->drive > 100 || q->octave < -3 || q->octave > 2 || q->ratio >= NUM_RATIOS) return 0;
         if (q->glide > 100 || q->pan > 100 || q->level > 100) return 0;
     }
-    for (int i = 0; i < NCAB; i++) if (p->c[i].on > 1 || p->c[i].from >= NSRC || p->c[i].to >= NDST || p->c[i].amt > 100) return 0;
+    for (int i = 0; i < NCAB; i++) { const Cable *c = pcab_c(p, i);   /* (from an oscillator, to its inputs or the cutoffs; from a
+                                                  * sequencer, to anything an LFO can) */
+        if (c->on > 1 || c->from >= NSRC + NSEQ || c->to >= (c->from < NSRC ? NDST : NLDST) || c->amt > 100) return 0; }
     for (int i = 0; i < NLFO; i++) if (p->ltrig[i] >= NUM_LTRIG) return 0;
     if (p->dyn > 100) return 0;
     for (int i = 0; i < NLFO; i++) if (p->l[i].shape >= NUM_LSHAPES || p->l[i].rate >= NUM_LRATES || p->l[i].to >= NLDST || p->l[i].depth > 100) return 0;

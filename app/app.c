@@ -29,7 +29,7 @@ static Engine eng PLAT_POOL;
 
 /* ------------------------------------------------------------------ settings */
 #define SET_MAGIC 0x42474731u            /* "BGG1" */
-#define SET_VER 4                        /* the settings' version: each update that adds to them moves this on, and
+#define SET_VER 5                        /* the settings' version: each update that adds to them moves this on, and
                                           * settings_load brings an older one's forward (nothing saved is ever lost) */
 #define NSAVED 16
 typedef struct {
@@ -92,26 +92,25 @@ static void settings_load(void)
     int n = plat_store_load(OBJ_SETTINGS, raw, sizeof raw);
     uint32_t magic = n >= 4 ? *(const uint32_t *)raw : 0;
     int ver = n >= 5 ? raw[4] : 0;
+    const int v4n = (int)(__builtin_offsetof(settings_t, cur) + (1 + NSAVED) * PATCH_V4_SIZE);
     if (magic == SET_MAGIC && ver == SET_VER && n == (int)sizeof set) memcpy(&set, raw, sizeof set);
-    else if (magic == SET_MAGIC && ver == 3 && n == (int)sizeof set) {
-        /* v0.6-0.9's: the same layout; LOW CUT one setting for every patch now, kept through REC: set to 90 Hz once */
-        memcpy(&set, raw, sizeof set);
-        set.cur.lowcut = 2;
-        set.ver = SET_VER;
-        store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
-    }
-    else if (magic == SET_MAGIC && ver == 2 && n == (int)sizeof set) {
-        /* v0.3-0.5's: the same layout; DRIVE gone (its two bytes CHORUS's now: off, JUNO I) and COMP TYPE a mode now
-         * (GLUE): every patch kept */
-        memcpy(&set, raw, sizeof set);
-        set.cur.drive = 0; set.cur.drvtype = CH_JUNO1; set.cur.cmptype = CM_GLUE;
-        for (int i = 0; i < NSAVED; i++) { set.saved[i].drive = 0; set.saved[i].drvtype = CH_JUNO1; set.saved[i].cmptype = CM_GLUE; }
-        set.cur.lowcut = 2;                      /* (and v0.9's LOW CUT, 90 Hz) */
+    else if (magic == SET_MAGIC && ver >= 2 && ver <= 4 && n == v4n) {
+        /* v0.3-1.0's: each patch 16 bytes shorter (v1.1's four more cables at its end: none); every patch kept */
+        memset(&set, 0, sizeof set);
+        memcpy(&set, raw, __builtin_offsetof(settings_t, cur));
+        for (int i = 0; i <= NSAVED; i++)
+            memcpy(i ? (void *)&set.saved[i - 1] : (void *)&set.cur, raw + __builtin_offsetof(settings_t, cur) + (uint32_t)i * (uint32_t)PATCH_V4_SIZE, PATCH_V4_SIZE);
+        if (ver <= 3) set.cur.lowcut = 2;        /* (v0.6-0.9's: LOW CUT one setting for every patch now: 90 Hz once) */
+        if (ver == 2) {                          /* (v0.3-0.5's: DRIVE gone, its two bytes CHORUS's now: off, JUNO I; COMP TYPE
+                                                  * a mode now: GLUE) */
+            set.cur.drive = 0; set.cur.drvtype = CH_JUNO1; set.cur.cmptype = CM_GLUE;
+            for (int i = 0; i < NSAVED; i++) { set.saved[i].drive = 0; set.saved[i].drvtype = CH_JUNO1; set.saved[i].cmptype = CM_GLUE; }
+        }
         set.ver = SET_VER;
         store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
     }
     else if (magic == SET_MAGIC && ver == 1 && n == (int)(__builtin_offsetof(settings_t, cur) + (1 + NSAVED) * PATCH_V1_SIZE)) {
-        /* v0.1-0.2's: each patch 16 bytes shorter (the effects' characters new at its end), the FILTER ENV new in three
+        /* v0.1-0.2's: each patch 32 bytes shorter (the effects' characters, then v1.1's cables new at its end), the FILTER ENV new in three
          * spare bytes (zero): brought forward, every saved patch kept, each sounding as it did */
         static Patch old;
         memset(&set, 0, sizeof set);
@@ -490,7 +489,7 @@ static void bt_dev_text(char *s)
 static int slot_is_lane(void) { return ui.slot >= NCAB + NLFO; }
 static SeqP *slot_lane(void) { return &set.cur.q[(ui.slot - NCAB - NLFO) % NSEQ]; }
 static int slot_is_lfo(void) { return ui.slot >= NCAB && !slot_is_lane(); }
-static Cable *slot_cab(void) { return &set.cur.c[ui.slot % NCAB]; }
+static Cable *slot_cab(void) { return pcab(&set.cur, ui.slot % NCAB); }
 static LfoP *slot_lfo(void) { return &set.cur.l[(ui.slot - NCAB) % NLFO]; }
 static const uint8_t OSCS[6][2] = { { 0, 1 }, { 0, 2 }, { 0, 3 }, { 1, 2 }, { 1, 3 }, { 2, 3 } };
 static int ord_pos(const uint8_t *ord, int n, int v) { for (int i = 0; i < n; i++) if (ord[i] == v) return i; return 0; }   /* (a
@@ -529,9 +528,9 @@ static void knob_text(int pg, int k, char *s)
         if (slot_is_lane()) { text_cat(s, "SEQ "); int_text(ui.slot - NCAB - NLFO + 1, s + 4); }
         else if (slot_is_lfo()) { text_cat(s, LSHAPE_NAME[slot_lfo()->shape % NUM_LSHAPES]); }
         else if (!slot_cab()->on) text_cat(s, "OFF");
-        else text_cat(s, SRC_NAME[slot_cab()->from % NSRC]);
+        else text_cat(s, slot_cab()->from < NSRC ? SRC_NAME[slot_cab()->from] : slot_cab()->from == SRC_SEQ1 ? "SEQ 1" : "SEQ 2");
         break;
-    case K_TO: if (slot_is_lane()) dst_text(slot_lane()->lane_to % NLDST, s); else if (slot_is_lfo()) dst_text(slot_lfo()->to % NLDST, s); else if (slot_cab()->on) dst_text(slot_cab()->to % NDST, s); else text_cat(s, "-"); break;
+    case K_TO: if (slot_is_lane()) dst_text(slot_lane()->lane_to % NLDST, s); else if (slot_is_lfo()) dst_text(slot_lfo()->to % NLDST, s); else if (slot_cab()->on) dst_text(slot_cab()->to % (slot_cab()->from < NSRC ? NDST : NLDST), s); else text_cat(s, "-"); break;
     case K_AMT: int_text(slot_is_lane() ? slot_lane()->lane_amt : slot_is_lfo() ? slot_lfo()->depth : slot_cab()->amt, s); break;
     case K_LFO: int_text(ui.lfo + 1, s); break;
     case K_LSHAPE: text_cat(s, LSHAPE_NAME[v % NUM_LSHAPES]); break;
@@ -590,8 +589,8 @@ static float knob_frac(int pg, int k)
     case K_CTYPE: return (float)v / (NUM_CMODES - 1);
     case K_LOWCUT: return (float)v / (NUM_LOWCUTS - 1);
     case K_SLOT: return (float)ui.slot / (NSLOT - 1);
-    case K_FROM: return slot_is_lane() ? 1.0f : slot_is_lfo() ? (float)slot_lfo()->shape / (NUM_LSHAPES - 1) : slot_cab()->on ? (float)(slot_cab()->from + 1) / NSRC : 0.0f;
-    case K_TO: return slot_is_lane() ? (float)slot_lane()->lane_to / (NLDST - 1) : slot_is_lfo() ? (float)slot_lfo()->to / (NLDST - 1) : (float)slot_cab()->to / (NDST - 1);
+    case K_FROM: return slot_is_lane() ? 1.0f : slot_is_lfo() ? (float)slot_lfo()->shape / (NUM_LSHAPES - 1) : slot_cab()->on ? (float)(slot_cab()->from + 1) / (NSRC + NSEQ) : 0.0f;
+    case K_TO: return slot_is_lane() ? (float)slot_lane()->lane_to / (NLDST - 1) : slot_is_lfo() ? (float)slot_lfo()->to / (NLDST - 1) : (float)slot_cab()->to / ((slot_cab()->from < NSRC ? NDST : NLDST) - 1);
     case K_AMT: return (float)(slot_is_lane() ? slot_lane()->lane_amt : slot_is_lfo() ? slot_lfo()->depth : slot_cab()->amt) / 100.0f;
     case K_LFO: return (float)ui.lfo / (NLFO - 1);
     case K_LSHAPE: return (float)v / (NUM_LSHAPES - 1);
@@ -829,13 +828,22 @@ static void slot_turn(int kind, int d)
     } else {
         Cable *c = slot_cab();
         if (kind == K_FROM) {
-            int v = c->on ? c->from + 1 : 0; v = clamp(v + d, 0, NSRC);
+            int v = c->on ? c->from + 1 : 0; v = clamp(v + d, 0, NSRC + NSEQ);   /* (off, A..D, then SEQ 1, SEQ 2: a sequencer's
+                                                  * melody to anything an LFO reaches, as many places as there are cables) */
             c->on = (uint8_t)(v > 0); if (v) c->from = (uint8_t)(v - 1);
             if (c->on && !c->amt) c->amt = 40;
-        } else if (kind == K_TO) { if (c->on) c->to = (uint8_t)((c->to + d % NDST + NDST) % NDST); }
+            if (c->on && c->from < NSRC && c->to >= NDST) c->to = DST_LP;
+            if (c->on && c->from >= NSRC && c->to < DST_LP && c->to % NKINDS <= K_PM) c->to = DST_LP;
+        } else if (kind == K_TO) {
+            if (c->on) {
+                int dom = c->from < NSRC ? NDST : NLDST, v = c->to;
+                for (int g = 0, nn = d < 0 ? -d : d; g < nn; g++) do v = (v + (d > 0 ? 1 : -1) + dom) % dom; while (c->from >= NSRC && v < DST_LP && v % NKINDS <= K_PM);
+                c->to = (uint8_t)v;
+            }
+        }
         else c->amt = (uint8_t)clamp(c->amt + 2 * d, 0, 100);
     }
-    if (eng.pend_on) eng.pend.c[ui.slot % NCAB] = set.cur.c[ui.slot % NCAB], eng.pend.l[(ui.slot - NCAB + NLFO) % NLFO] = set.cur.l[(ui.slot - NCAB + NLFO) % NLFO];
+    if (eng.pend_on) *pcab(&eng.pend, ui.slot % NCAB) = *pcab(&set.cur, ui.slot % NCAB), eng.pend.l[(ui.slot - NCAB + NLFO) % NLFO] = set.cur.l[(ui.slot - NCAB + NLFO) % NLFO];
 }
 
 static void knob_turn(int k, int d)
@@ -1268,8 +1276,8 @@ static void draw_patch(int bx, int by, int bw, int bh)
     float br = 0.35f + 0.65f * (float)set.bright * 0.01f;
     int r = (bh < bw ? bh : bw) / 9;
     for (int i = 0; i < NCAB; i++) {
-        const Cable *c = &set.cur.c[i];
-        if (!c->on) continue;
+        const Cable *c = pcab_c(&set.cur, i);
+        if (!c->on || c->from >= NSRC) continue;   /* (a sequencer's cable: no oscillator to draw it from) */
         int x0, y0, x1, y1;
         node_xy(c->from % NSRC, bx, by, bw, bh, &x0, &y0);
         node_xy(c->to < DST_LP ? c->to / NKINDS : 4, bx, by, bw, bh, &x1, &y1);

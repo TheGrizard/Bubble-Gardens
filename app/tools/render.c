@@ -108,7 +108,7 @@ static void describe(const Patch *p)
         fprintf(stderr, "  %s %-6s shape %3d drive %3d oct %+d %s lvl %d%s\n", SRC_NAME[s], TYPE_NAME[q->type], q->shape, q->drive, q->octave, RATIO_NAME[q->ratio], q->level, q->level ? "" : " (hidden)");
     }
     fprintf(stderr, "  voice: %s %s a%d d%d squelch %d  low-pass %d reso %d high-pass %d  out: CHORUS %d LO-FI %d COMP %d DYN %d\n", VCA_NAME[p->vca], p->vmode == VM_PAIRS ? "PAIRS" : "ONE", p->attack, p->decay, p->squelch, p->lp, p->reso, p->hp, p->drive, p->lofi, p->comp, p->dyn);
-    for (int i = 0; i < NCAB; i++) if (p->c[i].on) { char d[16]; dst_text(p->c[i].to, d); fprintf(stderr, "  cable %s -> %s %d\n", SRC_NAME[p->c[i].from], d, p->c[i].amt); }
+    for (int i = 0; i < NCAB; i++) if (pcab_c(p, i)->on) { char d[16]; dst_text(pcab_c(p, i)->to, d); fprintf(stderr, "  cable %s -> %s %d\n", pcab_c(p, i)->from < NSRC ? SRC_NAME[pcab_c(p, i)->from] : pcab_c(p, i)->from == SRC_SEQ1 ? "SEQ 1" : "SEQ 2", d, pcab_c(p, i)->amt); }
     for (int i = 0; i < NLFO; i++) { char d[16]; dst_text(p->l[i].to, d); fprintf(stderr, "  LFO %d %s %s -> %s %d\n", i + 1, LSHAPE_NAME[p->l[i].shape], LRATE_NAME[p->l[i].rate], d, p->l[i].depth); }
     for (int q = 0; q < NSEQ; q++) { const SeqP *s = &p->q[q]; char d[16]; dst_text(s->lane_to, d);
         fprintf(stderr, "  SEQ %d -> %s+%s %s len %d %s dens %d %s range %d root %d lane -> %s %d\n", q + 1, SRC_NAME[s->to[0]], SRC_NAME[s->to[1]], GEN_NAME[s->gen], s->len, RATE_NAME[s->rate], s->density,
@@ -170,7 +170,7 @@ int main(int argc, char **argv)
         extern int engine_raw; engine_raw = 1;
         for (int t = 0; t < NUM_TYPES; t++) {
             patch_default(&pt); pt.tempo = 80; pt.activity = 50;
-            for (int i = 0; i < NCAB; i++) pt.c[i].on = 0;
+            for (int i = 0; i < NCAB; i++) pcab(&pt, i)->on = 0;
             for (int i = 0; i < NLFO; i++) pt.l[i].depth = 0;
             for (int s = 0; s < NSRC; s++) pt.s[s].level = 0;
             SrcP *a = &pt.s[0]; a->type = (uint8_t)t; a->level = 80; a->shape = 50; a->drive = 0; a->octave = 0; a->ratio = 0; a->glide = 0;

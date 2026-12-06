@@ -14,7 +14,7 @@ if grep -E "^[^ ]*app/[^ ]*: warning:" "$out/build.log"; then echo "FAIL: warnin
 make -s -C app/tools clean-render >/dev/null 2>&1 || true
 if ! make -s -C app/tools WERROR=-Werror > "$out/dsp.log" 2>&1; then cat "$out/dsp.log"; echo "FAIL: warnings in the sound engine"; fail=1; fi
 # the device's compiler is freestanding: no size_t, no memmove, no stdio. Caught here (v0.3's build failed on one)
-if grep -nE "\bsize_t\b|\bmemmove *\(|\b(printf|fprintf|sprintf|snprintf) *\(|#include <(stdio|stdlib)\.h>" app/app.c app/dsp/*.c app/dsp/*.h; then
+if grep -nE "\b(abs|labs) *\(|\bsize_t\b|\bmemmove *\(|\b(printf|fprintf|sprintf|snprintf) *\(|#include <(stdio|stdlib)\.h>" app/app.c app/dsp/*.c app/dsp/*.h; then
     echo "FAIL: the app uses something the FM-1's compiler doesn't have"; fail=1
 fi
 # the device build's own source check (fm1-base tools/build.py mmio_check): no number that looks like a hardware

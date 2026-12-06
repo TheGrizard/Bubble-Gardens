@@ -1,0 +1,18 @@
+# settings from v1.0.1 (settings version 4, saved by it: two saved patches, stopped): brought forward on power-on, each
+# patch 16 bytes longer (v1.1's four more cables: none), every patch kept, and kept on
+flash_load app/tests/v10_flash.bin
+reboot
+wait 3000
+expect setver 5
+expect nsaved 2
+expect seed 2084707835
+expect level0 75
+expect level2 74
+expect lowcut 2
+wait 3000
+reboot
+wait 3000
+expect setver 5
+expect nsaved 2
+expect seed 2084707835
+expect level0 75

@@ -13,7 +13,9 @@
 #include "seq.h"
 
 #define NSRC 4
-#define NCAB 6                           /* audio-rate cables at most (the processor's budget: each a few operations a sample) */
+#define NCAB0 6                          /* the cables a patch held before v1.1 (in its old place) */
+#define NCAB 10                          /* cables at most (the processor's budget: each a few operations a sample; v1.1: ten,
+                                          * the last four at the patch's end; a sequencer's cable is the control rate's) */
 #define NLFO 6                           /* control-rate LFOs (cheap: a few operations each, 1378 times a second) */
 #define NSEQ 2
 extern const char *const SRC_NAME[NSRC];
@@ -58,7 +60,17 @@ extern const char *const KIND_NAME[NKINDS];
 #define DST_FDECAY (DST_DECAY + 1)
 #define DST_ATTACK (DST_FDECAY + 1)       /* (v1.1: the ENVELOPE's ATTACK, the FILTER ENV's) */
 #define DST_FATTACK (DST_ATTACK + 1)
-#define NLDST (DST_FATTACK + 1)           /* an LFO's or a lane's 35 */
+#define DST_SQUELCH (DST_FATTACK + 1)     /* (v1.1, the owner's: more: the FILTER ENV's depth, the CHORUS's and LO-FI's
+                                          * amounts, the frequency SHIFT, WIDTH, TANGLE, each sequencer's GATE length and
+                                          * how BUSY it is) */
+#define DST_CHORUS (DST_SQUELCH + 1)
+#define DST_LOFI (DST_CHORUS + 1)
+#define DST_SHIFT (DST_LOFI + 1)
+#define DST_WIDTH (DST_SHIFT + 1)
+#define DST_TANGLE (DST_WIDTH + 1)
+#define DST_GATE1 (DST_TANGLE + 1)
+#define DST_BUSY1 (DST_GATE1 + NSEQ)
+#define NLDST (DST_BUSY1 + NSEQ)          /* an LFO's or a lane's 45 */
 
 enum { V_ENV, V_GATE, V_DRONE, V_LEGATO, NUM_VCA };
 enum { VM_ONE, VM_PAIRS, NUM_VMODES };
@@ -130,7 +142,7 @@ typedef struct {
                                           * note's pitch opens the low-pass: 50 half an octave an octave, as before) (spare
                                           * bytes before settings version 2: brought forward in settings_load) */
     SrcP s[NSRC];
-    Cable c[NCAB];
+    Cable c[NCAB0];
     LfoP l[NLFO];
     SeqP q[NSEQ];
     /* settings version 2 on (v0.3): */
@@ -145,8 +157,10 @@ typedef struct {
                                           * swelling, every note a little different) and how much velocity colours the
                                           * timbre; 0 as before v0.7 */
     uint8_t reserve[2];                  /* (room for what comes later: zero) */
+    Cable cx[NCAB - NCAB0];              /* (v1.1: cables 7 to 10; 0 before) */
 } Patch;
-#define PATCH_V1_SIZE (sizeof(Patch) - 16)   /* a patch as v0.1-0.2 saved it: all of this but the last 16 bytes */
+#define PATCH_V4_SIZE (sizeof(Patch) - 4 * (NCAB - NCAB0))   /* a patch as v0.3-1.0 saved it: all but the last cables */
+#define PATCH_V1_SIZE (PATCH_V4_SIZE - 16)   /* a patch as v0.1-0.2 saved it: all of this but the last 16 bytes */
 
 #define NUM_LOWCUTS 6
 extern const char *const LOWCUT_NAME[NUM_LOWCUTS];
@@ -164,6 +178,9 @@ void patch_roll_fx(Patch *p, uint32_t seed);                /* FX held + REC: ne
 void patch_type_changed(Patch *p, int src);                 /* EDIT's TYPE turned: its variant dealt to suit */
 void patch_name(uint32_t seed, char *out);                  /* two words: VELVET SPORE */
 int patch_ncables(const Patch *p);                          /* cables in use */
-void dst_text(int dst, char *out);                          /* "B PITCH", "C PAN" */
+void dst_text(int dst, char *out);
+static inline Cable *pcab(Patch *p, int i) { return i < NCAB0 ? &p->c[i] : &p->cx[i - NCAB0]; }
+static inline const Cable *pcab_c(const Patch *p, int i) { return i < NCAB0 ? &p->c[i] : &p->cx[i - NCAB0]; }
+#define SRC_SEQ1 NSRC                    /* a cable FROM a sequencer (its melody, as SEQ 1 / SEQ 2: v1.1), to any LFO's TO */                          /* "B PITCH", "C PAN" */
 
 #endif
