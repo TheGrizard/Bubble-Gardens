@@ -29,7 +29,7 @@ static Engine eng PLAT_POOL;
 
 /* ------------------------------------------------------------------ settings */
 #define SET_MAGIC 0x42474731u            /* "BGG1" */
-#define SET_VER 3                        /* the settings' version: each update that adds to them moves this on, and
+#define SET_VER 4                        /* the settings' version: each update that adds to them moves this on, and
                                           * settings_load brings an older one's forward (nothing saved is ever lost) */
 #define NSAVED 16
 typedef struct {
@@ -93,12 +93,20 @@ static void settings_load(void)
     uint32_t magic = n >= 4 ? *(const uint32_t *)raw : 0;
     int ver = n >= 5 ? raw[4] : 0;
     if (magic == SET_MAGIC && ver == SET_VER && n == (int)sizeof set) memcpy(&set, raw, sizeof set);
+    else if (magic == SET_MAGIC && ver == 3 && n == (int)sizeof set) {
+        /* v0.6-0.9's: the same layout; LOW CUT one setting for every patch now, kept through REC: set to 90 Hz once */
+        memcpy(&set, raw, sizeof set);
+        set.cur.lowcut = 2;
+        set.ver = SET_VER;
+        store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
+    }
     else if (magic == SET_MAGIC && ver == 2 && n == (int)sizeof set) {
         /* v0.3-0.5's: the same layout; DRIVE gone (its two bytes CHORUS's now: off, JUNO I) and COMP TYPE a mode now
          * (GLUE): every patch kept */
         memcpy(&set, raw, sizeof set);
         set.cur.drive = 0; set.cur.drvtype = CH_JUNO1; set.cur.cmptype = CM_GLUE;
         for (int i = 0; i < NSAVED; i++) { set.saved[i].drive = 0; set.saved[i].drvtype = CH_JUNO1; set.saved[i].cmptype = CM_GLUE; }
+        set.cur.lowcut = 2;                      /* (and v0.9's LOW CUT, 90 Hz) */
         set.ver = SET_VER;
         store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
     }
@@ -112,7 +120,7 @@ static void settings_load(void)
             memset(&old, 0, sizeof old);
             memcpy(&old, raw + __builtin_offsetof(settings_t, cur) + (uint32_t)i * (uint32_t)PATCH_V1_SIZE, PATCH_V1_SIZE);
             patch_bring(&old);
-            if (i == 0) { old.activity = 0; old.evolve = 0; old.drift = 10; set.cur = old; }   /* (the patch playing: v0.3's
+            if (i == 0) { old.activity = 0; old.evolve = 0; old.drift = 10; old.lowcut = 2; set.cur = old; }   /* (the patch playing: v0.3's
                                                   * start, sparse, steady, a little drift; the saved ones keep theirs) */
             else set.saved[i - 1] = old;
         }
@@ -667,8 +675,11 @@ static void after_switch(int kind, int slot)
 
 /* REC, a saved patch, history: while it plays, waiting for the two-bar line (the time going on unbroken, the tempo as
  * it is); stopped, at once */
-static void patch_queue(const Patch *np, int kind, int slot)
+static void patch_queue(const Patch *np_in, int kind, int slot)
 {
+    static Patch keep; keep = *np_in; keep.lowcut = eng.pend_on ? eng.pend.lowcut : set.cur.lowcut;   /* (LOW CUT one setting for all: never changed by a
+                                                  * REC, a load or the history, the owner's: the kick's room kept) */
+    const Patch *np = &keep;
     if (set.playing) {
         eng.pend_on = 0; __asm__ volatile("" ::: "memory");
         eng.pend = *np; eng.pend_carry = kind == PEND_REC; eng.pend_at = next_switch();
@@ -1587,6 +1598,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "shift")) *got = set.cur.shift;
     else if (!strcmp(what, "shmix")) *got = set.cur.shmix;
     else if (!strcmp(what, "dyn")) *got = set.cur.dyn;
+    else if (!strcmp(what, "lowcut")) *got = set.cur.lowcut;
     else if (!strcmp(what, "ltrig0")) *got = set.cur.ltrig[0];
     else if (!strcmp(what, "lrate0")) *got = set.cur.l[0].rate;
     else if (!strcmp(what, "rate0")) *got = set.cur.q[0].rate;

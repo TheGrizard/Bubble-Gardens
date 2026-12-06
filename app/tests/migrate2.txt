@@ -3,7 +3,7 @@
 flash_load app/tests/v05_flash.bin
 reboot
 wait 3000
-expect setver 3
+expect setver 4
 expect nsaved 2
 expect seed 405894084
 expect level0 64
@@ -13,6 +13,6 @@ expect cmptype 0
 wait 3000
 reboot
 wait 3000
-expect setver 3
+expect setver 4
 expect nsaved 2
 expect seed 405894084

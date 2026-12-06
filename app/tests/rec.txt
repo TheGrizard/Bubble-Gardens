@@ -6,6 +6,14 @@ wav rec.wav
 wait 3000
 expect hist 0
 expect tempo 100
+# LOW CUT: 90 Hz to start, and one setting for all: a REC never changes it
+expect lowcut 2
+tap ENV
+tap ENV
+wait 200
+expect page 10
+turn K4 1
+expect lowcut 3
 tap REC
 wait 300
 expect pend 1
@@ -14,6 +22,7 @@ wait 6000
 expect pend 0
 shot rec.png
 expect tempo 100
+expect lowcut 3
 # the two sequencers on lengths of their own (polymeters)
 expect seqlen0 >2
 # held: new sequencers, the instrument kept

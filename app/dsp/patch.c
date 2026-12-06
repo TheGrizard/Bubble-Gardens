@@ -512,7 +512,6 @@ static void swamp_instrument(Patch *p, Rng *r, int dy, int bass)
             if (rng_chance(r, 0.5f)) { set_src(q, T_SINE, rr(r, 10, 40), 0, 0, 1, 0); q->ratio = 1; }   /* (a hidden tine) */
             else set_src(q, T_FOLD, rr(r, 10, 30), 0, rr(r, 30, 42), 1, 0);                              /* (a soft pad an octave up) */
         }
-        p->lowcut = 2;
         deal_cables(p, r);
         deal_lfos(p, r, 1);
         return;
@@ -525,12 +524,10 @@ static void swamp_instrument(Patch *p, Rng *r, int dy, int bass)
         set_src(&p->s[l], mt, mt == T_ANALOG ? rr(r, 25, 50) : rr(r, 20, 60), rr(r, 0, 10), rr(r, 64, 78), 1, rr(r, 0, 10));
         set_src(&p->s[m], mt, mt == T_ANALOG ? rr(r, 25, 50) : rr(r, 20, 60), rr(r, 0, 10), rr(r, 54, 66), 0, p->s[l].glide);
         p->s[k].var = (uint8_t)(rng_chance(r, 0.5f) ? 0 : 1); p->s[bs].var = p->s[k].var;   /* (FM: the e-piano's 1:1 or 2:1) */
-        p->lowcut = 3;
     } else {
         set_src(&p->s[k], T_KEYS, rr(r, 25, 55), rr(r, 0, 8), rr(r, 50, 60), 0, 0); p->s[k].var = (uint8_t)rng_int(r, 8);
         set_src(&p->s[bs], T_SUB, rr(r, 40, 80), rr(r, 0, 10), rr(r, 52, 64), 0, 0);   /* (a SUB sounds an octave under its note
                                                   * already: C2-B2, over LOW CUT's 90) */
-        p->lowcut = 2;                           /* (90 Hz: room for the bass; the kick's dip, LINK, does the rest) */
         set_src(&p->s[l], T_ANALOG, rr(r, 0, 20), rr(r, 0, 15), rr(r, 84, 96), 1, rr(r, 10, 22));
         SrcP *q = &p->s[m];
         if (rng_chance(r, 0.5f)) { set_src(q, T_SINE, rr(r, 10, 40), 0, 0, 2, 0); q->ratio = 1; }
@@ -617,7 +614,6 @@ static void bloom_instrument(Patch *p, Rng *r, int stab)
     p->hp = 0;
     if (p->lofi) { p->lofi = (uint8_t)(p->lofi > 20 ? 20 : p->lofi); p->lofitype = 0; }
     for (int s = 0; s < NSRC; s++) p->s[s].drive = 0;
-    p->lowcut = 0;                               /* (20 Hz: the bass's depth, all of it) */
     deal_cables(p, r); clean_cables(p);
     deal_lfos(p, r, 1);
 }
@@ -690,7 +686,6 @@ static void fizz_instrument(Patch *p, Rng *r)
     if (p->lofi) { p->lofi = (uint8_t)(p->lofi > 20 ? 20 : p->lofi); p->lofitype = 0; }   /* (LO-FI: a little tape (TYPE all
                                                   * the way left), never the digital crush's grit) */
     for (int s = 0; s < NSRC; s++) p->s[s].drive = 0;   /* (no oscillator overdriven: clean, the owner's) */
-    p->lowcut = 0;                               /* (20 Hz: the bass's depth, all of it: the owner's) */
     deal_cables(p, r); clean_cables(p);
     deal_lfos(p, r, 1);
 }
@@ -705,7 +700,7 @@ void patch_roll(Patch *p, uint32_t seed, int all)
     deal_instrument(p, &r);
     deal_patterns(p, &r);
     deal_fx(p, &r);
-    p->lowcut = 3;                               /* (LOW CUT 120 Hz, as it starts: SWAMP's bass sets its own) */
+    /* (LOW CUT never dealt: the owner's, one setting for every patch, kept through REC and loads; 90 Hz to start) */
     if (p->pers == PERS_SWAMP) { int dy = rng_chance(&r, 0.5f), bass = rng_chance(&r, 0.65f); swamp_seqs(p, &r, dy, bass); swamp_instrument(p, &r, dy, bass); }
     if (p->pers == PERS_BLOOM) { int st = rng_chance(&r, 0.6f); bloom_seqs(p, &r, st); bloom_instrument(p, &r, st); }
     if (p->pers == PERS_FIZZ) { fizz_seqs(p, &r); fizz_instrument(p, &r); }
@@ -769,7 +764,7 @@ void patch_default(Patch *p)
     memset(p, 0, sizeof *p);
     p->mood = 50; p->activity = 0; p->evolve = 0; p->drift = 10;   /* (MOOD at 12: the patch as set; sparse; steady; a little drift) */
     p->link = 50; p->tangle = 60; p->flow = 50; p->chaos = 10;
-    p->tempo = 100 - 40; p->pers = PERS_FIZZ; p->lowcut = 3; p->width = 70;
+    p->tempo = 100 - 40; p->pers = PERS_FIZZ; p->lowcut = 2; p->width = 70;
     patch_roll(p, 0xB0BB1E5u, 1);
     p->key = 9; p->scale = 0;                /* (A minor: Expectation Reality's own first key) */
 }

@@ -121,6 +121,9 @@ effects) shared by all four oscillators: one voice.
   `RATE_TICKS` now uint16). Voicing RANDOM (each note to one heard oscillator). Black keys: the engine's PU_ effects
   while held (`PK[]` in keys_input), randomisers on HOME + black. Cost (callgrind, FIZZ 31 all four the type):
   ANALOG 92, REESE 92, BOWED 102, CZ 92, WAVETABLE 94, KEYS 124 M/s; the shifter +17 M/s on the FX core.
+- v0.8: FIZZ and BLOOM deal VOICES half ONE, half PAIRS (own dice). v0.9 (the owner's): LOW CUT one setting for
+  every patch: never dealt, `patch_queue` keeps the current one through REC, loads and history; 90 Hz to start;
+  settings v4 (v3's layout, LOW CUT set to 90 once; older versions too).
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,
   cutoff) in Expectation Reality's groups; HOME + the bottom four white keys mute A-D.
 - Expectation Reality: LISTEN CH 10 (its kick 36/35 ducks, its snare 38/40 rolls the next note); NOTES OUT on three
