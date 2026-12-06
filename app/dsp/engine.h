@@ -148,7 +148,7 @@ struct Engine {
                                                   * made up) */   /* the filters' resonance and their fading in and out, shared */
     float l_lp, l_hp, l_reso, rnd_lp, l_dec, l_fdec, l_att, l_fatt, l_sq, l_width, l_tangle, l_gate[NSEQ], l_act[NSEQ];
     float fxa[6]; volatile float fx_add[5], l_shift;   /* (fx_add: CHORUS, LO-FI, COMP, SHIFT MIX, LO-FI TYPE) */
-    float l_swing, l_rate[NSEQ], l_acc[NSEQ], l_vx, l_vy; uint32_t tk_now; uint8_t cur_q; float aix_s[NSRC];   /* (the LFOs' on SWING, the RATEs, the ACCENTS) */
+    float l_swing, l_rate[NSEQ], l_acc[NSEQ], l_vx, l_vy; uint32_t tk_now; uint8_t cur_q; float aix_s[NSRC], cfol[NCAB];   /* (the LFOs' on SWING, the RATEs, the ACCENTS) */
     int pu_auto, pu_eff, brk_beat; float brk_left;   /* BREAKS: an effect thrown in by itself; pu_eff the one in play */
       /* (the LFOs' on the CHORUS's and LO-FI's amounts and the SHIFT's Hz;
                                                   * gathered in fxa, handed to the FX core once whole) */

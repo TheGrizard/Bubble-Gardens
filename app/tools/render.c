@@ -100,6 +100,11 @@ static void apply_env(Patch *p)
         char k[8]; snprintf(k, sizeof k, "LFO%d", i);
         int a, b, c, d; if (getenv(k) && sscanf(getenv(k), "%d,%d,%d,%d", &a, &b, &c, &d) == 4) { p->l[i].shape = (uint8_t)a; p->l[i].rate = (uint8_t)b; p->l[i].to = (uint8_t)c; p->l[i].depth = (uint8_t)d; }
     }
+    if (getenv("NOCAB")) for (int i = 0; i < NCAB; i++) pcab(p, i)->on = 0;   /* (NOCAB=1: every cable off, CABn= to set some) */
+    for (int i = 0; i < NCAB; i++) {             /* (CABn=from,to,amount: a cable set by hand) */
+        char k[8]; snprintf(k, sizeof k, "CAB%d", i);
+        int a, b, c; if (getenv(k) && sscanf(getenv(k), "%d,%d,%d", &a, &b, &c) == 3) { Cable *cb = pcab(p, i); cb->on = 1; cb->from = (uint8_t)a; cb->to = (uint8_t)b; cb->amt = (uint8_t)c; }
+    }
 }
 
 static void describe(const Patch *p)

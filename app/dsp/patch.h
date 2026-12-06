@@ -89,6 +89,14 @@ extern const char *const KIND_NAME[NKINDS];
                                           * below, C D above) */
 #define DST_VECY (DST_VECX + 1)
 #define NLDST (DST_VECY + 1)              /* an LFO's or a lane's 55 */
+/* (v1.2) a cable's two more inputs on each oscillator, numbered after all the LFOs' (so no saved patch changes): EXCITE
+ * (the source's sound playing the oscillator's body: a STRING or BOWED's line, a PING or MODAL's resonances, SCANNED's
+ * masses, NOISE's resonance, VOICE's formants; elsewhere a gentle push of its phase) and FOLLOW (its level following the
+ * source's loudness, a vocoder's or a sidechain's) */
+#define DST_EXC NLDST
+#define DST_FOL (DST_EXC + NSRC)
+#define NCDST (DST_FOL + NSRC)
+static inline int cab_to_ok(int from, int to) { return from < NSRC ? (to < NDST || (to >= DST_EXC && to < NCDST)) : to < NLDST; }
 
 enum { V_ENV, V_GATE, V_DRONE, V_LEGATO, NUM_VCA };
 enum { VM_ONE, VM_PAIRS, NUM_VMODES };

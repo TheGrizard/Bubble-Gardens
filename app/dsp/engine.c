@@ -935,11 +935,18 @@ static void control_voice(Engine *e)
 
 /* ------------------------------------------------------------------ a block: the patch, a sample at a time */
 static inline float blep_(float t, float dt) { return blep(t, dt); }
+#define CK_EXCITE 10                     /* (a cable's EXCITE and FOLLOW inputs, beside the K_ kinds) */
+#define CK_FOLLOW 11
 
 /* one oscillator's next sample. fmv: its FM inputs' sum; po: its PM (in cycles); shp: SHAPE now */
-static inline float osc_tick(Src *S, const SrcP *sp, float inc, float fmv, float po, float shp, float env)
+static inline float osc_tick(Src *S, const SrcP *sp, float inc, float fmv, float po, float shp, float env, float exc)
 {
     float x;
+    if (exc != 0.0f) switch (sp->type) {         /* EXCITE (a cable's): the types with a body played by it below; the rest
+                                                  * pushed in the phase, gently */
+        case T_STRING: case T_BOWED: case T_PING: case T_MODAL: case T_SCANNED: case T_NOISE: case T_VOICE: break;
+        default: po += exc * 0.15f; break;
+    }
     switch (sp->type) {
     case T_ANALOG: {                             /* a saw turning into a pulse, its width moving */
         float ic = inc * clampf(1.0f + fmv, 0.05f, 4.0f);
@@ -990,7 +997,7 @@ static inline float osc_tick(Src *S, const SrcP *sp, float inc, float fmv, float
     }
     case T_NOISE: {                              /* noise rung through a resonance at the note */
         float fo = clampf(2.0f * PI_F * inc * clampf(1.0f + fmv + po, 0.1f, 4.0f), 0.002f, 0.9f), qd = 1.6f - 1.58f * shp;
-        float w = noise_bi(&S->noise);
+        float w = noise_bi(&S->noise) + exc;
         S->r1lp += fo * S->r1bp; float hp = w - S->r1lp - qd * S->r1bp; S->r1bp += fo * hp;
         x = S->r1bp * (0.25f + 0.9f * qd) * 1.6f;
         break;
@@ -1005,7 +1012,7 @@ static inline float osc_tick(Src *S, const SrcP *sp, float inc, float fmv, float
         int r1 = r0 - 1; if (r1 < 0) r1 += KS_MAX;
         float a = from16(S->ks[r0]), b = from16(S->ks[r1]), y = a + (b - a) * fr;
         S->ks_lp += (0.35f + 0.6f * shp) * (y - S->ks_lp);
-        S->ks[S->ks_pos] = to16(S->ks_lp * (0.9935f + 0.0062f * shp));
+        S->ks[S->ks_pos] = to16(S->ks_lp * (0.9935f + 0.0062f * shp) + exc * 0.25f);
         if (++S->ks_pos >= KS_MAX) S->ks_pos = 0;
         x = y * 1.4f;
         break;
@@ -1022,7 +1029,7 @@ static inline float osc_tick(Src *S, const SrcP *sp, float inc, float fmv, float
         int r1 = r0 - 1; if (r1 < 0) r1 += KS_MAX;
         float a = from16(S->ks[r0]), b = from16(S->ks[r1]), y = a + (b - a) * fr;
         S->bw += (0.06f + 0.3f * shp) * (noise_bi(&S->noise) - S->bw);
-        float ex = S->bw * (0.06f + 0.16f * shp) * (1.0f - fm_minf(1.0f, y * y));
+        float ex = S->bw * (0.06f + 0.16f * shp) * (1.0f - fm_minf(1.0f, y * y)) + exc * 0.2f;
         S->ks_lp += (0.3f + 0.5f * shp) * (y - S->ks_lp);
         S->ks[S->ks_pos] = to16(clampf(S->ks_lp * 0.996f + ex, -1.5f, 1.5f));
         if (++S->ks_pos >= KS_MAX) S->ks_pos = 0;
@@ -1060,6 +1067,7 @@ static inline float osc_tick(Src *S, const SrcP *sp, float inc, float fmv, float
     case T_SCANNED: {                            /* SCANNED: the ring of masses read round as the wave (a block's movement
                                                   * glided across it), its edges softened higher up */
         S->ph += inc * clampf(1.0f + fmv, 0.05f, 4.0f); if (S->ph >= 1.0f) S->ph -= 1.0f;
+        S->sc_in += exc;
         float ph = S->ph + po; ph -= fm_floorf(ph);
         float fi = ph * 16.0f; int i0 = (int)fi; float t = fi - (float)i0; i0 &= 15; int i1 = (i0 + 1) & 15;
         float u = S->sc_t; S->sc_t = fm_minf(1.0f, S->sc_t + 1.0f / (float)BLK);
@@ -1080,7 +1088,8 @@ static inline float osc_tick(Src *S, const SrcP *sp, float inc, float fmv, float
             float fo = fb * S->md_r[k];
             if (fo > 0.9f) continue;             /* (above the top: silent, never aliased) */
             float qd = qd0 * (1.0f + 0.9f * (float)k);
-            S->md_lp[k] += fo * S->md_bp[k]; float hp = in * 0.028f * MA[k] / fo - S->md_lp[k] - qd * S->md_bp[k]; S->md_bp[k] += fo * hp;
+            S->md_lp[k] += fo * S->md_bp[k]; float hp = (in * 0.028f / fo + exc * qd) * MA[k] - S->md_lp[k] - qd * S->md_bp[k]; S->md_bp[k] += fo * hp;
+            if (!(fm_fabsf(S->md_bp[k]) < 8.0f)) { S->md_bp[k] = S->md_lp[k] = 0.0f; }
             sum += S->md_bp[k];
         }
         x = sum * 0.6f;
@@ -1145,7 +1154,8 @@ static inline float osc_tick(Src *S, const SrcP *sp, float inc, float fmv, float
         float fo = clampf(2.0f * PI_F * inc * clampf(1.0f + (fmv + po) * 0.6f, 0.2f, 3.0f), 0.002f, 0.9f), qd = 0.12f - 0.115f * shp;
         float in = 0;
         if (S->exc > 0.0f) { if (S->hold <= 0.0f) S->hold = S->exc; S->hcnt += 1.0f / 32.0f; in = S->hold * 0.5f / fo * 0.056f * sine_c(S->hcnt * 0.5f); if (S->hcnt >= 1.0f) { S->exc = 0; S->hold = 0; S->hcnt = 0; } }
-        S->r1lp += fo * S->r1bp; float hp = in - S->r1lp - qd * S->r1bp; S->r1bp += fo * hp;
+        S->r1lp += fo * S->r1bp; float hp = in + exc * qd - S->r1lp - qd * S->r1bp; S->r1bp += fo * hp;
+        if (!(fm_fabsf(S->r1bp) < 8.0f)) { S->r1bp = S->r1lp = 0.0f; }   /* (an EXCITE loop never runs away) */
         x = S->r1bp;
         break;
     }
@@ -1166,7 +1176,7 @@ static inline float osc_tick(Src *S, const SrcP *sp, float inc, float fmv, float
         float ic = inc * clampf(1.0f + (fmv + po) * 0.3f, 0.2f, 3.0f);
         S->ph += ic; if (S->ph >= 1.0f) S->ph -= 1.0f;
         float q2 = S->ph - 0.3f; if (q2 < 0) q2 += 1.0f;
-        float pul = (S->ph < 0.3f ? 1.0f : -0.43f) + blep_(S->ph, ic) - 0.715f * blep_(q2, ic);
+        float pul = (S->ph < 0.3f ? 1.0f : -0.43f) + blep_(S->ph, ic) - 0.715f * blep_(q2, ic) + exc * 0.7f;
         float v = clamp01(shp + (fmv + po) * 0.25f) * 4.0f; int vi = (int)v; if (vi > 3) vi = 3; float vf = v - (float)vi;
         static const float F1[5] = { 800, 400, 300, 450, 330 }, F2[5] = { 1150, 2000, 2300, 800, 1000 };   /* a e i o u */
         float k1 = 2.0f * PI_F * (F1[vi] + (F1[vi + 1] - F1[vi]) * vf) / SR, k2 = 2.0f * PI_F * (F2[vi] + (F2[vi + 1] - F2[vi]) * vf) / SR;
@@ -1214,7 +1224,7 @@ void engine_block_patch(Engine *e)
     /* TANGLE: the cables' depth (0 none, 50 as dealt, 100 twice) */
     float T = (float)p->tangle * 0.01f, tg = (T < 0.5f ? T * 2.0f : 1.0f + (T - 0.5f) * 2.0f) * clampf(1.0f + e->l_tangle, 0.0f, 2.5f);
     /* the cables in use this block: from, to (an oscillator and its input, or a cutoff), the amount gliding across it */
-    int cf[NCAB], ct[NCAB], ck[NCAB], nc = 0; float ca[NCAB], cd[NCAB];
+    int cf[NCAB], ct[NCAB], ck[NCAB], ci[NCAB], nc = 0; float ca[NCAB], cd[NCAB];
     for (int i = 0; i < NCAB; i++) {
         const Cable *c = pcab_c(p, i);
         if (c->from >= NSRC) { e->cab_lvl[i] = c->on ? (float)c->amt * 0.01f : 0.0f; continue; }   /* (a sequencer's: above, at the
@@ -1226,12 +1236,14 @@ void engine_block_patch(Engine *e)
             float v = drift_step(&e->cw[i], &e->rng, (float)n / SR * (1.0f + 3.0f * Dh));
             want *= clampf(1.0f + v * (T * 0.8f + Dh * 0.9f), 0.0f, 2.5f);
         }
-        if (c->on && c->to < DST_LP && c->from == c->to / NKINDS) want = fm_minf(want, 0.9f);   /* (into itself: feedback, held in) */
+        if (c->on && ((c->to < DST_LP && c->from == c->to / NKINDS) || (c->to >= DST_EXC && c->to < NCDST && c->from == (c->to - DST_EXC) % NSRC))) want = fm_minf(want, 0.9f);   /* (into itself: feedback, held in) */
         float a0 = e->cab_lvl[i];
         e->cab_lvl[i] = want;
         if (want <= 0.0f && a0 <= 0.0f) continue;
         cf[nc] = c->from; ct[nc] = c->to < DST_LP ? c->to / NKINDS : c->to; ck[nc] = c->to < DST_LP ? c->to % NKINDS : -1;
-        ca[nc] = a0; cd[nc] = (want - a0) / (float)n; nc++;
+        if (c->to >= DST_EXC && c->to < DST_FOL) { ct[nc] = c->to - DST_EXC; ck[nc] = CK_EXCITE; }
+        else if (c->to >= DST_FOL && c->to < NCDST) { ct[nc] = c->to - DST_FOL; ck[nc] = CK_FOLLOW; }
+        ci[nc] = i; ca[nc] = a0; cd[nc] = (want - a0) / (float)n; nc++;
     }
     /* VOICES: ONE, every oscillator through the one voice; PAIRS, each sequencer's two through their own (an oscillator
      * neither plays, the first's; one both play, the first's) */
@@ -1290,7 +1302,7 @@ void engine_block_patch(Engine *e)
                 else if (V->fstage == 2) { V->fenv *= V->acc ? e->fdec_k * e->fdec_k : e->fdec_k;   /* (accented: twice as quick) */ if (V->fenv < 1e-5f) { V->fenv = 0; V->fstage = 0; } }
             }
             /* the cables: each oscillator's inputs from the others' last sample (and the cutoffs') */
-            float fmv[NSRC] = { 0, 0, 0, 0 }, pmv[NSRC] = { 0, 0, 0, 0 }, sh[NSRC] = { 0, 0, 0, 0 }, am[NSRC] = { 1, 1, 1, 1 }, lpm = 0, hpm = 0;
+            float fmv[NSRC] = { 0, 0, 0, 0 }, pmv[NSRC] = { 0, 0, 0, 0 }, sh[NSRC] = { 0, 0, 0, 0 }, am[NSRC] = { 1, 1, 1, 1 }, ex[NSRC] = { 0, 0, 0, 0 }, lpm = 0, hpm = 0;
             int sy[NSRC] = { 0, 0, 0, 0 };
             if (al) for (int c = 0; c < NSRC; c++) {   /* ALGORITHM: each carrier's phase pushed by its modulators (a DX's) */
                 uint8_t mm = ALGO_MODS[al][c];
@@ -1304,6 +1316,12 @@ void engine_block_patch(Engine *e)
                 case K_SHAPE: sh[ct[c]] += a * 0.5f * x; break;
                 case K_RING: { float aa = a > 1.0f ? 1.0f : a; am[ct[c]] *= 1.0f + aa * (x - 1.0f); break; }
                 case K_SYNC: if (x > 0.0f && F->last2 <= 0.0f && a > 0.05f) sy[ct[c]] = 1; break;
+                case CK_EXCITE: ex[ct[c]] += clampf(a * x, -1.5f, 1.5f); break;
+                case CK_FOLLOW: {                /* (the source's loudness followed: quick up, ~60 ms down) */
+                    float f = fm_fabsf(x), *fe = &e->cfol[ci[c]];
+                    *fe += (f - *fe) * (f > *fe ? 0.02f : 0.0004f);
+                    float aa = a > 1.0f ? 1.0f : a; am[ct[c]] *= 1.0f - aa + aa * clamp01(*fe * 2.5f); break;
+                }
                 default: if (ct[c] == DST_LP) lpm += a * 1.5f * x; else hpm += a * 1.5f * x; break;   /* (a cutoff, at audio rate) */
                 }
             }
@@ -1312,7 +1330,7 @@ void engine_block_patch(Engine *e)
             for (int s = 0; s < NSRC; s++) {
                 Src *S = &e->S[s]; const SrcP *sp = &p->s[s]; const int gv = e->grp[s];
                 if (sy[s]) { S->ph = 0; S->ph2 = 0; if (sp->type == T_PING) S->exc = 0.5f; else if (sp->type == T_BUBBLE) S->sw = 1.0f; }
-                float x = osc_tick(S, sp, S->inc, fmv[s], pmv[s] * 0.5f, clamp01(S->shp + sh[s]), e->V[gv].env) * am[s];
+                float x = osc_tick(S, sp, S->inc, fmv[s], pmv[s] * 0.5f, clamp01(S->shp + sh[s]), e->V[gv].env, ex[s]) * am[s];
                 if (sy[s]) S->syd = S->last - x;   /* (a SYNC cable's reset: the jump eased over a few samples, not a raw edge) */
                 if (S->syd != 0.0f) { x += S->syd; S->syd *= 0.55f; if (fm_fabsf(S->syd) < 1e-5f) S->syd = 0.0f; }
                 {   float ax = fm_fabsf(x);      /* (a tangled loop kept in bounds: past 1, softly to at most 1.5) */

@@ -79,6 +79,8 @@ void dst_text(int dst, char *out)
     else if (dst == DST_SWING) b = "SWING";
     else if (dst >= DST_RATE1 && dst < DST_ACC1) b = dst == DST_RATE1 ? "RATE 1" : "RATE 2";
     else if (dst >= DST_ACC1 && dst < DST_VECX) b = dst == DST_ACC1 ? "ACCENT 1" : "ACCENT 2";
+    else if (dst >= DST_EXC && dst < DST_FOL) { a = SRC_NAME[dst - DST_EXC]; b = "EXCITE"; }
+    else if (dst >= DST_FOL && dst < NCDST) { a = SRC_NAME[dst - DST_FOL]; b = "FOLLOW"; }
     else if (dst == DST_VECX) b = "VECTOR X";
     else if (dst == DST_VECY) b = "VECTOR Y";
     else { a = SRC_NAME[(dst - DST_LEVEL) % NSRC]; b = "LEVEL"; }
@@ -897,7 +899,7 @@ int patch_ok(const Patch *p)
     }
     for (int i = 0; i < NCAB; i++) { const Cable *c = pcab_c(p, i);   /* (from an oscillator, to its inputs or the cutoffs; from a
                                                   * sequencer, to anything an LFO can) */
-        if (c->on > 1 || c->from >= NSRC + NSEQ || c->to >= (c->from < NSRC ? NDST : NLDST) || c->amt > 100) return 0; }
+        if (c->on > 1 || c->from >= NSRC + NSEQ || !cab_to_ok(c->from, c->to) || c->amt > 100) return 0; }
     for (int i = 0; i < NLFO; i++) if (p->ltrig[i] >= NUM_LTRIG) return 0;
     if (p->dyn > 100 || p->brk > 100 || p->algo >= NUM_ALGOS) return 0;
     for (int i = 0; i < NLFO; i++) if (p->l[i].shape >= NUM_LSHAPES || p->l[i].rate >= NUM_LRATES || p->l[i].to >= NLDST || p->l[i].depth > 100) return 0;
