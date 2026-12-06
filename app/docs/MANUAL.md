@@ -556,7 +556,8 @@ depth is held back so it can't run away. **TANGLE** (MOTION, below) scales every
 their depths wander, tangling and untangling by themselves.
 
 **An LFO's destinations** (TO): any oscillator's **SHAPE**, **RING** or **SYNC**, the **LOW-PASS**, **HIGH-PASS** or
-**RESONANCE**, any oscillator's **PAN** or **LEVEL**. (Not the pitch, from v0.6: a wobbling pitch only put things out
+**RESONANCE**, any oscillator's **PAN** or **LEVEL**, the ENVELOPE's **DECAY** (and so its release) or the FILTER
+ENV's **F.DECAY** (each up to two octaves of time, longer or shorter: notes that stretch and shrink as it moves). (Not the pitch, from v0.6: a wobbling pitch only put things out
 of tune; an old patch's LFO there now does nothing. For a gentle drift, the CHORUS's VHS.) What each does:
 
 | Destination | An LFO there |

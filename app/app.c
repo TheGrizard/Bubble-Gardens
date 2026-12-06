@@ -815,7 +815,7 @@ static void slot_turn(int kind, int d)
     if (kind == K_SLOT) { ui.slot = ((ui.slot + d) % NSLOT + NSLOT) % NSLOT; return; }
     if (slot_is_lane()) {                        /* (a lane: its source fixed, its sequencer; where it goes and how much) */
         SeqP *q = slot_lane();
-        if (kind == K_TO) q->lane_to = (uint8_t)((q->lane_to + d % NLDST + NLDST) % NLDST);
+        if (kind == K_TO) { int v = q->lane_to; for (int g = 0; g < abs(d); g++) do v = (v + (d > 0 ? 1 : -1) + NLDST) % NLDST; while (v < DST_LP && v % NKINDS <= K_PM); q->lane_to = (uint8_t)v; }   /* (the pitch stepped over) */
         else if (kind == K_AMT) q->lane_amt = (uint8_t)clamp(q->lane_amt + 2 * d, 0, 100);
         if (eng.pend_on) eng.pend.q[(ui.slot - NCAB - NLFO) % NSEQ].lane_to = q->lane_to, eng.pend.q[(ui.slot - NCAB - NLFO) % NSEQ].lane_amt = q->lane_amt;
         return;
@@ -823,7 +823,7 @@ static void slot_turn(int kind, int d)
     if (slot_is_lfo()) {
         LfoP *l = slot_lfo();
         if (kind == K_FROM) l->shape = (uint8_t)clamp(l->shape + d, 0, NUM_LSHAPES - 1);
-        else if (kind == K_TO) l->to = (uint8_t)((l->to + d % NLDST + NLDST) % NLDST);
+        else if (kind == K_TO) { int v = l->to; for (int g = 0; g < abs(d); g++) do v = (v + (d > 0 ? 1 : -1) + NLDST) % NLDST; while (v < DST_LP && v % NKINDS <= K_PM); l->to = (uint8_t)v; }
         else l->depth = (uint8_t)clamp(l->depth + 2 * d, 0, 100);
     } else {
         Cable *c = slot_cab();

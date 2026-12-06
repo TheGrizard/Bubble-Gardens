@@ -37,6 +37,8 @@ void dst_text(int dst, char *out)
     else if (dst == DST_HP) b = "HIGH-PASS";
     else if (dst == DST_RESO) b = "RESONANCE";
     else if (dst < DST_LEVEL) { a = SRC_NAME[(dst - DST_PAN) % NSRC]; b = "PAN"; }
+    else if (dst == DST_DECAY) b = "DECAY";
+    else if (dst == DST_FDECAY) b = "F.DECAY";
     else { a = SRC_NAME[(dst - DST_LEVEL) % NSRC]; b = "LEVEL"; }
     int n = 0;
     while (*a) out[n++] = *a++;

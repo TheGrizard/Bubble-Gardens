@@ -54,7 +54,9 @@ extern const char *const KIND_NAME[NKINDS];
 #define DST_RESO NDST
 #define DST_PAN (DST_RESO + 1)
 #define DST_LEVEL (DST_PAN + NSRC)
-#define NLDST (DST_LEVEL + NSRC)          /* an LFO's or a lane's 31 */
+#define DST_DECAY (DST_LEVEL + NSRC)      /* (v0.11: the ENVELOPE's DECAY, its release too; the FILTER ENV's) */
+#define DST_FDECAY (DST_DECAY + 1)
+#define NLDST (DST_FDECAY + 1)            /* an LFO's or a lane's 33 */
 
 enum { V_ENV, V_GATE, V_DRONE, V_LEGATO, NUM_VCA };
 enum { VM_ONE, VM_PAIRS, NUM_VMODES };

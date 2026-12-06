@@ -586,6 +586,8 @@ static void mod_to(Engine *e, int to, float v, float d, int stepped, float hz)
     else if (to == DST_HP) e->l_hp += v * d * 2.5f;
     else if (to == DST_RESO) e->l_reso += v * d * 0.4f;
     else if (to < DST_LEVEL) e->S[(to - DST_PAN) % NSRC].l_pan += v * d * 0.5f;
+    else if (to == DST_DECAY) e->l_dec += v * d * 2.0f;      /* (DECAY, and so the release: up to two octaves of time either way) */
+    else if (to == DST_FDECAY) e->l_fdec += v * d * 2.0f;    /* (the FILTER ENV's decay) */
     else e->S[(to - DST_LEVEL) % NSRC].l_lvl *= 1.0f - fm_minf(1.0f, d) * (0.5f - 0.5f * v);
 }
 
@@ -599,7 +601,7 @@ static void control_mods(Engine *e, float beat, float dts)
 {
     const Patch *p = e->p;
     for (int s = 0; s < NSRC; s++) { Src *S = &e->S[s]; S->l_semi = S->l_shp = S->l_pan = 0; S->l_amp = S->l_lvl = 1; S->l_deg = 0; }
-    e->l_lp = e->l_hp = e->l_reso = 0;
+    e->l_lp = e->l_hp = e->l_reso = 0; e->l_dec = e->l_fdec = 0;
     /* DRIFT, the mixer (After Images'): the four fading in and out (each at its own pace, never all at once), wandering
      * round the stereo, their timbres and the filter morphing, the effects' amounts too; at 0 everything as set */
     float D = (float)p->drift * 0.01f, C = (float)p->chaos * 0.01f;
@@ -713,13 +715,13 @@ static void control_voice(Engine *e)
     float m = (float)p->mood * 0.01f, mo = fm_fabsf(m - 0.5f) * 2.0f;
     float ta = fm_maxf(0.002f, 0.0012f * fm_exp2f(att_oct(p->attack) + mo * 1.2f));   /* (2 ms at
                                                   * least: never a click) */
-    float td = 0.015f * fm_exp2f((float)p->decay * 0.01f * 8.0f + mo * 3.6f);   /* (at either end ~12 times as long) */
+    float td = 0.015f * fm_exp2f((float)p->decay * 0.01f * 8.0f + mo * 3.6f + e->l_dec);   /* (at either end ~12 times as long) */
     e->att_k = 1.0f - fm_expf(-1.0f / (ta * SR));
     e->dec_k = fm_expf(-6.9f / (td * SR));
     float lp = (float)p->lp * 0.01f, hp = (float)p->hp * 0.01f;
     float kt = (float)p->keytrk * 0.01f;        /* KEY: 0 none, 50 half an octave an octave (as before), 100 a full octave */
     float fta = fm_maxf(0.002f, 0.0012f * fm_exp2f(att_oct(p->fattack) + mo * 1.2f));
-    float ftd = 0.015f * fm_exp2f((float)p->fdecay * 0.01f * 8.0f + mo * 3.6f);
+    float ftd = 0.015f * fm_exp2f((float)p->fdecay * 0.01f * 8.0f + mo * 3.6f + e->l_fdec);
     e->fatt_k = 1.0f - fm_expf(-1.0f / (fta * SR));
     e->fdec_k = fm_expf(-6.9f / (ftd * SR));
     float hc = 20.0f * fm_exp2f(hp * 7.0f + e->l_hp);
