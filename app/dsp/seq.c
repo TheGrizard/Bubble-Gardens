@@ -409,7 +409,7 @@ void pattern_write(Pattern *pt, const PatSpec *ps, int scale_n, uint32_t seed)
 {
     memset(pt, 0, sizeof *pt);
     pt->len = (uint8_t)clampi(ps->len, MINLEN, MAXLEN); pt->rate = (uint8_t)(ps->rate % NUM_RATES);
-    int range = clampi(ps->range, 3, 14), sn = scale_n > 0 ? scale_n : 7;
+    int range = clampi(ps->range, 3, 15), sn = scale_n > 0 ? scale_n : 7;
     float dens = clamp01((float)ps->density * 0.01f);
     Rng r; rng_seed(&r, seed ^ 0x6B43A9B5u ^ (uint32_t)ps->gen * 0x9E3779B9u);
     if (ps->gen < G_ACID) {

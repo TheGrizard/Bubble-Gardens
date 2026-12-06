@@ -127,7 +127,7 @@ struct Engine {
     Svf lc[4]; float lc_hz;              /* LOW CUT: the garden kept off the kick's floor (24 dB: two stages a side) */
     float top[2];                        /* the top's gentle slope */
     float duck, duck_g;                  /* Expectation Reality's kick: its dip */
-    float lev_ss, lev_g, lev_pk;         /* the leveller: the loudness, its gain, the recent peak */
+    float lev_ss, lev_g, lev_pk, lev_gc; /* the leveller: the loudness, its gain (and as last applied), the recent peak */
     /* the voice: one filter, one envelope */
     float att_k, dec_k, fatt_k, fdec_k;  /* the envelopes' rates (ENVELOPE's and FILTER ENV's, MOOD's), shared */
     Voice V[2]; int nv, grp[NSRC];       /* the voices: one (VOICES ONE) or each sequencer's pair's (PAIRS); each oscillator's */

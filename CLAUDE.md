@@ -148,7 +148,11 @@ effects) shared by all four oscillators: one voice.
   VOICE/WAVE or KEYS/STRING against PING+CZ or BITS+BUBBLE; lofi 25-55 any type, the shifter 30%. BREAKS (`brk`,
   PERSONALITY K3): auto performance effects on beats (`pu_auto`, `pu_eff` = held/latched else auto), SWAMP 45-75.
   More destinations: COMP, SHIFT MIX, LO-FI TYPE, SWING, RATE 1/2 (`l_rate`, RATE_ORD steps), ACCENT 1/2 (`NLDST` 53).
-  SWAMP ~112 M/s in callgrind against FIZZ's ~96 (the effects). RANGE/ROOT shown in words (N NOTES / N OCT, note name).
+  SWAMP ~112 M/s in callgrind against FIZZ's ~96 (the effects).
+  RANGE as octave spreads (the owner's): `RANGE_OCT` 0x80 | half-octaves 1/2/4, `seq_range(r, sn)` = h*sn/2+1 notes
+  (ROOT to the top note inclusive, any scale); patches from before keep their count of notes (shown "~1 OCT"). ROOT
+  shown by note name (HIGH an octave up), its knob to 2*sn-1. The leveller glided per block (`lev_gc`) and a block
+  it would push past 0.8 pulls it down within the block (TEMPLE's ping after a long drone hit the limiter 8 dB over).
 - Lengths musical (the owner's): `poly_len` (12/6/24 mostly, 10/14, rarely 5/7/9/13) against an anchor of 8/16/32;
   FIZZ's lead, BLOOM's bass, SWAMP's chords anchor; the generic dealing (TEMPLE) remade by its own dice.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,

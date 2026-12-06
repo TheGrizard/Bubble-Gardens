@@ -28,7 +28,7 @@ static Patch pt;
 
 static void w32(FILE *f, uint32_t v) { fputc(v & 255, f); fputc(v >> 8 & 255, f); fputc(v >> 16 & 255, f); fputc(v >> 24 & 255, f); }
 static void w16(FILE *f, uint32_t v) { fputc(v & 255, f); fputc(v >> 8 & 255, f); }
-typedef struct { FILE *f; long frames; float peak; double ss; int jumps; float last[2]; long nans, quiet, quiet_max; } Wav;
+typedef struct { FILE *f; long frames; float peak; double ss; int jumps; float last[2]; long nans, quiet, quiet_max; long peak_at; } Wav;
 static int wav_open(Wav *w, const char *path) { memset(w, 0, sizeof *w); w->f = fopen(path, "wb"); if (!w->f) return 0; for (int i = 0; i < 44; i++) fputc(0, w->f); return 1; }
 static float lim_g = 1.0f;
 static void wav_put(Wav *w, float l, float r)
@@ -38,7 +38,7 @@ static void wav_put(Wav *w, float l, float r)
     if (pk * lim_g > 0.891f) lim_g = 0.891f / pk; else lim_g += (1.0f - lim_g) * 0.00028f;
     for (int c = 0; c < 2; c++) {
         if (!(in[c] == in[c]) || in[c] > 1e30f || in[c] < -1e30f) { w->nans++; in[c] = 0; }
-        float a = fm_fabsf(in[c]); if (a > w->peak) w->peak = a;
+        float a = fm_fabsf(in[c]); if (a > w->peak) { w->peak = a; w->peak_at = w->frames; }
         w->ss += (double)(in[c] * in[c]);
         if (fm_fabsf(in[c] - w->last[c]) > 0.6f) w->jumps++;
         w->last[c] = in[c];
@@ -54,7 +54,7 @@ static void wav_close(Wav *w, const char *name)
     w32(w->f, 16); w16(w->f, 1); w16(w->f, 2); w32(w->f, 44100); w32(w->f, 44100 * 4); w16(w->f, 4); w16(w->f, 16);
     fwrite("data", 1, 4, w->f); w32(w->f, (uint32_t)w->frames * 4);
     fclose(w->f);
-    fprintf(stderr, "%s: %.1f s, peak %.2f, rms %.3f, jumps %d, nans %ld, longest silence %.1f s\n", name, (double)w->frames / 44100.0, (double)w->peak,
+    fprintf(stderr, "%s: %.1f s, peak %.2f at %.2f s, rms %.3f, jumps %d, nans %ld, longest silence %.1f s\n", name, (double)w->frames / 44100.0, (double)w->peak, (double)w->peak_at / 44100.0,
             w->frames ? sqrt(w->ss / (double)(w->frames * 2)) : 0.0, w->jumps, w->nans, (double)w->quiet_max / 44100.0);
 }
 
@@ -112,7 +112,7 @@ static void describe(const Patch *p)
     for (int i = 0; i < NLFO; i++) { char d[16]; dst_text(p->l[i].to, d); fprintf(stderr, "  LFO %d %s %s -> %s %d\n", i + 1, LSHAPE_NAME[p->l[i].shape], LRATE_NAME[p->l[i].rate], d, p->l[i].depth); }
     for (int q = 0; q < NSEQ; q++) { const SeqP *s = &p->q[q]; char d[16]; dst_text(s->lane_to, d);
         fprintf(stderr, "  SEQ %d -> %s+%s %s len %d %s dens %d %s range %d root %d lane -> %s %d\n", q + 1, SRC_NAME[s->to[0]], SRC_NAME[s->to[1]], GEN_NAME[s->gen], s->len, RATE_NAME[s->rate], s->density,
-                VOICING_NAME[s->voicing], s->range, s->root, d, s->lane_amt); }
+                VOICING_NAME[s->voicing], seq_range(s->range, SCALES[p->scale % NUM_SCALES].n), s->root, d, s->lane_amt); }
 }
 
 static uint32_t kick_t[4096]; static uint8_t kick_p[4096]; static int nkick, kick_at;

@@ -59,6 +59,17 @@ typedef struct {
 } PatSpec;
 
 void pattern_write(Pattern *pt, const PatSpec *ps, int scale_n, uint32_t seed);
+
+/* RANGE as an octave spread (the owner's, v1.1: "octave spreads, simpler"): RANGE_OCT set, the low bits half-octaves
+ * (1 half, 2 one, 4 two), the notes counted from ROOT up to and including the top note, in whatever scale. Without it
+ * (patches from before), the number of the scale's notes as it was, so a saved melody plays as it did. */
+#define RANGE_OCT 0x80u
+static inline int seq_range(int r, int sn)
+{
+    if (!(r & RANGE_OCT)) return r;
+    int h = r & 0x7f; if (h < 1) h = 1; else if (h > 4) h = 4;
+    return h * sn / 2 + 1;
+}
 /* EVOLVE's i-th rewrite (the same every time for the same pattern and i) */
 void pattern_mutate(Pattern *pt, const PatSpec *ps, int scale_n, uint32_t seed, uint32_t i);
 

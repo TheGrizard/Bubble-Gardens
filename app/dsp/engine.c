@@ -43,7 +43,7 @@ static uint32_t sig_of(const Patch *p, int q)
 static PatSpec spec_of(const Patch *p, int q)
 {
     const SeqP *s = &p->q[q];
-    PatSpec ps = { s->gen, s->len, s->density, s->rate, s->range, p->scale };
+    PatSpec ps = { s->gen, s->len, s->density, s->rate, (uint8_t)seq_range(s->range, SCALES[p->scale % NUM_SCALES].n), p->scale };
     return ps;
 }
 static uint32_t pat_seed(const Patch *p, int q) { return p->pseed ^ (uint32_t)(q + 1) * 0x9E3779B9u; }
@@ -106,7 +106,7 @@ void engine_init(Engine *e, Patch *p)
     }
     for (int q = 0; q < NSEQ; q++) pattern_make(e, q);
     e->bpm = (float)(p->tempo + 40); e->rate = e->bpm * ((float)TPB / 60.0f) / SR;
-    e->gov = 1.0f; e->lev_g = 1.0f; e->duck_g = 1.0f; e->midi_ch = 0;
+    e->gov = 1.0f; e->lev_g = e->lev_gc = 1.0f; e->duck_g = 1.0f; e->midi_ch = 0;
     for (int i = 0; i < NCAB; i++) e->cw[i].len = 3.0f + 1.7f * (float)i;
     e->df.len = 5.0f; e->dres.len = 6.3f; e->ddec.len = 8.1f; e->dfdec.len = 4.7f; for (int k = 0; k < 3; k++) { e->dfx[k].len = 9.0f + 3.1f * (float)k; e->fx_dr[k] = 1.0f; }
     e->ev_sec = -1; e->lpq = 1.0f; e->nv = 1;
@@ -186,7 +186,7 @@ static void voice_note(Engine *e, int q, uint32_t t, float sub, int deg, int vel
     case VO_HARMONY: deg_b = deg + sp->interval; break;
     case VO_DRONE: to_b = step_i == 0; deg_b = 0; if (to_b) gate = (int)(tps * (uint32_t)Q->pat.len); break;
     case VO_CANON: tb = t + (uint32_t)sp->interval * tps; break;
-    case VO_SPLIT: to_a = deg < sp->range / 2; to_b = !to_a; break;
+    case VO_SPLIT: to_a = deg < seq_range(sp->range, SCALES[p->scale % NUM_SCALES].n) / 2; to_b = !to_a; break;
     default: break;
     }
     if (bh) { to_b = 1; deg_b = deg; tb = t; }      /* (a hidden modulator: every note, with its carrier) */
@@ -201,7 +201,7 @@ static void voice_note(Engine *e, int q, uint32_t t, float sub, int deg, int vel
     if (to_b) push_ev(e, tb, sub, b, deg_b, vel, gate, flags);
     if (e->nq > n0) {                            /* (the first of them carries the melody, for SEQ 1 / SEQ 2: where the note
                                                   * sits in the sequencer's range, -1 bottom .. 1 top) */
-        int rg = sp->range > 1 ? sp->range - 1 : 1;
+        int rg = seq_range(sp->range, SCALES[p->scale % NUM_SCALES].n) - 1; if (rg < 1) rg = 1;
         Ev *v = &e->q[n0]; v->flags |= (uint8_t)(EF_Q1 << q);
         v->qv = (int8_t)clampi((int)((float)(deg - sp->root - Q->shift) * 200.0f / (float)rg) - 100, -100, 100);
     }
@@ -250,9 +250,9 @@ static void deal_step(Engine *e, int q, uint32_t t)
         if (rng_chance(&e->rng, C * 0.06f)) rat = 2;   /* (rolls rare and short: fast trills, the owner's, annoying) */
         if (rng_chance(&e->rng, C * 0.1f)) deg += rng_chance(&e->rng, 0.5f) ? sn : -sn;
         if (rng_chance(&e->rng, C * 0.1f)) deg = Q->last_deg;
-        if (rng_chance(&e->rng, C * 0.07f)) deg = rng_int(&e->rng, sp->range);
+        if (rng_chance(&e->rng, C * 0.07f)) deg = rng_int(&e->rng, seq_range(sp->range, sn));
     }
-    if (pu == PU_SCATTER) deg = rng_int(&e->rng, sp->range + sn) - sn / 2;
+    if (pu == PU_SCATTER) deg = rng_int(&e->rng, seq_range(sp->range, sn) + sn) - sn / 2;
     if (pu == PU_OCTDN) deg -= sn; else if (pu == PU_OCTUP) deg += sn;   /* (the black keys' octaves) */
     if (pu == PU_SLIDE) flags |= SF_SLIDE;      /* (every note sliding into the next: a 303's) */
     if (pu == PU_STUTTER) rat = 2; else if (pu == PU_RATCHET) rat = 4;
@@ -1389,9 +1389,8 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
              * dipping under it, LINK: up to 7 dB, back within an eighth), the leveller's ears */
             float ce = e->cmp_env, t0 = e->top[0], t1 = e->top[1], dg_ = e->duck_g, du = e->duck, ss = e->lev_ss, pk = e->lev_pk;
             const int con = cmp0 > 0.005f || e->cmp_v > 0.005f;
-            const float lg = e->lev_g;
             float *oL = outL + sb * BLK, *oR = outR + sb * BLK;
-            float cmi = 0.0f;
+            float cmi = 0.0f, bm = 0.0f;
             for (int j = 0; j < BLK; j++) {
                 float l = bl[j], r = br[j];
                 cmi += l * l + r * r;
@@ -1464,9 +1463,20 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
                 float l = t0 * dg_, r = t1 * dg_;
                 ss += (0.5f * (l * l + r * r) - ss) * 0.000008f;   /* (~3 s of loudness) */
                 float m = fm_maxf(fm_fabsf(l), fm_fabsf(r)); pk = m > pk ? m : pk * 0.999997f;   /* (a peak remembered ~8 s: a sparse patch's gaps never let its next note come up too loud) */
-                oL[j] = l * lg; oR[j] = r * lg;
+                if (m > bm) bm = m;
+                oL[j] = l; oR[j] = r;
             }
             e->top[0] = t0; e->top[1] = t1; e->duck_g = dg_; e->duck = du; e->lev_ss = ss; e->lev_pk = pk;
+            /* the leveller's gain, glided across the block (never a step); a block whose peak it would push past -2 dB
+             * (a loud note after a quiet stretch it had turned up: TEMPLE's ping after a long drone) pulls it down within
+             * the block, and it comes back up slowly, as it does: the limiter after it left with little to do */
+            {
+                float g0 = e->lev_gc, g1 = e->lev_g;
+                if (bm * g1 > 0.8f) { g1 = 0.8f / bm; if (g1 < e->lev_g) e->lev_g = g1; }
+                const float gd = (g1 - g0) * (1.0f / (float)BLK);
+                for (int j = 0; j < BLK; j++) { float g = g0 + gd * (float)(j + 1); oL[j] *= g; oR[j] *= g; }
+                e->lev_gc = g1;
+            }
         }
     }
     float rms = fm_sqrtf(e->lev_ss + 1e-9f), want = clampf(LEV_RMS / (rms + 1e-4f), 0.3f, 3.0f);

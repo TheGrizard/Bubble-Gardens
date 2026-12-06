@@ -492,6 +492,13 @@ static int slot_is_lfo(void) { return ui.slot >= NCAB && !slot_is_lane(); }
 static Cable *slot_cab(void) { return pcab(&set.cur, ui.slot % NCAB); }
 static LfoP *slot_lfo(void) { return &set.cur.l[(ui.slot - NCAB) % NLFO]; }
 static const uint8_t OSCS[6][2] = { { 0, 1 }, { 0, 2 }, { 0, 3 }, { 1, 2 }, { 1, 3 }, { 2, 3 } };
+static const uint8_t RANGE_H[3] = { 1, 2, 4 };   /* RANGE's three spreads, in half-octaves */
+static int range_pos(int v, int sn)              /* (the nearest spread, for a patch from before) */
+{
+    int n = seq_range(v, sn), best = 0, bd = 99;
+    for (int i = 0; i < 3; i++) { int d = n - seq_range(RANGE_OCT | RANGE_H[i], sn); if (d < 0) d = -d; if (d < bd) { bd = d; best = i; } }
+    return best;
+}
 static int ord_pos(const uint8_t *ord, int n, int v) { for (int i = 0; i < n; i++) if (ord[i] == v) return i; return 0; }   /* (a
                                                   * knob's place for a value kept in another order) */
 static int oscs_pos(const uint8_t *to)
@@ -516,17 +523,18 @@ static void knob_text(int pg, int k, char *s)
     case K_PAN: if (v >= 49 && v <= 51) text_cat(s, "C"); else { text_cat(s, v < 50 ? "L" : "R"); int_text(v < 50 ? 50 - v : v - 50, s + 1); } break;
     case K_GEN: text_cat(s, GEN_NAME[v % NUM_GENS]); break;
     case K_LEN: int_text(v, s); break;
-    case K_RANGE: {                              /* (in words, the owner's: RANGE how many of the scale's notes the tune
-                                                  * spans, ROOT the note it's built up from) */
+    case K_RANGE: {                              /* (in words, the owner's: RANGE an octave spread, ROOT the note the tune
+                                                  * is built up from, by its name) */
         const Scale *sc = &SCALES[set.cur.scale % NUM_SCALES]; int sn = sc->n ? sc->n : 7;
-        char n[8];
         if (kn->off == QO(root)) {
-            int semi = (v / sn) * 12 + sc->st[v % sn];
-            text_cat(s, NOTE_NAME[(set.cur.key + semi) % 12]);
-            if (v) { text_cat(s, " +"); int_text(v, n); text_cat(s, n); }
+            if (v >= 2 * sn) text_cat(s, "TOP ");          /* (two octaves up: patches from before) */
+            else if (v >= sn) text_cat(s, "HIGH ");        /* (an octave up) */
+            text_cat(s, NOTE_NAME[(set.cur.key + sc->st[v % sn]) % 12]);
         } else {
-            if (v % sn == 0) { int_text(v / sn, n); text_cat(s, n); text_cat(s, " OCT"); }   /* (a whole octave, or two) */
-            else { int_text(v, n); text_cat(s, n); text_cat(s, " NOTES"); }
+            static const char *const RN[3] = { "1/2 OCT", "1 OCT", "2 OCT" };
+            int ps = range_pos(v, sn);
+            if (!(v & RANGE_OCT) && seq_range(RANGE_OCT | RANGE_H[ps], sn) != v) text_cat(s, "~");   /* (a patch from before: about) */
+            text_cat(s, RN[ps]);
         }
         break;
     }
@@ -592,7 +600,7 @@ static float knob_frac(int pg, int k)
     case K_OCT: return ((float)(int8_t)v + 3.0f) / 5.0f;
     case K_GEN: return (float)v / (NUM_GENS - 1);
     case K_LEN: return (float)(v - MINLEN) / (float)(MAXLEN - MINLEN);
-    case K_RANGE: return (float)v / 14.0f;
+    case K_RANGE: return kn->off == QO(root) ? (float)v / 14.0f : (float)range_pos(v, SCALES[set.cur.scale % NUM_SCALES].n) / 2.0f;
     case K_RATE: return (float)ord_pos(RATE_ORD, NUM_RATES, v) / (NUM_RATES - 1);
     case K_VOICING: return (float)v / (NUM_VOICINGS - 1);
     case K_LDST: return (float)v / (NLDST - 1);
@@ -888,7 +896,8 @@ static void knob_turn(int k, int d)
     }
     int v = kn->kind == K_OCT ? (int8_t)*p : kn->kind == K_REC ? *p & 1 : kn->kind == K_ROUTE ? *p >> 1 & 1 : kn->kind == K_CLOCK && CLK_THRU ? NSYNC
           : kn->kind == K_OSCS ? oscs_pos(p) : kn->kind == K_RATE ? ord_pos(RATE_ORD, NUM_RATES, *p)
-          : kn->kind == K_LRATE ? ord_pos(LRATE_ORD, NUM_LRATES, *p) : *p, lo = 0, hi = 100, step = 2, wrap = 0;
+          : kn->kind == K_LRATE ? ord_pos(LRATE_ORD, NUM_LRATES, *p)
+          : kn->kind == K_RANGE && kn->off == QO(range) ? range_pos(*p, SCALES[set.cur.scale % NUM_SCALES].n) : *p, lo = 0, hi = 100, step = 2, wrap = 0;
     switch (kn->kind) {
     case K_REC: case K_ROUTE: case K_STYLE: hi = 1; step = 1; break;
     case K_ULVL: step = 5; break;
@@ -900,7 +909,9 @@ static void knob_turn(int k, int d)
     case K_LEN: lo = MINLEN; hi = MAXLEN; step = 1; break;
     case K_RATE: hi = NUM_RATES - 1; step = 1; break;
     case K_VOICING: hi = NUM_VOICINGS - 1; step = 1; break;
-    case K_RANGE: lo = kn->off == QO(root) ? 0 : 3; hi = 14; step = 1; break;
+    case K_RANGE: if (kn->off == QO(root)) { int sn = SCALES[set.cur.scale % NUM_SCALES].n; hi = 2 * sn - 1 < 14 ? 2 * sn - 1 : 14; }
+                  else hi = 2;
+                  step = 1; break;
     case K_LDST: hi = NLDST - 1; step = 1; wrap = 1; break;
     case K_OSCS: hi = 5; step = 1; wrap = 1; break;
     case K_VCA: hi = NUM_VCA - 1; step = 1; break;
@@ -933,6 +944,7 @@ static void knob_turn(int k, int d)
     else if (kn->kind == K_OSCS) { p[0] = OSCS[v][0]; p[1] = OSCS[v][1]; }
     else if (kn->kind == K_RATE) *p = RATE_ORD[v];
     else if (kn->kind == K_LRATE) *p = LRATE_ORD[v];
+    else if (kn->kind == K_RANGE && kn->off == QO(range)) *p = (uint8_t)(RANGE_OCT | RANGE_H[v]);
     else if (kn->kind == K_CLOCK) { set.sync = (uint8_t)(v == NSYNC ? SYNC_IN : v); set.bt_on = (uint8_t)((set.bt_on & 3u) | (v == NSYNC ? 4u : 0u)); }
     else *p = (uint8_t)v;
     if (kn->kind == K_TYPE) patch_type_changed(&set.cur, ui.sel);
@@ -1643,6 +1655,8 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "vca")) *got = set.cur.vca;
     else if (!strcmp(what, "vmode")) *got = set.cur.vmode;
     else if (!strcmp(what, "acc0")) *got = set.cur.q[0].accent;
+    else if (!strcmp(what, "range0")) *got = set.cur.q[0].range;
+    else if (!strcmp(what, "root0")) *got = set.cur.q[0].root;
     else if (!strcmp(what, "slide1")) *got = set.cur.q[1].slide;
     else if (!strcmp(what, "shift")) *got = set.cur.shift;
     else if (!strcmp(what, "shmix")) *got = set.cur.shmix;

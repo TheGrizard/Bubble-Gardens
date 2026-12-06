@@ -322,15 +322,20 @@ notes near their neighbours, which ACTIVITY past 50 brings in.
 |---|---|---|
 | K1 | **PLAYS**: the two oscillators it plays | A + B, A + C, A + D, B + C, B + D, C + D |
 | K2 | **VOICING**: how it plays them | six, below |
-| K3 | **RANGE**: how wide the tune can roam, from its lowest note to its highest, counted in the scale's notes | 3 NOTES to 2 OCT |
-| K4 | **ROOT**: the note the tune is built up from: its lowest note | the key's root, or a note of the scale above it |
+| K3 | **RANGE**: how wide the tune can roam, up from ROOT | 1/2 OCT, 1 OCT, 2 OCT |
+| K4 | **ROOT**: the note the tune is built up from: its lowest note | the scale's notes by name (HIGH: an octave up) |
 
-**RANGE and ROOT in plain words.** Think of the scale laid out on a keyboard. ROOT picks where the tune starts: at
-0 it shows the key's root (C in C minor, say); turn it up and it climbs the scale one note at a time, showing the note
-and how many steps up it is (D# +2: two scale notes above C in C minor). RANGE is how far up from there the tune is
-allowed to wander: 3 NOTES keeps it to a tight little riff, 1 OCT a whole octave of the scale, 2 OCT a sweeping line.
-The sequencer's notes always land somewhere between ROOT and ROOT plus RANGE, and always in the scale. (A whole
-octave shows as 1 OCT whatever the scale: seven notes in a major or minor scale, five in a pentatonic.)
+**RANGE and ROOT in plain words.** ROOT is the note each tune starts from, its lowest note, by name: any note of the
+scale, from the key's root up (in C minor: C, D, D#, F, G, G#, A#, then HIGH C, HIGH D... an octave up). RANGE is how
+far above it the tune may climb: **1/2 OCT** a tight riff (half an octave), **1 OCT** up to the same note an octave
+higher, **2 OCT** a sweeping line. Whatever the scale, the notes always land between the two, and always in the scale.
+
+ROOT is how the two sequencers sit against each other: on the same ROOT they share the bottom note; give the second
+one a ROOT a third or a fifth up (D# or G in C minor) and it plays above the first, in harmony with it, rather than
+over the same notes. REC often deals the second sequencer a few notes up for that.
+
+Patches saved before v1.1 keep their RANGE exactly, so their melodies play as they did; the screen shows the nearest
+spread with a **~** (~1 OCT) until you turn the knob.
 
 **The six voicings:**
 

@@ -81,6 +81,20 @@ turn K3 -60
 expect rate0 11
 turn K3 3
 expect rate0 8
+# v1.1: RANGE in octave spreads (1/2 OCT, 1 OCT, 2 OCT: 128 plus 1, 2, 4 half-octaves), ROOT a note of the scale
+tap SEQ
+wait 200
+expect page 4
+turn K3 -60
+expect range0 129
+turn K3 1
+expect range0 130
+turn K3 60
+expect range0 132
+turn K4 -60
+expect root0 0
+turn K4 2
+expect root0 2
 tap FX
 wait 200
 tap FX

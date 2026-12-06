@@ -392,7 +392,7 @@ static void deal_patterns(Patch *p, Rng *r)
         q->density = (uint8_t)rr(r, 10, 25);   /* (dealt sparse: ACTIVITY to fill it up; DENSITY up to 100 by hand) */
         q->rate = (uint8_t)pick(r, pf->rates, NUM_RATES);
         q->voicing = (uint8_t)pick(r, pf->voicing, NUM_VOICINGS);
-        q->range = (uint8_t)clampi(rr(r, sn, sn + sn / 2 + 3), 3, 14);
+        q->range = (uint8_t)(RANGE_OCT | (rng_chance(r, 0.65f) ? 2 : 4));   /* (an octave, or two) */
         q->interval = (uint8_t)(q->voicing == VO_CANON ? rr(r, 1, 3) : 2 + 2 * rng_int(r, 2) + (rng_chance(r, 0.2f) ? 1 : 0));   /* (a third, a
                                                   * fifth, now and then a fourth or sixth; CANON: its delay in steps) */
         q->root = (uint8_t)(i == 0 ? 0 : rr(r, 2, 4) + (pf->root2 > 8 ? sn / 2 : 0));   /* (the second pair close above the
@@ -507,20 +507,20 @@ static void swamp_seq2(Patch *p, Rng *r, int dy, int bass)
     static const uint8_t FR[4] = { R_16T, R_32, R_16, R_8T }, FRW[4] = { 3, 2, 2, 1 };
     b->gen = FG[pick(r, FGW, 4)]; b->rate = FR[pick(r, FRW, 4)];
     b->len = (uint8_t)poly_len(r, p->q[0].len);
-    b->range = (uint8_t)rr(r, 5, 12); b->root = (uint8_t)rr(r, 0, 4); b->density = (uint8_t)rr(r, 30, 55);
+    b->range = (uint8_t)(RANGE_OCT | (unsigned)(rng_chance(r, 0.3f) ? 1 : 2)); b->root = (uint8_t)rr(r, 0, 4); b->density = (uint8_t)rr(r, 30, 55);
     b->accent = (uint8_t)rr(r, 20, 40); b->slide = (uint8_t)rr(r, 10, 25);
     b->lane_to = (uint8_t)(rng_chance(r, 0.5f) ? DST_FDECAY : DST_LP); b->lane_amt = (uint8_t)rr(r, 25, 60);
 }
 
 static void swamp_seqs(Patch *p, Rng *r, int dy, int bass)
 {
-    int sn = SCALES[p->scale % NUM_SCALES].n;
+    /* (RANGE dealt as octave spreads: the scale's size no longer needed here) */
     SeqP *a = &p->q[0];
     static const uint8_t SG[4] = { G_FALL, G_DRUNK, G_MELODY, G_TURING }, SGW[4] = { 2, 2, 2, 1 };
     static const uint8_t SRT[4] = { R_1B, R_2, R_4, R_2B }, SRTW[4] = { 3, 3, 2, 1 };
     a->gen = SG[pick(r, SGW, 4)]; a->rate = SRT[pick(r, SRTW, 4)];
     a->len = (uint8_t)(rng_chance(r, 0.6f) ? 8 : 16);
-    a->range = (uint8_t)clampi(rr(r, sn, sn + 4), 3, 14); a->root = 0; a->density = (uint8_t)rr(r, 30, 55);
+    a->range = (uint8_t)(RANGE_OCT | 2); a->root = 0; a->density = (uint8_t)rr(r, 30, 55);
     a->accent = 0; a->slide = 0;
     a->lane_to = (uint8_t)(a->to[0] * NKINDS + K_SHAPE); a->lane_amt = (uint8_t)rr(r, 20, 50);
     swamp_seq2(p, r, dy, bass);
@@ -576,12 +576,12 @@ static void clean_cables(Patch *p)
  * dub-techno chords) or a plucked LINE (PING or STRING, hypnotic). Little resonance or squelch: round, not squealing */
 static void bloom_seqs(Patch *p, Rng *r, int stab)
 {
-    int sn = SCALES[p->scale % NUM_SCALES].n;
+    /* (RANGE dealt as octave spreads: the scale's size no longer needed here) */
     SeqP *a = &p->q[0], *b = &p->q[1];
     static const uint8_t BG[4] = { G_EUCLID, G_TURING, G_MARKOV, G_PHASE }, BGW[4] = { 4, 3, 3, 1 };
     static const uint8_t BL[5] = { 16, 16, 16, 8, 32 };   /* (the bass anchors the bar) */
     a->gen = BG[pick(r, BGW, 4)]; a->rate = (uint8_t)(rng_chance(r, 0.6f) ? R_16 : R_8);
-    a->len = BL[rng_int(r, 5)]; a->range = (uint8_t)rr(r, 3, 5); a->root = 0; a->density = (uint8_t)rr(r, 18, 25);
+    a->len = BL[rng_int(r, 5)]; a->range = (uint8_t)(RANGE_OCT | 1); a->root = 0; a->density = (uint8_t)rr(r, 18, 25);
     a->voicing = VO_UNISON; a->lane_to = (uint8_t)DST_LP; a->lane_amt = (uint8_t)rr(r, 0, 30);
     b->len = (uint8_t)poly_len(r, a->len);       /* (the stabs or the line leaning against it) */
     b->density = (uint8_t)rr(r, 15, 25);
@@ -589,13 +589,13 @@ static void bloom_seqs(Patch *p, Rng *r, int stab)
         static const uint8_t SG[4] = { G_EUCLID, G_MARKOV, G_TURING, G_PHASE }, SGW[4] = { 3, 3, 2, 1 };
         b->gen = SG[pick(r, SGW, 4)];
         int x = rng_int(r, 100); b->rate = (uint8_t)(x < 40 ? R_8 : x < 75 ? R_8D : R_16);
-        b->range = (uint8_t)clampi(sn, 3, 14); b->root = (uint8_t)(rng_chance(r, 0.5f) ? 0 : rr(r, 2, 4));
+        b->range = (uint8_t)(RANGE_OCT | 2); b->root = (uint8_t)(rng_chance(r, 0.5f) ? 0 : rr(r, 2, 4));
         b->voicing = VO_HARMONY; b->interval = (uint8_t)(rng_chance(r, 0.55f) ? 4 : 2);   /* (a fifth, or a third) */
     } else {
         static const uint8_t LG[4] = { G_TURING, G_ARP, G_MARKOV, G_EUCLID }, LGW[4] = { 3, 3, 2, 1 };
         b->gen = LG[pick(r, LGW, 4)];
         b->rate = (uint8_t)(rng_chance(r, 0.6f) ? R_16 : R_8D);
-        b->range = (uint8_t)clampi(rr(r, sn, sn + 3), 3, 14); b->root = (uint8_t)rr(r, 2, 4);
+        b->range = (uint8_t)(RANGE_OCT | 2); b->root = (uint8_t)rr(r, 2, 4);
         b->voicing = (uint8_t)(rng_chance(r, 0.3f) ? VO_HOCKET : VO_UNISON);
     }
     a->accent = (uint8_t)rr(r, 10, 30); a->slide = (uint8_t)rr(r, 0, 10);   /* (the bassline's accents; a slide now and then) */
@@ -638,20 +638,20 @@ static void bloom_instrument(Patch *p, Rng *r, int stab)
  * BASS on a length against it: a DX "Lately" FM bass, a Reese (two saws beating) or an SH-101 square, a sub under each */
 static void fizz_seqs(Patch *p, Rng *r)
 {
-    int sn = SCALES[p->scale % NUM_SCALES].n;
+    /* (RANGE dealt as octave spreads: the scale's size no longer needed here) */
     SeqP *a = &p->q[0], *b = &p->q[1];
     static const uint8_t LG[2] = { G_ARP, G_TURING }, LGW[2] = { 1, 1 };   /* (the owner's: an ARP or a TURING, busy, in
                                                   * sixteenths) */
     static const uint8_t LL[5] = { 32, 16, 32, 16, 32 };   /* (the lead anchors the bar: a long phrase of 32, or 16) */
     a->gen = LG[pick(r, LGW, 2)]; a->len = LL[rng_int(r, 5)];
     (void)rng_chance(r, 0.75f); a->rate = R_16;  /* (the old dice kept) */
-    a->range = (uint8_t)clampi(rr(r, sn + 2, 2 * sn), 3, 14); a->root = 0; a->density = (uint8_t)rr(r, 65, 85);
+    a->range = (uint8_t)(RANGE_OCT | (rng_chance(r, 0.5f) ? 2 : 4)); a->root = 0; a->density = (uint8_t)rr(r, 65, 85);
     a->voicing = (uint8_t)(rng_chance(r, 0.2f) ? VO_UNISON : VO_UNISON);   /* (the lead and its sub together; the dice kept) */
     static const uint8_t BG[4] = { G_TURING, G_MARKOV, G_EUCLID, G_ACID }, BGW[4] = { 3, 3, 2, 2 };
     b->gen = BG[pick(r, BGW, 4)];
     b->len = (uint8_t)poly_len(r, a->len);       /* (the bass leaning against it) */
     b->rate = (uint8_t)(rng_chance(r, 0.6f) ? R_16 : R_8);
-    b->range = (uint8_t)rr(r, 3, 6); b->root = 0; b->density = (uint8_t)rr(r, 18, 25);
+    b->range = (uint8_t)(RANGE_OCT | 1); b->root = 0; b->density = (uint8_t)rr(r, 18, 25);
     b->voicing = VO_UNISON;
     if (b->lane_to < DST_LP && b->lane_to % NKINDS != K_SHAPE) { b->lane_to = (uint8_t)DST_LP; b->lane_amt = (uint8_t)rr(r, 0, 30); }
     a->accent = (uint8_t)rr(r, 15, 35); a->slide = (uint8_t)rr(r, 8, 22);   /* (a 303's accents and slides: the lead's) */
@@ -837,7 +837,7 @@ int patch_ok(const Patch *p)
     for (int i = 0; i < NSEQ; i++) {
         const SeqP *q = &p->q[i];
         if (q->gen >= NUM_GENS || q->len < MINLEN || q->len > MAXLEN || q->density > 100 || q->rate >= NUM_RATES) return 0;
-        if (q->voicing >= NUM_VOICINGS || q->range < 3 || q->range > 14 || q->lane_to >= NLDST || q->lane_amt > 100) return 0;
+        if (q->voicing >= NUM_VOICINGS || (q->range & RANGE_OCT ? !(q->range == (RANGE_OCT | 1) || q->range == (RANGE_OCT | 2) || q->range == (RANGE_OCT | 4)) : q->range < 3 || q->range > 14) || q->lane_to >= NLDST || q->lane_amt > 100) return 0;
         if (q->to[0] >= NSRC || q->to[1] >= NSRC || q->accent > 100 || q->slide > 100) return 0;
     }
     return 1;

@@ -9,6 +9,8 @@ expect seed 2084707835
 expect level0 75
 expect level2 74
 expect lowcut 2
+# (RANGE as it was saved: a count of the scale's notes, not an octave spread, so the melody plays as it did)
+expect range0 11
 wait 3000
 reboot
 wait 3000
