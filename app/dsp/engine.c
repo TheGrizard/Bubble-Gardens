@@ -510,6 +510,7 @@ static void start_note(Engine *e, const Ev *v)
         }
     }
     V->off_tick = v->tick + v->gate; V->off_on = 1;
+    S->own_on = 1; S->own_off = V->off_tick; if (!tie) S->own_att = 1;
     UiNote u = { (uint8_t)s, (uint8_t)clampi((int)S->note_t, 0, 127), v->vel };
     e->uiq[e->uiq_head % UI_Q] = u; e->uiq_head++;
     e->events[s]++;
@@ -975,7 +976,13 @@ void engine_block_patch(Engine *e)
         while (ei < e->nq && (float)(int32_t)(e->q[ei].tick - e->tick) + e->q[ei].sub <= tnow) { start_note(e, &e->q[ei]); ei++; }
         uint32_t tk = e->tick + (uint32_t)tnow;
         for (int v = 0; v < 2; v++) { Voice *V = &e->V[v]; if (V->off_on && (int32_t)(tk - V->off_tick) >= 0) { V->off_on = 0; if ((p->vca == V_GATE || p->vca == V_LEGATO) && V->stage && V->stage < 3) V->stage = 3; } }
-        for (int s = 0; s < NSRC; s++) { Src *S = &e->S[s]; float mt = e->mute[s] ? 0.0f : 1.0f; S->mute_g += (mt - S->mute_g) * 0.12f; }
+        for (int s = 0; s < NSRC; s++) { Src *S = &e->S[s]; float mt = e->mute[s] ? 0.0f : 1.0f; S->mute_g += (mt - S->mute_g) * 0.12f;
+            if (S->own_on && (int32_t)(tk - S->own_off) >= 0) S->own_on = 0; }
+        /* VOICES ONE: one envelope opened by either sequencer, but each oscillator lives only from its own notes (its own
+         * attack and decay, on the envelope's times): never a bass held at its last note droning under the lead's */
+        const int own_gate = e->nv == 1 && p->vca != V_DRONE, own_hold = p->vca == V_GATE || p->vca == V_LEGATO;
+        const float own_k = fm_sqrtf(e->dec_k);  /* (its own fall twice the envelope's time: on its own note the two together
+                                                  * barely shorter than the envelope alone) */
         control_mods(e, beat, dts);
         for (int s = 0; s < NSRC; s++) control_src(e, s);
         control_voice(e);
@@ -1020,7 +1027,13 @@ void engine_block_patch(Engine *e)
                 }
                 S->last2 = S->last; S->last = x;
                 S->wb[j] = x;                    /* (kept for the screen's wave, below) */
-                sL[gv] += x * S->gl; sR[gv] += x * S->gr;
+                float xo = x;
+                if (own_gate) {
+                    if (S->own_att) { S->own += (1.02f - S->own) * 0.03f; if (S->own >= 1.0f) { S->own = 1.0f; S->own_att = 0; } }
+                    else if (!(own_hold && S->own_on)) S->own *= own_k;
+                    xo *= S->own;
+                }
+                sL[gv] += xo * S->gl; sR[gv] += xo * S->gr;
                 float ax = fm_fabsf(x * (S->gl + S->gr)); if (ax > S->meter) S->meter = ax;
                 S->inc += S->inc_d; S->shp += S->shp_d; S->gl += S->gl_d; S->gr += S->gr_d;
             }

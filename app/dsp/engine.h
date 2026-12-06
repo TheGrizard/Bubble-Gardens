@@ -37,6 +37,8 @@ typedef struct {
     float r1lp, r1bp, r2lp, r2bp, exc;
     uint32_t noise;
     int16_t ks[KS_MAX]; int ks_len, ks_pos; float ks_frac, ks_lp, ks_gl, bw;
+    float own; int own_on, own_att; uint32_t own_off;   /* (VOICES ONE: its own note's life, so it sounds only after its own
+                                                  * notes, not under every note of the other sequencer's) */
     /* the note */
     float note, note_t;                  /* the pitch now and where it's going (MIDI, gliding) */
     int deg; float glide_k;              /* its scale degree (an LFO's stepped notes add to it) */
