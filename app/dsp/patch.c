@@ -121,7 +121,7 @@ static const Prof PROF[NUM_PERS] = {
         3, 5, { 3, 4, 4, 3, 2, 1 },
         { 2, 3, 2, 1, 1, 0, 0, 0, 0, 0, 2, 2, 2, 1, 0, 0, 0, 0, 0, 0 },   /* (slow: bars, and under a hertz) */
         { 1, 1, 0, 0, 0, 2, 7, 1, 1 },
-        30, 70, 15, { 0, 3, 0, 5 }, { 5, 1, 4, 1, 2, 0 },   /* (held: GATE or LEGATO, never a stab) */
+        30, 70, 15, { 0, 6, 0, 1 }, { 5, 1, 4, 1, 2, 0 },   /* (held: GATE or LEGATO, never a stab) */
         { 5, 5, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0 },
         10, 40, 20, 55, 40, 8, 16, 20, 60, 70, 7,
         { 20, 45, 15, 50, 30, 60, 30, 50 } },
@@ -389,8 +389,9 @@ static void deal_fx(Patch *p, Rng *r)
     Rng f; rng_seed(&f, p->seed ^ 0xFC7A5u);
     /* CHORUS (Patch.drive its amount, drvtype its type) and COMP's mode, by personality: FIZZ now and then a chorus, its
      * COMP often FOLD; BLOOM JUNO, SP-404 or GLUE; TEMPLE ENSEMBLE or WARBLE, lush, GLUE; SWAMP JUNO or WARBLE, SP-404 */
-    static const uint8_t CHW[NUM_PERS][NUM_CHORUS] = { { 3, 3, 1, 1, 1 }, { 4, 3, 2, 1, 1 }, { 0, 1, 5, 3, 2 }, { 2, 1, 1, 3, 5 } };
-    static const uint8_t CMW[NUM_PERS][NUM_CMODES] = { { 1, 0, 0 }, { 1, 0, 0 }, { 1, 0, 0 }, { 1, 4, 0 } };   /* (FIZZ, BLOOM, TEMPLE: GLUE,
+    static const uint8_t CHW[NUM_PERS][NUM_CHORUS] = { { 3, 3, 1, 1, 1 }, { 4, 3, 2, 1, 1 }, { 0, 1, 5, 3, 2 }, { 4, 2, 1, 1, 1 } };   /* (SWAMP:
+                                                  * a Juno's chorus mostly, VHS now and then: its wobble muddied the chords) */
+    static const uint8_t CMW[NUM_PERS][NUM_CMODES] = { { 1, 0, 0 }, { 1, 0, 0 }, { 1, 0, 0 }, { 3, 1, 0 } };   /* (SWAMP: GLUE mostly, SP-404's saturation now and then) */   /* (FIZZ, BLOOM, TEMPLE: GLUE,
                                                   * clean; SP-404's saturation SWAMP's dust only) */
     static const uint8_t CHA[NUM_PERS][2] = { { 20, 45 }, { 20, 45 }, { 20, 45 }, { 15, 40 } };   /* (FIZZ, BLOOM: a chorus always: richer) */
     int pe = p->pers % NUM_PERS;
@@ -626,12 +627,12 @@ static void fizz_seqs(Patch *p, Rng *r)
 {
     int sn = SCALES[p->scale % NUM_SCALES].n;
     SeqP *a = &p->q[0], *b = &p->q[1];
-    static const uint8_t LG[4] = { G_MELODY, G_ARP, G_ACID, G_MUTANT }, LGW[4] = { 3, 3, 3, 1 };   /* (written phrases:
-                                                  * a melody, an arpeggio, a 303 line, a fragment mutating) */
+    static const uint8_t LG[2] = { G_ARP, G_TURING }, LGW[2] = { 1, 1 };   /* (the owner's: an ARP or a TURING, busy, in
+                                                  * sixteenths) */
     static const uint8_t LL[5] = { 32, 24, 28, 20, 32 };
-    a->gen = LG[pick(r, LGW, 4)]; a->len = LL[rng_int(r, 5)];
-    a->rate = (uint8_t)(rng_chance(r, 0.75f) ? R_16 : R_8);
-    a->range = (uint8_t)clampi(rr(r, sn + 2, 2 * sn), 3, 14); a->root = 0; a->density = (uint8_t)rr(r, 20, 25);
+    a->gen = LG[pick(r, LGW, 2)]; a->len = LL[rng_int(r, 5)];
+    (void)rng_chance(r, 0.75f); a->rate = R_16;  /* (the old dice kept) */
+    a->range = (uint8_t)clampi(rr(r, sn + 2, 2 * sn), 3, 14); a->root = 0; a->density = (uint8_t)rr(r, 65, 85);
     a->voicing = (uint8_t)(rng_chance(r, 0.2f) ? VO_UNISON : VO_UNISON);   /* (the lead and its sub together; the dice kept) */
     static const uint8_t BG[4] = { G_TURING, G_MARKOV, G_EUCLID, G_ACID }, BGW[4] = { 3, 3, 2, 2 };
     static const uint8_t BL[8] = { 7, 9, 11, 13, 6, 10, 12, 14 };
@@ -701,7 +702,7 @@ void patch_roll(Patch *p, uint32_t seed, int all)
     deal_patterns(p, &r);
     deal_fx(p, &r);
     /* (LOW CUT never dealt: the owner's, one setting for every patch, kept through REC and loads; 90 Hz to start) */
-    if (p->pers == PERS_SWAMP) { int dy = rng_chance(&r, 0.5f), bass = rng_chance(&r, 0.65f); swamp_seqs(p, &r, dy, bass); swamp_instrument(p, &r, dy, bass); }
+    if (p->pers == PERS_SWAMP) { int dy = rng_chance(&r, 0.5f), bass = rng_chance(&r, 0.3f); swamp_seqs(p, &r, dy, bass); swamp_instrument(p, &r, dy, bass); }
     if (p->pers == PERS_BLOOM) { int st = rng_chance(&r, 0.6f); bloom_seqs(p, &r, st); bloom_instrument(p, &r, st); }
     if (p->pers == PERS_FIZZ) { fizz_seqs(p, &r); fizz_instrument(p, &r); }
     {   /* DYNAMICS (its own dice: nothing else dealt moves) */
@@ -735,7 +736,7 @@ void patch_roll_instrument(Patch *p, uint32_t seed)
     p->seed = seed;
     deal_instrument(p, &r);
     if (p->pers == PERS_SWAMP) {
-        int dy = rng_chance(&r, 0.5f), bass = rng_chance(&r, 0.65f);
+        int dy = rng_chance(&r, 0.5f), bass = rng_chance(&r, 0.3f);
         swamp_voicings(p, &r, dy); swamp_seq2(p, &r, dy, bass); if (bass) p->q[1].voicing = VO_UNISON;
         swamp_instrument(p, &r, dy, bass);
     }

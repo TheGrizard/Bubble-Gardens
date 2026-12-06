@@ -74,7 +74,7 @@ typedef struct {
     uint32_t off_tick; int off_on;       /* its gate's end */
     uint32_t on_tick; int on_set, on_tie;   /* its last note's start (notes starting together are one note) */
     float lpf, lpf_d, hpf, hpf_d, sq;    /* its cutoffs (following its own notes), its SQUELCH */
-    float llp[2], lbp[2], hlp[2], hbp[2];
+    float lad[2][4], hlp[2], hbp[2];   /* the LOW PASS (a four-pole ladder, each side), the HIGH PASS */
 } Voice;
 
 typedef struct Engine Engine;
@@ -129,7 +129,8 @@ struct Engine {
     float att_k, dec_k, fatt_k, fdec_k;  /* the envelopes' rates (ENVELOPE's and FILTER ENV's, MOOD's), shared */
     Voice V[2]; int nv, grp[NSRC];       /* the voices: one (VOICES ONE) or each sequencer's pair's (PAIRS); each oscillator's */
     float qv[NSEQ], qv_s[NSEQ];          /* each sequencer's melody now (and slid), -1..1: SEQ 1, SEQ 2 as LFO shapes */
-    float lpq; int lp_open, hp_on; float lp_ow, hp_w;   /* the filters' resonance and their fading in and out, shared */
+    float lpq, lk, lcomp; int lp_open, hp_on; float lp_ow, hp_w;   /* (lk: the ladder's feedback, RESO; lcomp its level
+                                                  * made up) */   /* the filters' resonance and their fading in and out, shared */
     float l_lp, l_hp, l_reso, rnd_lp; Drift df;  /* the LFOs', lanes' and DRIFT's on the cutoffs and resonance */
     Drift dfx[3]; float fx_dr[3];        /* DRIFT: the effects' amounts (DRIVE, LO-FI, COMP) morphing (1: as set), for the
                                           * effects' core */
@@ -165,6 +166,7 @@ struct Engine {
 };
 
 void engine_init(Engine *e, Patch *p);
+extern void (*engine_note_hook)(int s, uint32_t tick, int note, float vel, int tie, int flags);
 void engine_block_begin(Engine *e, int nsub);   /* the clock, the sequencers, the LFOs (one core) */
 void engine_block_patch(Engine *e);             /* the four sources together, a sample at a time */
 void engine_block_mix(Engine *e, float *outL, float *outR);   /* the output's effects, on the last block's voice (either

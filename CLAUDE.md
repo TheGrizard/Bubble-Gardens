@@ -126,6 +126,13 @@ effects) shared by all four oscillators: one voice.
   settings v4 (v3's layout, LOW CUT set to 90 once; older versions too).
   Performance effects latch as Expectation Reality's (`ui.lat1`, `lat_until`): OCT- held + black key till the next
   two-bar line, OCT+ held for good; again or OCT+ alone lets go; OCT-/+ move the keys' octave on release, if unused.
+- v0.10 (the owner's: the filter and its envelope rubbish, FIZZ weakest, trills, SWAMP muddy): the LOW PASS a 4-pole
+  TPT ladder per voice and side (Pade tan, input softly saturated, feedback `lk` <= 3.85, `lcomp` make-up), cutoff
+  +1 octave (`LAD_OCT`) to sit as bright as the old SVF; FILTER ENV in octaves (`fm_exp2f(sq*fenv)`, sq up to ~3.6
+  oct). +17 M/s on the voice core (SWAMP 5: 101 -> 118). LEGATO/SLIDE glide 15 ms. FIZZ lead ARP or TURING, 1/16,
+  DENSITY 65-85. Rolls rare: CHAOS C*0.06 doubled, ER's snare poke 0.25*L^2, MUTANT stutters 6%, mutation never adds
+  one. SWAMP: bassline 30% (melodic lead back), GATE mostly, squelch <=25 and reso <=35, chorus mostly JUNO, COMP GLUE
+  mostly. render: NOTELOG=1 logs every note (`engine_note_hook`, none on the device).
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,
   cutoff) in Expectation Reality's groups; HOME + the bottom four white keys mute A-D.
 - Expectation Reality: LISTEN CH 10 (its kick 36/35 ducks, its snare 38/40 rolls the next note); NOTES OUT on three

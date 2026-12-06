@@ -340,7 +340,7 @@ static void gen_glitch(Pattern *pt, Rng *r, int range, int sn, float dens)
         if (x > 0.85f) d += rng_chance(r, 0.5f) ? sn : -sn;        /* thrown an octave */
         if (!con[j] && x < 0.7f) continue;
         put(pt, i, d, 0.5f + 0.45f * rng_f(r), rng_chance(r, 0.5f) ? 0.15f : 0.5f, (float)j / (float)c, range);
-        if (rng_chance(r, 0.25f)) pt->s[i].rat = (uint8_t)(2 + rng_int(r, 3));   /* a stutter */
+        if (rng_chance(r, 0.06f)) pt->s[i].rat = 2;   /* a stutter (rare: the owner's) */
     }
 }
 
@@ -460,7 +460,7 @@ void pattern_mutate(Pattern *pt, const PatSpec *ps, int scale_n, uint32_t seed, 
     case 0: case 1: case 2: case 3: a->deg = (int8_t)clampi(a->deg + (rng_chance(&r, 0.5f) ? 1 : -1) * (1 + rng_chance(&r, 0.3f)), -sn, range + sn); break;   /* moved */
     case 4: if (noff) { Step *b = &pt->s[off[rng_int(&r, noff)]]; *b = *a; b->deg = (int8_t)clampi(a->deg + rng_int(&r, 5) - 2, 0, range - 1); b->lvl = (uint8_t)(130 + rng_int(&r, 70)); } break;   /* a note grows */
     case 5: if (non > 2 && a != &pt->s[0]) a->lvl = (uint8_t)(1 + rng_int(&r, 60)); break;   /* one fades into a ghost */
-    case 6: a->rat = (uint8_t)(a->rat > 1 ? 1 : 2 + rng_int(&r, 2)); break;                 /* rolled, or not */
+    case 6: a->rat = 1; break;                   /* a roll smoothed out (never a new one: fast trills, the owner's) */
     case 7: a->deg = (int8_t)clampi(a->deg + (a->deg >= sn ? -sn : sn), -sn, range + sn); break;   /* an octave thrown */
     case 8: { Step *b = &pt->s[rng_int(&r, len)]; Step t = *a; *a = *b; *b = t; break; }    /* two steps swapped */
     default: if (a->flags & SF_SLIDE) { a->flags &= (uint8_t)~SF_SLIDE; a->gate = 3; } else if (rng_chance(&r, 0.5f)) { a->flags |= SF_SLIDE; a->gate = 8; } else a->gate = (uint8_t)(a->gate >= 6 ? 2 : GATE_HOLD); break;

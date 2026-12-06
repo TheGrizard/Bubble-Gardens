@@ -369,7 +369,7 @@ A 303's accents and slides, on any sequencer, beside the ones ACID writes itself
 
 Which steps is fixed for each step, so the line repeats as written. An **accented** note plays louder and its FILTER
 ENV opens further and closes twice as quick (a 303's bark). A **sliding** step is held over into the next one, which
-ties on without a new attack and **glides** there (about 50 ms). FIZZ and BLOOM deal some of each; the black keys'
+ties on without a new attack and **glides** there (about 15 ms: a quick slide). FIZZ and BLOOM deal some of each; the black keys'
 SLIDE makes every note slide while held.
 
 ## 9. ENV: the envelope and the filter
@@ -401,7 +401,7 @@ the first's.
   fade is a short one when DRONE is first switched on. Stop with PLAY and it keeps sounding: play the keys over it.
 - **LEGATO**: a mono synth's legato. Each sequencer note is held two steps, so a note that comes while the last one is
   still held ties on to it: no new attack, no new filter envelope, nothing struck again, the pitch **gliding** there
-  (about 50 ms, or slower if that oscillator's GLIDE is). Runs of notes flow as one gliding phrase; after a gap or a
+  (about 15 ms, a quick slide, or slower if that oscillator's GLIDE is). Runs of notes flow as one gliding phrase; after a gap or a
   rest, the next note starts fresh. On the keys: hold one, press another, and it glides there; let go of all of them
   and it releases.
 
@@ -416,7 +416,7 @@ One filter for the whole voice.
 
 | Knob | Setting | Range |
 |---|---|---|
-| K1 | **LOW PASS**: the cutoff | 0 (about 60 Hz) to 100 (open) |
+| K1 | **LOW PASS**: the cutoff of a four-pole ladder (24 dB an octave, Moog-style, softly saturated) | 0 (about 120 Hz) to 100 (open) |
 | K2 | **RESO**: its resonance | 0 to 100 (singing) |
 | K3 | **HIGH PASS** | OPEN at 0, then up to about 2.5 kHz |
 | K4 | **LOW CUT**: a steep cut under everything | OFF, 60, 90, 120, 160, 220 Hz |
@@ -654,10 +654,10 @@ What REC deals. Each is made to sit with one of Expectation Reality's, at its te
 
 | Personality | With | BPM | It deals |
 |---|---|---|---|
-| **FIZZ** | BRAINDANCE | 140 | Warp-style braindance. The first sequencer a **long lead** (20 to 32 steps, sixteenths mostly) as a MELODY, an ARP, an ACID line or a MUTANT fragment, on one of four classic sounds: an **SH-101** (a saw or square with its sub, the filter squelching: acid), a **Juno** (pulses, PWM or REESE strings, through its chorus), a **DX** bell or e-piano, or the old FIZZ's glitches. The second a **bass** on a length against it: a **DX "Lately"** FM bass, a **REESE** or an SH-101 square, a sub an octave under each. Two to four cables, into the timbres and the filter; LFOs no faster than an eighth; GLUE; a chorus always |
+| **FIZZ** | BRAINDANCE | 140 | Warp-style braindance. The first sequencer a **long, busy lead** (20 to 32 steps in sixteenths, DENSITY 65-85) as an ARP or a TURING, on one of four classic sounds: an **SH-101** (a saw or square with its sub, the filter squelching: acid), a **Juno** (pulses, PWM or REESE strings, through its chorus), a **DX** bell or e-piano, or the old FIZZ's glitches. The second a **bass** on a length against it: a **DX "Lately"** FM bass, a **REESE** or an SH-101 square, a sub an octave under each. Two to four cables, into the timbres and the filter; LFOs no faster than an eighth; GLUE; a chorus always |
 | **BLOOM** | FLOORS | 130 | techno, round, not acid. The first sequencer a deep **bassline** (a SUB, a dark FM bass or a REESE, with a saw under it: EUCLID, TURING, MARKOV or PHASE, sixteenths or eighths, on 16, 14, 12 or 10 steps); the second, on a length that never lines up with it (**polymetric**), either **dub-techno stabs** (two oscillators a third or a fifth apart: FM, saws, folds or REESE) or a hypnotic **plucked line** (PING or STRING). Little resonance or squelch; one to three cables, into the timbres and the filter; GATE; GLUE; a chorus always |
 | **TEMPLE** | CLOUDS | 65 | slow, harmonious, meditative drones: always **DRONE**, VOICES **PAIRS**; sines, gentle folds, soft FM and vowels (a string, a ping or KEYS now and then; one roll in ten a quiet breath of noise an octave down); both sequencers **FALL** on the home chord's notes, quarter-note steps on long loops; the filter envelope swelling each note in over half a second to a few seconds; no pitch movement (no glides, no LFO or lane on a pitch), smooth LFOs only, half of them off; consonant scales; harmonic ratios only, no ring or sync; clean |
-| **SWAMP** | IMPLODE | 85 | lo-fi hip hop, VOICES **PAIRS**, GATE or LEGATO. The first sequencer the chords: CHORDS on **KEYS** (a 7th chord from each note) or **two-note chords** (HARMONY on a soft FM electric piano, sines or folds). The second, two rolls in three, a **bassline** (a SUB and a dark saw an octave down, root, third and fifth in eighths: EUCLID, MARKOV, DRUNK or MELODY), otherwise a melody above (a Moog-ish saw lead with a little glide, or warm saws or vowels in two-note chords). Minor or dorian; heavily swung; tape lo-fi, a warm tape drive, glue compression; slow, gentle LFOs, never on a pitch |
+| **SWAMP** | IMPLODE | 85 | lo-fi hip hop, VOICES **PAIRS**, GATE (now and then LEGATO); gentle resonance and filter envelope. The first sequencer the chords: CHORDS on **KEYS** (a 7th chord from each note) or **two-note chords** (HARMONY on a soft FM electric piano, sines or folds). The second, one roll in three, a **bassline** (a SUB and a dark saw an octave down, root, third and fifth in eighths: EUCLID, MARKOV, DRUNK or MELODY), otherwise a melody above (a Moog-ish saw lead with a little glide, or warm saws or vowels in two-note chords). Minor or dorian; heavily swung; tape lo-fi, a warm tape drive, glue compression; slow, gentle LFOs, never on a pitch |
 
 Choosing a personality changes what the **next** REC deals; the patch playing stays. Stopped, it brings its tempo.
 

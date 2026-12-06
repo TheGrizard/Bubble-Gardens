@@ -151,8 +151,14 @@ static void start(void)
     eng.clean = env_i("CLEAN", 0);
 }
 
+static void note_log(int s, uint32_t tick, int note, float vel, int tie, int flags)
+{
+    fprintf(stderr, "N %u %d %d %.2f %d %d\n", (unsigned)tick, s, note, (double)vel, tie, flags);
+}
+
 int main(int argc, char **argv)
 {
+    if (getenv("NOTELOG")) engine_note_hook = note_log;
     if (getenv("CAP")) patch_cab_max = atoi(getenv("CAP"));   /* (the cables' greatest dealt AMOUNT) */
     if (getenv("RAW")) { extern int engine_raw; engine_raw = 1; }   /* (RAW=1: the leveller off, for measuring levels) */
     dsp_init();

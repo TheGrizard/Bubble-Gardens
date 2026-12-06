@@ -247,7 +247,7 @@ static void deal_step(Engine *e, int q, uint32_t t)
     int sn = SCALES[p->scale % NUM_SCALES].n;
     if (C > 0.0f) {
         if (rng_chance(&e->rng, C * 0.14f)) return;
-        if (rng_chance(&e->rng, C * 0.2f)) rat = 2 + rng_int(&e->rng, 3);
+        if (rng_chance(&e->rng, C * 0.06f)) rat = 2;   /* (rolls rare and short: fast trills, the owner's, annoying) */
         if (rng_chance(&e->rng, C * 0.1f)) deg += rng_chance(&e->rng, 0.5f) ? sn : -sn;
         if (rng_chance(&e->rng, C * 0.1f)) deg = Q->last_deg;
         if (rng_chance(&e->rng, C * 0.07f)) deg = rng_int(&e->rng, sp->range);
@@ -256,7 +256,8 @@ static void deal_step(Engine *e, int q, uint32_t t)
     if (pu == PU_OCTDN) deg -= sn; else if (pu == PU_OCTUP) deg += sn;   /* (the black keys' octaves) */
     if (pu == PU_SLIDE) flags |= SF_SLIDE;      /* (every note sliding into the next: a 303's) */
     if (pu == PU_STUTTER) rat = 2; else if (pu == PU_RATCHET) rat = 4;
-    if (Q->poke) { Q->poke = 0; if (rng_chance(&e->rng, 0.3f + 0.7f * L)) rat = rat < 3 ? 3 : rat; }   /* (Expectation Reality's snare) */
+    if (Q->poke) { Q->poke = 0; if (rng_chance(&e->rng, 0.25f * L * L)) rat = rat < 2 ? 2 : rat; }   /* (Expectation Reality's snare:
+                                                  * now and then a note doubled, no longer a roll on most of them) */
     Q->last_deg = deg;
     int full = deg + sp->root + Q->shift;
     /* WARP: the time loosened, the velocity varied; SWING: the off-beat sixteenths (or eighths) late */
@@ -417,6 +418,10 @@ static float src_freq(const Patch *p, int s, float note)
     return clampf(f, 16.0f, 12000.0f);
 }
 
+#define LAD_OCT 1.0f   /* (the ladder's cutoff an octave over the old filter's at the same LOW PASS: four poles cut
+                        * harder, so as bright as before where it counts) */
+void (*engine_note_hook)(int s, uint32_t tick, int note, float vel, int tie, int flags);   /* (the renderer's note log; none on the
+                                                  * device) */
 static void start_note(Engine *e, const Ev *v)
 {
     Patch *p = e->p; int s = v->src; Src *S = &e->S[s]; const SrcP *sp = &p->s[s];
@@ -452,7 +457,7 @@ static void start_note(Engine *e, const Ev *v)
     float gl = (float)sp->glide * 0.01f;
     if (tie) {                                   /* (LEGATO: the pitch glides to the new note, ~80 ms, or the oscillator's own
                                                   * GLIDE if that's slower) */
-        float k = 1.0f - fm_expf(-(float)BLK / (0.05f * SR));
+        float k = 1.0f - fm_expf(-(float)BLK / (0.015f * SR));   /* (~15 ms: a quick slide, the owner's) */
         if (gl > 0.0f) k = fm_minf(k, clampf(1.0f - fm_expf(-1.0f / (gl * gl * 0.4f * SR / (float)BLK + 1.0f)), 0.002f, 1.0f));
         S->glide_k = k;
     } else if (gl > 0.0f) S->glide_k = clampf(1.0f - fm_expf(-1.0f / (gl * gl * 0.4f * SR / (float)BLK + 1.0f)), 0.002f, 1.0f);
@@ -508,6 +513,7 @@ static void start_note(Engine *e, const Ev *v)
     UiNote u = { (uint8_t)s, (uint8_t)clampi((int)S->note_t, 0, 127), v->vel };
     e->uiq[e->uiq_head % UI_Q] = u; e->uiq_head++;
     e->events[s]++;
+    if (engine_note_hook) engine_note_hook(s, v->tick, (int)S->note_t, v->vel, tie, v->flags);
 }
 
 /* ------------------------------------------------------------------ the LFOs and lanes: the control rate */
@@ -719,6 +725,10 @@ static void control_voice(Engine *e)
     e->lp_open = p->lp >= 100 && e->l_lp + e->rnd_lp + e->pu_lp <= 0.0f && p->squelch == 0;
     e->hp_on = p->hp > 0 || e->l_hp > 0.05f;
     e->lpq = 1.4f - 1.32f * clamp01((float)p->reso * 0.01f + e->l_reso);
+    {   float rz = clamp01((float)p->reso * 0.01f + e->l_reso);   /* (the ladder's RESO: up to the edge of singing; the
+                                                  * level it loses in the low end as it rises half made up) */
+        e->lk = 3.85f * rz * (0.6f + 0.4f * rz); e->lcomp = 1.0f + 0.5f * e->lk;
+    }
     const float k = 1.0f / (float)BLK;
     float ho = clampf(2.0f * PI_F * hc / SR, 0.0005f, 0.85f);
     for (int v = 0; v < e->nv; v++) {            /* each voice's cutoff following its own oscillators' notes */
@@ -731,7 +741,7 @@ static void control_voice(Engine *e)
         float fo = clampf(2.0f * PI_F * fc / SR, 0.002f, 0.85f);
         V->lpf_d = (fo - V->lpf) * k; V->hpf_d = (ho - V->hpf) * k;
         /* SQUELCH: the filter envelope's depth, deeper for harder notes and, with KEY, for higher ones */
-        V->sq = (float)p->squelch * 0.01f * (0.6f + 0.8f * m) * 5.0f * (V->acc ? 1.7f : 1.0f) * V->fkey * fm_exp2f(clampf((key - 60.0f) * kt * (1.0f / 24.0f), -1.0f, 1.0f));
+        V->sq = (float)p->squelch * 0.01f * (0.6f + 0.8f * m) * 3.6f * (V->acc ? 1.5f : 1.0f) * V->fkey * fm_exp2f(clampf((key - 60.0f) * kt * (1.0f / 24.0f), -1.0f, 1.0f));
     }
 }
 
@@ -1022,11 +1032,24 @@ void engine_block_patch(Engine *e)
             for (int v = 0; v < e->nv; v++) {    /* each voice through its own filter and envelope */
                 Voice *V = &e->V[v];
                 float sumL = sL[v], sumR = sR[v];
-                {   float fo = V->lpf * clampf(1.0f + lpm + V->sq * V->fenv, 0.08f, 12.0f); if (fo > 0.85f) fo = 0.85f;
-                    V->llp[0] += fo * V->lbp[0]; float h0 = sumL - V->llp[0] - e->lpq * V->lbp[0]; V->lbp[0] += fo * h0;
-                    V->llp[1] += fo * V->lbp[1]; float h1 = sumR - V->llp[1] - e->lpq * V->lbp[1]; V->lbp[1] += fo * h1;
-                    for (int c = 0; c < 2; c++) if (V->llp[c] > 4.0f || V->llp[c] < -4.0f) { V->llp[c] *= 0.5f; V->lbp[c] *= 0.5f; }
-                    sumL = V->llp[0] + (sumL - V->llp[0]) * e->lp_ow; sumR = V->llp[1] + (sumR - V->llp[1]) * e->lp_ow;
+                {   /* a four-pole ladder (24 dB an octave, a Moog's), solved without delay (Zavalishin's), its feedback
+                     * the RESO, softly saturated as it comes in; the FILTER ENV sweeping it in octaves (SQUELCH up to
+                     * ~5), as an analogue's does, so it opens with a snap and closes like a voice */
+                    float fo = V->lpf * clampf(1.0f + lpm, 0.08f, 12.0f) * fm_exp2f(V->sq * V->fenv + LAD_OCT);
+                    float x = fm_minf(0.5f * fo, 1.2f), x2 = x * x, g = x * (15.0f - x2) / (15.0f - 6.0f * x2);   /* (tan, Pade) */
+                    float G = g / (1.0f + g), iG = 1.0f - G, G2 = G * G, G4 = G2 * G2;
+                    float o[2];
+                    for (int c = 0; c < 2; c++) {
+                        float *st = V->lad[c], in = c ? sumR : sumL;
+                        float sig = iG * (G2 * G * st[0] + G2 * st[1] + G * st[2] + st[3]);
+                        float y4 = (G4 * in + sig) / (1.0f + e->lk * G4);
+                        float u = 0.5f * (in - e->lk * y4); u = fm_fabsf(u) > 3.0f ? (u > 0 ? 1.0f : -1.0f) : u * (27.0f + u * u) / (27.0f + 9.0f * u * u);
+                        float y = 2.0f * u;
+                        for (int k = 0; k < 4; k++) { float vv = (y - st[k]) * G; y = vv + st[k]; st[k] = y + vv; }
+                        if (!(fm_fabsf(st[3]) < 16.0f)) { st[0] = st[1] = st[2] = st[3] = 0.0f; y = 0.0f; }   /* (never runs away) */
+                        o[c] = y * e->lcomp;
+                    }
+                    sumL = o[0] + (sumL - o[0]) * e->lp_ow; sumR = o[1] + (sumR - o[1]) * e->lp_ow;
                 }
                 {   float ho = clampf(V->hpf * (1.0f + hpm), 0.0005f, 0.85f);
                     V->hlp[0] += ho * V->hbp[0]; float h0 = sumL - V->hlp[0] - 1.2f * V->hbp[0]; V->hbp[0] += ho * h0;
