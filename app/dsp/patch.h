@@ -136,6 +136,9 @@ extern const float LRATE_VAL[NUM_LRATES];  /* beats a cycle (tied), or Hz (free)
 enum { PERS_FIZZ, PERS_BLOOM, PERS_TEMPLE, PERS_SWAMP, NUM_PERS };   /* (v0.1-0.3 had a fifth, FERAL (4): read as FIZZ) */
 extern int patch_cab_max;              /* the cables' greatest dealt AMOUNT (the rolls start gentle; turned up by hand) */
 extern const char *const PERS_NAME[NUM_PERS];
+#define NUM_TEMPERS 3
+extern int patch_temper, patch_temper_force;                           /* the last roll's TEMPERAMENT: 0 TAME, 1 ALIVE, 2 FERAL */
+extern const char *const TEMPER_NAME[NUM_TEMPERS];
 #define NUM_ALGOS 9
 extern const char *const ALGO_NAME[NUM_ALGOS];
 extern const uint8_t ALGO_MODS[NUM_ALGOS][NSRC];   /* each oscillator's modulators (bit m: m modulates it) */

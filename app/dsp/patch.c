@@ -738,10 +738,152 @@ static void fizz_instrument(Patch *p, Rng *r)
 
 static int bloom_stab(const Patch *p) { int t = p->s[p->q[1].to[0] % NSRC].type; return t != T_PING && t != T_STRING; }
 
+/* ------------------------------------------------------------------ TEMPERAMENTS (v1.2, the owner's: "too nice, a bit
+ * generic"). Each REC dealt TAME (as before), ALIVE or FERAL: the wilder ones bring back the strangeness the cleaning-up
+ * took away, never the out-of-tune buzz: cross modulation only between oscillators playing the same notes (or a hidden
+ * one, which always follows) on whole-number ratios; deeper cables; the new types, voicings, ALGORITHMS and VECTOR; the
+ * polish (the chorus, the glue) not always on; the roles broken now and then */
+int patch_temper = 0, patch_temper_force = -1;
+const char *const TEMPER_NAME[NUM_TEMPERS] = { "TAME", "ALIVE", "FERAL" };
+
+static int ratio_whole(int r) { return r <= 5; }   /* (1:1 2:1 3:1 4:1 1:2 3:2: a harmonic between them) */
+static int same_notes(const Patch *p, int a, int b)   /* (a and b always on the same note: in tune into each other) */
+{
+    if (hidden(p, a) || hidden(p, b)) return 1;
+    for (int q = 0; q < NSEQ; q++) {
+        const SeqP *sq = &p->q[q];
+        if (((sq->to[0] == a && sq->to[1] == b) || (sq->to[0] == b && sq->to[1] == a)) && sq->voicing == VO_UNISON) return 1;
+    }
+    return 0;
+}
+static int free_cable(Patch *p) { for (int i = 0; i < NCAB; i++) if (!pcab(p, i)->on) return i; return -1; }
+static int body_type(int t) { return t == T_STRING || t == T_BOWED || t == T_PING || t == T_MODAL || t == T_SCANNED || t == T_VOICE; }
+
+static void wild_cables(Patch *p, Rng *r, int n, int lo, int hi)
+{
+    for (int k = 0, g = 0; k < n && g < 40; g++) {
+        int a = rng_int(r, NSRC), b = rng_int(r, NSRC), slot = free_cable(p);
+        if (slot < 0) return;
+        if (a == b || hidden(p, b) || !ratio_whole(p->s[a].ratio) || !ratio_whole(p->s[b].ratio)) continue;
+        int to;
+        if (body_type(p->s[b].type) && rng_chance(r, 0.4f)) to = DST_EXC + b;             /* (one playing another's body) */
+        else if (rng_chance(r, 0.06f)) to = DST_FOL + b;                                   /* (one following another) */
+        else {
+            if (!same_notes(p, a, b)) continue;  /* (into a pitch, ring or sync: only on the same notes) */
+            static const uint8_t KW[NKINDS] = { 3, 4, 0, 2, 2 };   /* FM PM - RING SYNC */
+            int kd = pick(r, KW, NKINDS);
+            if (p->pers == PERS_TEMPLE && kd != K_PM) kd = K_PM;   /* (TEMPLE: only a glassy PM) */
+            to = b * NKINDS + kd;
+        }
+        int dup = 0; for (int i = 0; i < NCAB; i++) dup |= pcab(p, i)->on && pcab(p, i)->from == a && pcab(p, i)->to == to;
+        if (dup) continue;
+        Cable *c = pcab(p, slot); c->on = 1; c->from = (uint8_t)a; c->to = (uint8_t)to; c->amt = (uint8_t)rr(r, lo, hi);
+        k++;
+    }
+}
+
+static int heard_pick(const Patch *p, Rng *r, int avoid_sub)
+{
+    int c[NSRC], n = 0;
+    for (int s = 0; s < NSRC; s++) if (!hidden(p, s) && !(avoid_sub && p->s[s].type == T_SUB)) c[n++] = s;
+    return n ? c[rng_int(r, n)] : -1;
+}
+
+/* ALGORITHMS dealt (FIZZ's DX leads and "Lately" basses, BLOOM's FM stabs and basses): the four oscillators made
+ * operators, the first sequencer on A and B, the second on C and D */
+static void deal_algo(Patch *p, Rng *r, int wild)
+{
+    static const uint8_t AF[NUM_ALGOS] = { 0, 2, 0, 0, 3, 8, 0, 4, 0 };   /* (1, 4 a stack and a branch, 5 two pairs, 7 a pair and two) */
+    static const uint8_t AW[NUM_ALGOS] = { 0, 3, 2, 3, 3, 4, 0, 3, 0 };   /* (FERAL's: any but 6) */
+    int al = pick(r, wild ? AW : AF, NUM_ALGOS);
+    if (al < 1) al = 5;
+    p->algo = (uint8_t)al;
+    p->q[0].to[0] = 0; p->q[0].to[1] = 1; p->q[1].to[0] = 2; p->q[1].to[1] = 3;
+    static const uint8_t MR[NUM_RATIOS] = { 4, 4, 2, 1, 2, 1, 0, 0, 0, 0, 0, 0 };   /* (a modulator's ratio: whole numbers, a half) */
+    int lo = p->pers == PERS_TEMPLE ? 15 : 30, hi = p->pers == PERS_TEMPLE ? 40 : wild ? 85 : 70;
+    for (int s = 0; s < NSRC; s++) {
+        SrcP *q = &p->s[s];
+        int mod = algo_is_mod(al, s);
+        q->type = T_SINE; q->drive = 0; q->glide = s == 0 ? q->glide : 0; q->var = 0;
+        q->shape = (uint8_t)(mod ? (s == 3 ? rr(r, 0, 55) : rr(r, 0, 15)) : rr(r, 0, 12));   /* (SINE's feedback: D's most, a DX's op 4) */
+        q->ratio = (uint8_t)(mod ? pick(r, MR, NUM_RATIOS) : (rng_chance(r, 0.8f) ? 0 : 1));
+        q->level = (uint8_t)(mod ? rr(r, lo, hi) : rr(r, 58, 72));   /* (a modulator's LEVEL its depth) */
+    }
+    p->s[0].octave = 0; p->s[1].octave = 0;
+    p->s[2].octave = p->pers == PERS_FIZZ || p->pers == PERS_BLOOM ? -1 : 0; p->s[3].octave = p->s[2].octave;
+    p->q[0].voicing = VO_UNISON; p->q[1].voicing = VO_UNISON;
+    for (int i = 0; i < NCAB; i++) { Cable *c = pcab(p, i); if (c->on && c->from < NSRC && c->to < DST_LP && c->to % NKINDS <= K_PM) c->on = 0; }   /* (the
+                                                  * algorithm's FM is the FM: no other pitch cables) */
+    if (p->fdecay < 30) p->fdecay = (uint8_t)rr(r, 30, 55);   /* (the FILTER ENV its brightness's fall too) */
+}
+
+static void temper(Patch *p, Rng *r, int seqs_too)
+{
+    static const uint8_t TW[NUM_PERS][NUM_TEMPERS] = { { 30, 45, 25 }, { 35, 45, 20 }, { 45, 40, 15 }, { 20, 40, 40 } };
+    int t = pick(r, TW[p->pers % NUM_PERS], NUM_TEMPERS), pe = p->pers;
+    if (patch_temper_force >= 0 && patch_temper_force < NUM_TEMPERS) t = patch_temper_force;   /* (tools/render's TEMPER=) */
+    patch_temper = t;
+    if (t == 0) return;
+    const int fe = t == 2, clean = pe == PERS_FIZZ || pe == PERS_BLOOM;
+    /* ALGORITHMS: FIZZ and BLOOM's DX patches, sometimes the others' */
+    float pa = pe == PERS_FIZZ ? (fe ? 0.35f : 0.22f) : pe == PERS_BLOOM ? (fe ? 0.3f : 0.2f) : pe == PERS_TEMPLE ? 0.1f : (fe ? 0.15f : 0.0f);
+    int al = rng_chance(r, pa);
+    if (al) deal_algo(p, r, fe);
+    /* the new types in, by personality (never two GRAINS: the heaviest) */
+    if (!al) {
+        static const uint8_t NT[NUM_PERS][6] = {   /* SCAN MODAL CHAOS GRAINS LOGIC TERRAIN */
+            { 3, 2, 1, 0, 2, 3 }, { 3, 4, 0, 1, 1, 2 }, { 4, 4, 1, 3, 0, 2 }, { 2, 2, 4, 3, 4, 3 } };
+        float pn = pe == PERS_SWAMP ? (fe ? 0.75f : 0.45f) : pe == PERS_TEMPLE ? 0.4f : fe ? 0.45f : 0.22f;
+        int nn = rng_chance(r, pn) ? (fe && rng_chance(r, 0.4f) ? 2 : 1) : 0, grains = 0;
+        for (int k = 0; k < nn; k++) {
+            int s = heard_pick(p, r, 1); if (s < 0) break;
+            int ty = T_SCANNED + pick(r, NT[pe % NUM_PERS], 6);
+            if (ty == T_GRAINS && grains++) ty = T_SCANNED;
+            if (ty == T_CHAOS && pe == PERS_TEMPLE && !fe) ty = T_MODAL;
+            SrcP *q = &p->s[s]; q->type = (uint8_t)ty; q->var = (uint8_t)rng_int(r, 8);
+            q->shape = (uint8_t)(ty == T_CHAOS ? rr(r, fe ? 30 : 15, fe ? 85 : 55) : rr(r, 25, 80));
+        }
+    }
+    /* cross modulation back, in tune; and the cables deeper */
+    for (int i = 0; i < NCAB; i++) { Cable *c = pcab(p, i); if (c->on && c->from < NSRC) c->amt = (uint8_t)clampi(c->amt * (fe ? 3 : 2), 1, fe ? 60 : 32); }
+    wild_cables(p, r, fe ? rr(r, 2, 3) : rr(r, 1, 2), fe ? 18 : 10, fe ? 55 : 30);
+    /* an oscillator's own drive (FERAL), the chorus and the glue not always on */
+    if (fe) { int s = heard_pick(p, r, 1); if (s >= 0 && !al) p->s[s].drive = (uint8_t)rr(r, clean ? 12 : 20, clean ? 30 : 55); }
+    if (rng_chance(r, fe ? 0.55f : 0.3f)) p->drive = 0;
+    if (fe && rng_chance(r, 0.35f)) p->cmptype = (uint8_t)(rng_chance(r, 0.6f) ? CM_SP404 : CM_FOLD);
+    /* VECTOR: a slow morph across the four on one LFO (two: round them) */
+    if (rng_chance(r, pe == PERS_TEMPLE ? 0.55f : fe ? 0.45f : 0.25f) && !al) {
+        int i = 0; for (int k = 1; k < NLFO; k++) if (p->l[k].depth < p->l[i].depth) i = k;
+        static const uint8_t VR[5] = { 1, 2, 20, 21, 12 };   /* (2 bars, 1 bar, 8 and 16 bars, 0.25 Hz) */
+        LfoP *l = &p->l[i]; l->shape = (uint8_t)(rng_chance(r, 0.6f) ? LS_SMOOTH : LS_SINE); l->rate = VR[rng_int(r, 5)]; l->to = DST_VECX; l->depth = (uint8_t)rr(r, 45, 90);
+        if (rng_chance(r, 0.5f)) { int j = (i + 1) % NLFO; LfoP *m = &p->l[j]; m->shape = l->shape; m->rate = VR[rng_int(r, 5)]; m->to = DST_VECY; m->depth = (uint8_t)rr(r, 45, 90); }
+    }
+    /* FERAL: an LFO quick on a timbre (gurgling), BREAKS for the others too */
+    if (fe) {
+        int s = heard_pick(p, r, 0), i = rng_int(r, NLFO);
+        if (s >= 0) { LfoP *l = &p->l[i]; l->shape = (uint8_t)(rng_chance(r, 0.5f) ? LS_RANDOM : LS_SMOOTH); l->rate = (uint8_t)rr(r, 14, 17); l->to = (uint8_t)(s * NKINDS + K_SHAPE); l->depth = (uint8_t)rr(r, 25, 60); }
+        if (pe != PERS_SWAMP) p->brk = (uint8_t)rr(r, 15, 40);
+    } else if (pe != PERS_SWAMP && rng_chance(r, 0.15f)) p->brk = (uint8_t)rr(r, 5, 20);
+    if (!seqs_too || al) return;
+    /* the voicings: a melody hopping between the sounds (RANDOM, CYCLE) or stepping through them in a note (WAVE SEQ) */
+    {   int q = pe == PERS_FIZZ ? 0 : 1;          /* (FIZZ's lead; the others' second: BLOOM's stabs, SWAMP's fast one) */
+        if (pe == PERS_TEMPLE) q = rng_int(r, NSEQ);
+        if (rng_chance(r, fe ? 0.35f : 0.15f)) {
+            int v = rng_int(r, 3);
+            p->q[q].voicing = (uint8_t)(v == 0 ? VO_RANDOM : v == 1 ? VO_CYCLE : (clean && !fe ? VO_CYCLE : VO_WSEQ));
+        }
+    }
+    /* FERAL: the roles broken now and then: the second sequencer glitching */
+    if (fe && pe != PERS_SWAMP && rng_chance(r, 0.3f)) {
+        static const uint8_t BG[4] = { G_GLITCH, G_MUTANT, G_RATCHET, G_PROB };
+        p->q[1].gen = BG[rng_int(r, 4)];
+    }
+}
+
 void patch_roll(Patch *p, uint32_t seed, int all)
 {
     Rng r; rng_seed(&r, seed);
-    p->seed = seed;
+    p->seed = seed; p->algo = 0;
     if (all) deal_key(p, &r);
     deal_instrument(p, &r);
     deal_patterns(p, &r);
@@ -758,6 +900,7 @@ void patch_roll(Patch *p, uint32_t seed, int all)
         p->dyn = (uint8_t)rr(&d, DY[p->pers % NUM_PERS][0], DY[p->pers % NUM_PERS][1]);
         p->brk = (uint8_t)(p->pers == PERS_SWAMP ? rr(&d, 45, 75) : 0);   /* (BREAKS: SWAMP's, broken) */
     }
+    {   Rng t; rng_seed(&t, seed ^ 0x7E3Fu); temper(p, &t, 1); }   /* (the temperament: its own dice) */
 }
 
 /* FX held + REC (the owner's): new effects for the patch playing, all else as it is: the CHORUS, LO-FI and COMP, their
@@ -847,6 +990,8 @@ void patch_roll_instrument(Patch *p, uint32_t seed)
         bloom_instrument(p, &r, st);
     }
     if (p->pers == PERS_FIZZ) fizz_instrument(p, &r);
+    p->algo = 0;
+    {   Rng t; rng_seed(&t, seed ^ 0x7E3Fu); temper(p, &t, 0); }   /* (SEL + REC: a temperament for the instrument too) */
 }
 
 void patch_roll_cables(Patch *p, uint32_t seed)

@@ -744,7 +744,8 @@ static void roll(int kind)
     char t[32] = ""; text_cat(t, WHAT[kind]); if (set.playing) text_cat(t, ", NEXT BAR");
     pop(t, nm, OSC_C[(seed >> 3) % NSRC]);
     text_cat(ui.pop_3, NOTE_NAME[np.key % 12]); text_cat(ui.pop_3, " "); text_cat(ui.pop_3, SCALES[np.scale % NUM_SCALES].name);
-    { char c[4]; text_cat(ui.pop_3, "  "); int_text(patch_ncables(&np), c); text_cat(ui.pop_3, c); text_cat(ui.pop_3, " CABLES"); }
+    if (kind == ROLL_ALL || kind == ROLL_INSTRUMENT) { text_cat(ui.pop_3, "  "); text_cat(ui.pop_3, TEMPER_NAME[patch_temper % NUM_TEMPERS]); }   /* (its TEMPERAMENT) */
+    else { char c[4]; text_cat(ui.pop_3, "  "); int_text(patch_ncables(&np), c); text_cat(ui.pop_3, c); text_cat(ui.pop_3, " CABLES"); }
 }
 
 static void hist_step(int d)
@@ -1689,6 +1690,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "shmix")) *got = set.cur.shmix;
     else if (!strcmp(what, "dyn")) *got = set.cur.dyn;
     else if (!strcmp(what, "brk")) *got = set.cur.brk;
+    else if (!strcmp(what, "algo")) *got = set.cur.algo;
     else if (!strcmp(what, "lowcut")) *got = set.cur.lowcut;
     else if (!strcmp(what, "width")) *got = set.cur.width;
     else if (!strcmp(what, "ltrig0")) *got = set.cur.ltrig[0];

@@ -111,7 +111,7 @@ static void describe(const Patch *p)
 {
     char nm[40]; patch_name(p->seed, nm);
     static const char *const NOTE[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-    fprintf(stderr, "%s (%s), %d BPM, %s %s\n", nm, PERS_NAME[p->pers % NUM_PERS], p->tempo + 40, NOTE[p->key % 12], SCALES[p->scale % NUM_SCALES].name);
+    fprintf(stderr, "%s (%s, %s, ALGORITHM %s), %d BPM, %s %s\n", nm, PERS_NAME[p->pers % NUM_PERS], TEMPER_NAME[patch_temper % NUM_TEMPERS], ALGO_NAME[p->algo % NUM_ALGOS], p->tempo + 40, NOTE[p->key % 12], SCALES[p->scale % NUM_SCALES].name);
     for (int s = 0; s < NSRC; s++) {
         const SrcP *q = &p->s[s];
         fprintf(stderr, "  %s %-6s shape %3d drive %3d oct %+d %s lvl %d%s\n", SRC_NAME[s], TYPE_NAME[q->type], q->shape, q->drive, q->octave, RATIO_NAME[q->ratio], q->level, q->level ? "" : " (hidden)");
@@ -175,7 +175,8 @@ static void note_log(int s, uint32_t tick, int note, float vel, int tie, int fla
 int main(int argc, char **argv)
 {
     if (getenv("NOTELOG")) engine_note_hook = note_log;
-    if (getenv("CAP")) patch_cab_max = atoi(getenv("CAP"));   /* (the cables' greatest dealt AMOUNT) */
+    if (getenv("CAP")) patch_cab_max = atoi(getenv("CAP"));
+    if (getenv("TEMPER")) patch_temper_force = atoi(getenv("TEMPER"));   /* (0 TAME, 1 ALIVE, 2 FERAL: a roll made so) */   /* (the cables' greatest dealt AMOUNT) */
     if (getenv("RAW")) { extern int engine_raw; engine_raw = 1; }   /* (RAW=1: the leveller off, for measuring levels) */
     dsp_init();
     if (argc < 2) { fprintf(stderr, "render SEED|default|types|bench ...\n"); return 1; }

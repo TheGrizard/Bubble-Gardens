@@ -125,3 +125,12 @@ expect page 19
 turn K2 -60
 turn K2 15
 expect dyn 30
+# v1.2: ALGORITHM, PERSONALITY's fourth knob: OFF, the DX100's eight
+turn K4 -60
+expect algo 0
+turn K4 5
+expect algo 5
+turn K4 60
+expect algo 8
+turn K4 -60
+expect algo 0
