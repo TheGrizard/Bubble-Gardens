@@ -651,7 +651,10 @@ of seconds. Never all of them out at once; at 0 they all come back as set. (Hidd
 
 **DRIFT.** The ambient mixer, as After Images' is. Turned up, the four oscillators slowly fade in and out (each at its
 own pace, so they never move together, and never all away at once), wander round the stereo, and their timbres morph;
-the filter breathes, and the effects' amounts (CHORUS, LO-FI, COMP) morph too. The sound never quite settles. At 0
+the filter breathes, and the effects' amounts (CHORUS, LO-FI, COMP) morph too. The sound never quite settles. Past
+12 o'clock it heads into **crazy territory**: everything wanders up to five times quicker and much further, the timbres
+morphing hard, the filter sweeping octaves and its resonance singing, the notes stretching long and snapping short
+(both envelopes' decays), the effects swelling, the cables tangling; never the pitch, so it stays in key. At 0
 everything stays as you set it. (What DRIFT did before v0.3 has moved: the cables tangling to TANGLE, the pitches
 wobbling and the timing loosening to CHAOS.)
 

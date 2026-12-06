@@ -108,7 +108,7 @@ void engine_init(Engine *e, Patch *p)
     e->bpm = (float)(p->tempo + 40); e->rate = e->bpm * ((float)TPB / 60.0f) / SR;
     e->gov = 1.0f; e->lev_g = 1.0f; e->duck_g = 1.0f; e->midi_ch = 0;
     for (int i = 0; i < NCAB; i++) e->cw[i].len = 3.0f + 1.7f * (float)i;
-    e->df.len = 5.0f; for (int k = 0; k < 3; k++) { e->dfx[k].len = 9.0f + 3.1f * (float)k; e->fx_dr[k] = 1.0f; }
+    e->df.len = 5.0f; e->dres.len = 6.3f; e->ddec.len = 8.1f; e->dfdec.len = 4.7f; for (int k = 0; k < 3; k++) { e->dfx[k].len = 9.0f + 3.1f * (float)k; e->fx_dr[k] = 1.0f; }
     e->ev_sec = -1; e->lpq = 1.0f; e->nv = 1;
     for (int v = 0; v < 2; v++) { e->V[v].lpf = 0.3f; e->V[v].hpf = 0.003f; }
     for (int c = 0; c < 4; c++) svf_set(&e->lc[c], 120.0f, c & 1 ? 1.31f : 0.54f);   /* (LOW CUT: 24 dB an octave, two stages) */
@@ -607,18 +607,22 @@ static void control_mods(Engine *e, float beat, float dts)
     /* DRIFT, the mixer (After Images'): the four fading in and out (each at its own pace, never all at once), wandering
      * round the stereo, their timbres and the filter morphing, the effects' amounts too; at 0 everything as set */
     float D = (float)p->drift * 0.01f, C = (float)p->chaos * 0.01f;
+    /* (DRIFT's top half, the owner's: crazy territory: everything wandering quicker and much further: the timbres, the
+     * filter sweeping octaves and singing, the notes stretching and snapping, the effects swelling, the cables tangling;
+     * never the pitch) */
+    const float Dh = clamp01((D - 0.5f) * 2.0f), ddt = dts * (1.0f + 4.0f * Dh);
     {
         int heard = 0; for (int s = 0; s < NSRC; s++) heard += p->s[s].level > 0;
         for (int s = 0; s < NSRC; s++) {
             Src *S = &e->S[s];
-            float wl = drift_step(&S->dl, &e->rng, dts), wn = drift_step(&S->dn, &e->rng, dts), wt = drift_step(&S->dt, &e->rng, dts);
+            float wl = drift_step(&S->dl, &e->rng, ddt), wn = drift_step(&S->dn, &e->rng, ddt), wt = drift_step(&S->dt, &e->rng, ddt);
             if (D > 0.0f) {
                 /* (a fade: from as set down to nearly out, the more DRIFT the deeper; the first heard one never below
                  * half, so it never all fades away) */
                 float out = clamp01(0.55f + 0.9f * wl) * D * (s == first_heard(p) && heard > 0 ? 0.5f : 0.95f);
                 S->l_lvl *= 1.0f - out;
-                S->l_pan += wn * D * 0.4f;
-                S->l_shp += wt * D * 0.3f;
+                S->l_pan += wn * (D * 0.4f + Dh * 0.4f);
+                S->l_shp += wt * (D * 0.3f + Dh * 0.6f);
             }
             /* CHAOS: each pitch wandering on its own (a few cents, to most of a semitone at the top) */
             float w = drift_step(&S->dp, &e->rng, dts);
@@ -627,9 +631,11 @@ static void control_mods(Engine *e, float beat, float dts)
             S->ev_g += (S->ev_t - S->ev_g) * (dts * 0.6f);
             S->l_lvl *= S->ev_g;
         }
-        float bf = drift_step(&e->df, &e->rng, dts);
-        if (D > 0.0f) e->l_lp += bf * D * 0.8f;
-        for (int k = 0; k < 3; k++) { float v = drift_step(&e->dfx[k], &e->rng, dts); e->fx_dr[k] = clampf(1.0f + v * D * 0.7f, 0.0f, 2.0f); }
+        float bf = drift_step(&e->df, &e->rng, ddt);
+        if (D > 0.0f) e->l_lp += bf * (D * 0.8f + Dh * 2.2f);
+        float br = drift_step(&e->dres, &e->rng, ddt), bd = drift_step(&e->ddec, &e->rng, ddt), bfd = drift_step(&e->dfdec, &e->rng, ddt);
+        if (Dh > 0.0f) { e->l_reso += (0.5f + 0.5f * br) * Dh * 0.35f; e->l_dec += bd * Dh * 1.5f; e->l_fdec += bfd * Dh * 1.8f; }
+        for (int k = 0; k < 3; k++) { float v = drift_step(&e->dfx[k], &e->rng, ddt); e->fx_dr[k] = clampf(1.0f + v * (D * 0.7f + Dh * 0.7f), 0.0f, 2.5f); }
     }
     /* EVOLVE: past the patterns' rewrites, the balance in sections: every two bars, now and then, an oscillator drops out,
      * comes back or moves to a new level (never all of them out); at 0 all back as set */
@@ -956,10 +962,11 @@ void engine_block_patch(Engine *e)
     for (int i = 0; i < NCAB; i++) {
         const Cable *c = &p->c[i];
         float want = c->on ? (float)c->amt * 0.01f * tg : 0.0f;
-        if (c->on && T > 0.0f) {                 /* TANGLE: each cable's depth wandering too, tangling and untangling by itself
-                                                  * (more as TANGLE turns up) */
-            float v = drift_step(&e->cw[i], &e->rng, (float)n / SR);
-            want *= clampf(1.0f + v * T * 0.8f, 0.0f, 2.0f);
+        float Dh = clamp01(((float)p->drift * 0.01f - 0.5f) * 2.0f);
+        if (c->on && (T > 0.0f || Dh > 0.0f)) {   /* TANGLE: each cable's depth wandering too, tangling and untangling by
+                                                  * itself (more as TANGLE turns up, and DRIFT past halfway) */
+            float v = drift_step(&e->cw[i], &e->rng, (float)n / SR * (1.0f + 3.0f * Dh));
+            want *= clampf(1.0f + v * (T * 0.8f + Dh * 0.9f), 0.0f, 2.5f);
         }
         if (c->on && c->to < DST_LP && c->from == c->to / NKINDS) want = fm_minf(want, 0.9f);   /* (into itself: feedback, held in) */
         float a0 = e->cab_lvl[i];
