@@ -718,6 +718,8 @@ void patch_roll(Patch *p, uint32_t seed, int all)
     if (p->pers == PERS_SWAMP) { int dy = rng_chance(&r, 0.5f), bass = rng_chance(&r, 0.3f); swamp_seqs(p, &r, dy, bass); swamp_instrument(p, &r, dy, bass); }
     if (p->pers == PERS_BLOOM) { int st = rng_chance(&r, 0.6f); bloom_seqs(p, &r, st); bloom_instrument(p, &r, st); }
     if (p->pers == PERS_FIZZ) { fizz_seqs(p, &r); fizz_instrument(p, &r); }
+    if ((p->pers == PERS_FIZZ || p->pers == PERS_BLOOM) && p->width > 20) p->width = 20;   /* (WIDTH, otherwise yours through a
+                                                  * roll: FIZZ and BLOOM never wider than 20, near mono, the owner's) */
     {   /* DYNAMICS (its own dice: nothing else dealt moves) */
         static const uint8_t DY[NUM_PERS][2] = { { 50, 75 }, { 40, 60 }, { 20, 40 }, { 40, 65 } };
         Rng d; rng_seed(&d, seed ^ 0xD1Au);

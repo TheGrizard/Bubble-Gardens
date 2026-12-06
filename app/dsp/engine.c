@@ -692,7 +692,8 @@ static void control_src(Engine *e, int s)
     float own = (float)sp->pan * 0.01f;
     if (pg < 1.0f) own = SPREAD[s] + (own - SPREAD[s]) * pg;
     S->pan_r += ((mv > 0.0f ? S->pan_rt * mv : 0.0f) - S->pan_r) * (0.0015f + 0.08f * mv * mv);
-    float pan = clamp01(0.5f + (clampf(own + S->pan_r, 0.0f, 1.0f) - 0.5f) * (float)p->width * 0.02f + S->l_pan);
+    float pan = clamp01(0.5f + (clampf(own + S->pan_r, 0.0f, 1.0f) - 0.5f) * (float)p->width * 0.02f
+                        + S->l_pan * fm_minf(1.0f, (float)p->width * 0.02f));   /* (WIDTH under 50 narrowing an LFO's panning too) */
     float gl = g * sine_c(0.25f - 0.25f * pan), gr = g * sine_c(0.25f * pan);
     const float k = 1.0f / (float)BLK;
     S->inc_d = (inc - S->inc) * k; if (fm_fabsf(inc - S->inc) > S->inc * 0.5f) { S->inc = inc; S->inc_d = 0; }   /* (a jump: at once) */

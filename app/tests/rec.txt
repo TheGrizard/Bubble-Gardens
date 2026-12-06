@@ -23,6 +23,8 @@ expect pend 0
 shot rec.png
 expect tempo 100
 expect lowcut 3
+# FIZZ and BLOOM never wider than 20 after a roll (WIDTH otherwise kept)
+expect width 20
 # the two sequencers on lengths of their own (polymeters)
 expect seqlen0 >2
 # held: new sequencers, the instrument kept

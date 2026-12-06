@@ -463,7 +463,7 @@ shapes each note.
 | K1 | **CHORUS**: how much, of the kind EFFECTS 2 says | dry to lush |
 | K2 | **LO-FI**: tape, digital or both, as EFFECTS 2 says | grit to crunch |
 | K3 | **COMP**: a compressor squeezing the voice together (its make-up automatic: turning it up never dips the level) | glue to pumping |
-| K4 | **WIDTH**: how far apart the oscillators' pans spread | mono to wide |
+| K4 | **WIDTH**: how far apart the oscillators' pans spread (and, under halfway, how far an LFO pans them). Yours: a roll keeps it, except that FIZZ and BLOOM bring it down to 20 at most (near mono) | mono to wide |
 
 They work on the whole voice, after the envelope, in this order: LO-FI, CHORUS, COMP. There is no reverb or echo: the
 garden stays dry and close, and sits in the same space as the drums. (Each oscillator has a DRIVE of its own, on the

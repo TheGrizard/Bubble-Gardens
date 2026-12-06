@@ -1618,6 +1618,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "shmix")) *got = set.cur.shmix;
     else if (!strcmp(what, "dyn")) *got = set.cur.dyn;
     else if (!strcmp(what, "lowcut")) *got = set.cur.lowcut;
+    else if (!strcmp(what, "width")) *got = set.cur.width;
     else if (!strcmp(what, "ltrig0")) *got = set.cur.ltrig[0];
     else if (!strcmp(what, "lrate0")) *got = set.cur.l[0].rate;
     else if (!strcmp(what, "rate0")) *got = set.cur.q[0].rate;
