@@ -61,3 +61,45 @@ release FX
 wait 6000
 expect sameseed 1
 expect playing 1
+# v1.1 (the owner's): ENV held + REC new envelopes and filter, LFO held + REC new LFOs, EDIT held + REC the oscillators'
+# sounds moved (their types, octaves, ratios and levels kept); each keeps the patch and every other part of it
+expect markall 0
+press ENV
+tap REC
+release ENV
+wait 6000
+expect sameseed 1
+expect sameenv 0
+expect sametypes 1
+expect sametimbres 1
+expect samelfos 1
+expect samecables 1
+expect sameseqs 1
+expect samefx 1
+expect markall 0
+press LFO
+tap REC
+release LFO
+wait 6000
+expect sameseed 1
+expect samelfos 0
+expect sameenv 1
+expect sametypes 1
+expect sametimbres 1
+expect samecables 1
+expect sameseqs 1
+expect samefx 1
+expect markall 0
+press EDIT
+tap REC
+release EDIT
+wait 6000
+expect sameseed 1
+expect sametimbres 0
+expect sametypes 1
+expect sameenv 1
+expect samelfos 1
+expect samecables 1
+expect sameseqs 1
+expect samefx 1
+expect playing 1

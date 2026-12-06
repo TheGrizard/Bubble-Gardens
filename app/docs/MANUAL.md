@@ -49,6 +49,9 @@ under the kick and answers the snare, and the drums play in the garden's key.
 | SEL held + REC | a new instrument playing the same sequences |
 | HOME held + REC | the cables and LFOs rewired |
 | FX held + REC | new effects, everything else kept |
+| ENV held + REC | new envelopes and filter, everything else kept |
+| LFO held + REC | new LFOs, everything else kept |
+| EDIT held + REC | the same oscillators with their sounds moved (shapes, characters), everything else kept |
 | HOME held + OCT- / OCT+ | back and forward through the patches REC replaced |
 | OCT- / OCT+ | the keys' octave |
 | SAVE | keep the patch (16 places) |
@@ -819,6 +822,9 @@ stopped, at once. The popup shows its name, key, scale and how many cables it ha
 | **SEL held + REC** | the instrument: the oscillators' types, shapes, ratios, octaves, drives, levels and pans, the envelope and filter, the cables and LFOs | the sequencers, the key and scale, the effects |
 | **HOME held + REC** | the cables (how many, from where to where, how deep) and where the LFOs go and how deep | everything else, the LFOs' shapes and rates too |
 | **FX held + REC** | the effects: the CHORUS and its kind, LO-FI and its kind, COMP and its mode, PANNING (dealt as the personality's rolls would) | everything else: the sounds, the sequences, the swing, WIDTH and LOW CUT |
+| **ENV held + REC** | the envelopes and filter: VCA, ATTACK, DECAY, VOICES; LOW PASS, RESO, HIGH PASS; the FILTER ENV's ATTACK, DECAY, SQUELCH and KEY (dealt as the personality's rolls would) | everything else: the oscillators, the sequences, the cables, the LFOs, the effects, LOW CUT |
+| **LFO held + REC** | the six LFOs: their shapes, rates, where they go and how deep (as the personality deals them: FIZZ and BLOOM's slow and clean, TEMPLE's and SWAMP's gentle, never a pitch) | everything else: the cables, the lanes, the sounds, the sequences, the effects |
+| **EDIT held + REC** | the oscillators' sounds: each one's SHAPE moved a good way (either way), its hidden character anew (FM's partner, the wavetable's waves, KEYS' voicing, CZ's SAW or RESO, BITS' wave), its DRIVE as the personality deals it (none on FIZZ and BLOOM) | the oscillators themselves: their types, octaves, ratios, levels and pans; and everything else |
 
 Every roll chains the oscillators so they interact: one into the next one's pitch (FM or PM), often back again (a
 loop), across into a third, the rest at random; how many depends on the personality, each dealt gently (at most 10:

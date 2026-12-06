@@ -162,6 +162,10 @@ effects) shared by all four oscillators: one voice.
   sequencer off its grid for good: `step_tps()`, `eff_tps` snaps the next step to the new grid; rolls, gates and
   SWING follow the step as played. patch_ok checks ROOT <= 14 and the interval <= 8. Worst case (KEYS x4, ten cables,
   all LFOs, every macro and effect up, PAIRS) ~150 M/s in callgrind against ~96-112 for usual rolls.
+  Partial rolls (the owner's): ENV held + REC `patch_roll_env` (an instrument dealt aside, its VCA/ATTACK/DECAY/VOICES,
+  filter and FILTER ENV taken), LFO held + REC `patch_roll_lfos` (`deal_lfos(.., 1)`), EDIT held + REC
+  `patch_roll_timbres` (types, octaves, ratios, levels, pans kept; SHAPE moved 18-40 either way, `var` anew, DRIVE by
+  the personality, none on FIZZ/BLOOM). Tests: `markall` and `same*` in rec.txt. render PART=env|lfo|edit|fx.
 - Lengths musical (the owner's): `poly_len` (12/6/24 mostly, 10/14, rarely 5/7/9/13) against an anchor of 8/16/32;
   FIZZ's lead, BLOOM's bass, SWAMP's chords anchor; the generic dealing (TEMPLE) remade by its own dice.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,

@@ -744,6 +744,47 @@ void patch_roll_fx(Patch *p, uint32_t seed)
     p->comp = q.comp; p->cmptype = q.cmptype; p->panning = q.panning;
 }
 
+/* ENV held + REC (the owner's): the ENVELOPE, FILTER and FILTER ENV pages dealt anew, as this personality's rolls deal
+ * them (a whole instrument dealt aside, only those taken from it): VCA, ATTACK, DECAY, VOICES, LOW PASS, RESO, HIGH
+ * PASS, the FILTER ENV's ATTACK, DECAY, SQUELCH and KEY. The sounds, sequences, cables, LFOs and effects kept, LOW CUT
+ * too (yours, for every patch) */
+void patch_roll_env(Patch *p, uint32_t seed)
+{
+    Patch q = *p;
+    patch_roll_instrument(&q, seed);
+    p->vca = q.vca; p->attack = q.attack; p->decay = q.decay; p->vmode = q.vmode;
+    p->lp = q.lp; p->reso = q.reso; p->hp = q.hp;
+    p->fattack = q.fattack; p->fdecay = q.fdecay; p->squelch = q.squelch; p->keytrk = q.keytrk;
+}
+
+/* LFO held + REC (the owner's): the six LFOs dealt anew, their shapes, rates, destinations and depths, as this
+ * personality's rolls deal them (FIZZ and BLOOM's slow and clean, TEMPLE's and SWAMP's gentle, never a pitch); the
+ * cables, lanes and everything else kept. (HOME held + REC rewires the cables, and moves the LFOs, as before) */
+void patch_roll_lfos(Patch *p, uint32_t seed)
+{
+    Rng r; rng_seed(&r, seed ^ 0x1F05u);
+    deal_lfos(p, &r, 1);
+}
+
+/* EDIT held + REC (the owner's): the oscillators kept, what they are, their octaves, ratios, levels and pans (the
+ * patch's tuning and balance), and their sounds moved: each one's SHAPE somewhere else (a good way from where it was,
+ * either way), its hidden character anew (FM's partner, the wavetable's waves, KEYS' voicing, CZ's SAW or RESO,
+ * BITS' wave), its DRIVE as the personality deals it (none on FIZZ and BLOOM: clean) */
+void patch_roll_timbres(Patch *p, uint32_t seed)
+{
+    Rng r; rng_seed(&r, seed ^ 0x7B12u);
+    const Prof *pf = prof_of(p);
+    int clean = p->pers == PERS_FIZZ || p->pers == PERS_BLOOM;
+    for (int s = 0; s < NSRC; s++) {
+        SrcP *q = &p->s[s];
+        int sh = (int)q->shape + (rng_chance(&r, 0.5f) ? 1 : -1) * rr(&r, 18, 40);
+        if (sh < 8) sh = 16 - sh; else if (sh > 92) sh = 184 - sh;   /* (off an end: turned back, still a good way away) */
+        q->shape = (uint8_t)clampi(sh, 8, 92);
+        q->var = (uint8_t)rng_int(&r, 8);
+        q->drive = (uint8_t)(clean ? 0 : rng_chance(&r, 0.6f) ? rr(&r, pf->sdrv_lo, pf->sdrv_hi) : 0);
+    }
+}
+
 void patch_roll_patterns(Patch *p, uint32_t seed)
 {
     Rng r; rng_seed(&r, seed ^ 0x5EEDu);

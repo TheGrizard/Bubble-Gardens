@@ -712,7 +712,7 @@ static void patch_queue(const Patch *np_in, int kind, int slot)
 }
 static const Patch *patch_next(void) { return eng.pend_on ? &eng.pend : &set.cur; }
 
-enum { ROLL_ALL, ROLL_SEQS, ROLL_INSTRUMENT, ROLL_CABLES, ROLL_FX };
+enum { ROLL_ALL, ROLL_SEQS, ROLL_INSTRUMENT, ROLL_CABLES, ROLL_FX, ROLL_ENV, ROLL_LFOS, ROLL_TIMBRES };
 static void roll(int kind)
 {
     const Patch *base = patch_next();
@@ -725,12 +725,16 @@ static void roll(int kind)
     case ROLL_INSTRUMENT: patch_roll_instrument(&np, seed); break;
     case ROLL_CABLES: patch_roll_cables(&np, seed); break;
     case ROLL_FX: patch_roll_fx(&np, seed); break;
+    case ROLL_ENV: patch_roll_env(&np, seed); break;
+    case ROLL_LFOS: patch_roll_lfos(&np, seed); break;
+    case ROLL_TIMBRES: patch_roll_timbres(&np, seed); break;
     default: patch_roll(&np, seed, !CLK_IN); break;   /* (a new key too, unless following a clock) */
     }
     if (!set.playing && !CLK_IN && kind == ROLL_ALL) tempo = PERS_TEMPO[np.pers % NUM_PERS] - 40;   /* (stopped: the personality's) */
     np.tempo = (uint8_t)tempo;
     patch_queue(&np, PEND_REC, 255);
-    static const char *const WHAT[5] = { "NEW PATCH", "NEW SEQUENCERS", "NEW INSTRUMENT", "REWIRED", "NEW EFFECTS" };
+    static const char *const WHAT[8] = { "NEW PATCH", "NEW SEQUENCERS", "NEW INSTRUMENT", "REWIRED", "NEW EFFECTS", "NEW ENVELOPES",
+                                          "NEW LFOS", "NEW TIMBRES" };
     char nm[32]; patch_name(np.seed, nm);
     char t[32] = ""; text_cat(t, WHAT[kind]); if (set.playing) text_cat(t, ", NEXT BAR");
     pop(t, nm, OSC_C[(seed >> 3) % NSRC]);
@@ -1107,6 +1111,9 @@ static void input(void)
         if (btn >> B_SEL & 1u) { roll(ROLL_INSTRUMENT); ui.sel_used = 1; ui.rec_t = 0; }
         else if (home) { roll(ROLL_CABLES); ui.home_used = 1; ui.rec_t = 0; }
         else if (btn >> B_FX & 1u) { roll(ROLL_FX); ui.rec_t = 0; }   /* (FX held: the effects only) */
+        else if (btn >> B_ENV & 1u) { roll(ROLL_ENV); ui.rec_t = 0; }   /* (ENV held: the envelopes and filter only) */
+        else if (btn >> B_LFO & 1u) { roll(ROLL_LFOS); ui.rec_t = 0; }   /* (LFO held: the LFOs only) */
+        else if (btn >> B_EDIT & 1u) { roll(ROLL_TIMBRES); ui.rec_t = 0; }   /* (EDIT held: the oscillators' sounds moved) */
         else { ui.rec_t = plat_ms(); ui.rec_used = 0; }
     }
     if (ui.rec_t && (btn >> B_REC & 1u) && !ui.rec_used && plat_ms() - ui.rec_t >= 900u) { roll(ROLL_SEQS); ui.rec_used = 1; }
@@ -1623,7 +1630,7 @@ void app_frame(void)
     if (now - ui.last_head >= 100u && !full_now()) { ui.last_head = now; draw_header(); }
     else beat_box();
 }
-static uint32_t mark_seed_v;   /* (the tests': a seed noted, to see that it stays) */
+static uint32_t mark_seed_v; static Patch mark_p;   /* (the tests': a seed noted, to see that it stays) */
 
 #ifdef PLAT_HOST
 int app_expect(const char *what, int *got)
@@ -1648,6 +1655,14 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "cmptype")) *got = set.cur.cmptype;
     else if (!strcmp(what, "chorus")) *got = set.cur.drive;
     else if (!strcmp(what, "markseed")) { mark_seed_v = set.cur.seed; *got = 0; }
+    else if (!strcmp(what, "markall")) { mark_p = set.cur; *got = 0; }   /* (the patch noted whole: which parts a roll kept) */
+    else if (!strcmp(what, "sametypes")) { int k = 1; for (int i = 0; i < NSRC; i++) k &= set.cur.s[i].type == mark_p.s[i].type && set.cur.s[i].octave == mark_p.s[i].octave && set.cur.s[i].ratio == mark_p.s[i].ratio && set.cur.s[i].level == mark_p.s[i].level; *got = k; }
+    else if (!strcmp(what, "sametimbres")) { int k = 1; for (int i = 0; i < NSRC; i++) k &= set.cur.s[i].shape == mark_p.s[i].shape && set.cur.s[i].var == mark_p.s[i].var; *got = k; }
+    else if (!strcmp(what, "sameenv")) { const Patch *a = &set.cur, *b = &mark_p; *got = a->vca == b->vca && a->attack == b->attack && a->decay == b->decay && a->lp == b->lp && a->reso == b->reso && a->hp == b->hp && a->fattack == b->fattack && a->fdecay == b->fdecay && a->squelch == b->squelch && a->keytrk == b->keytrk; }
+    else if (!strcmp(what, "samelfos")) *got = !memcmp(set.cur.l, mark_p.l, sizeof mark_p.l);
+    else if (!strcmp(what, "samecables")) { int k = 1; for (int i = 0; i < NCAB; i++) k &= !memcmp(pcab_c(&set.cur, i), pcab_c(&mark_p, i), sizeof(Cable)); *got = k; }
+    else if (!strcmp(what, "sameseqs")) { int k = 1; for (int i = 0; i < NSEQ; i++) k &= set.cur.q[i].gen == mark_p.q[i].gen && set.cur.q[i].len == mark_p.q[i].len && set.cur.q[i].rate == mark_p.q[i].rate && set.cur.q[i].range == mark_p.q[i].range; *got = k; }
+    else if (!strcmp(what, "samefx")) *got = set.cur.drive == mark_p.drive && set.cur.lofi == mark_p.lofi && set.cur.comp == mark_p.comp && set.cur.cmptype == mark_p.cmptype;
     else if (!strcmp(what, "sameseed")) { *got = set.cur.seed == mark_seed_v; }
     else if (!strcmp(what, "panning")) *got = set.cur.panning;
     else if (!strcmp(what, "fattack")) *got = set.cur.fattack;

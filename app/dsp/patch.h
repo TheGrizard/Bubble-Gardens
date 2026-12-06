@@ -184,6 +184,9 @@ void patch_roll_patterns(Patch *p, uint32_t seed);          /* REC held: new pat
 void patch_roll_instrument(Patch *p, uint32_t seed);        /* SEL held + REC: a new instrument, the patterns kept */
 void patch_roll_cables(Patch *p, uint32_t seed);            /* HOME held + REC: the cables rewired */
 void patch_roll_fx(Patch *p, uint32_t seed);                /* FX held + REC: new effects, everything else kept */
+void patch_roll_env(Patch *p, uint32_t seed);               /* ENV held + REC: new envelopes and filter, the rest kept */
+void patch_roll_lfos(Patch *p, uint32_t seed);              /* LFO held + REC: new LFOs, the rest kept */
+void patch_roll_timbres(Patch *p, uint32_t seed);           /* EDIT held + REC: the oscillators kept, their sounds moved */
 void patch_type_changed(Patch *p, int src);                 /* EDIT's TYPE turned: its variant dealt to suit */
 void patch_name(uint32_t seed, char *out);                  /* two words: VELVET SPORE */
 int patch_ncables(const Patch *p);                          /* cables in use */

@@ -138,6 +138,12 @@ static void run(Wav *w, double seconds)
         double t = (double)(b + 1) * BLKN / 44100.0;
         if (getenv("STOP") && eng.playing && t >= atof(getenv("STOP"))) { eng.playing = 0; engine_all_off(&eng); }
         if (getenv("LFOOFF") && t >= atof(getenv("LFOOFF"))) for (int i = 0; i < NLFO; i++) pt.l[i].depth = 0;   /* (the LFOs off from then: to see what they leave behind) */
+        if (getenv("PART")) {                    /* (PART=env|lfo|edit|fx: that part re-dealt every 12 s, as its button + REC) */
+            static int done = 0; int k = (int)(t / 12.0);
+            if (k > done) { done = k; uint32_t sd = pt.seed * 2654435761u + (uint32_t)k * 7919u; const char *pw = getenv("PART");
+                if (!strcmp(pw, "env")) patch_roll_env(&pt, sd); else if (!strcmp(pw, "lfo")) patch_roll_lfos(&pt, sd);
+                else if (!strcmp(pw, "edit")) patch_roll_timbres(&pt, sd); else if (!strcmp(pw, "fx")) patch_roll_fx(&pt, sd);
+                fprintf(stderr, "  %.1f s: %s re-dealt\n", t, pw); describe(&pt); } }
         if (getenv("SWEEP")) {                   /* (a knob turned steadily across the render) */
             char k[16]; int a, z;
             if (sscanf(getenv("SWEEP"), "%15[a-z],%d,%d", k, &a, &z) == 3) { uint8_t *f = field(&pt, k); if (f) *f = (uint8_t)(a + (double)(z - a) * t / seconds + 0.5); }

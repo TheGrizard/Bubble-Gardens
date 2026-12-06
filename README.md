@@ -24,7 +24,8 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   ring modulation, sync, the filter's cutoffs, feedback loops. Their mix goes through one low-pass and high-pass
   filter and one envelope: one voice, mutant FM.
 - **REC re-patches it.** Tapped: everything new. Held: new sequencers on the same instrument. SEL held: a new
-  instrument playing the same sequences. HOME held: the cables and LFOs rewired.
+  instrument playing the same sequences. HOME held: the cables and LFOs rewired. FX, ENV, LFO or EDIT held: new effects,
+  envelopes, LFOs, or the same oscillators with their sounds moved.
 - **Polymetric sequencers.** Two, each patched to two oscillators at random, on lengths that never match: After
   Images' eleven types (Euclid, Turing, Markov, Lorenz, bouncing balls, orbits, Life, chimes, phase, drunk, melody)
   and six wilder ones (acid, arpeggio, probability, ratchet, glitch, mutant), each with a modulation lane.
