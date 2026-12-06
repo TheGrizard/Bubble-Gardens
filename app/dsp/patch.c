@@ -243,8 +243,10 @@ static void deal_source(Patch *p, Rng *r, int s, int as_mod)
     q->spare0 = q->spare1 = q->spare2 = 0;
     if (as_mod) {
         q->level = 0;
-        q->ratio = (uint8_t)(rng_chance(r, 0.6f) || p->pers == PERS_TEMPLE ? rng_int(r, 5) : 5 + rng_int(r, NUM_RATIOS - 5));   /* (TEMPLE:
-                                                  * harmonic only) */
+        static const uint8_t HARM[NUM_RATIOS - 5] = { 5, 1, 2, 0, 1, 3, 4 };   /* (the old dice kept, but only harmonic ratios:
+                                                  * whole numbers, a half, a fifth; never 4:3, 5:4, 7:4 or the irrational
+                                                  * ones, out of tune and clanging, the owner's; by hand they're all there) */
+        q->ratio = (uint8_t)(rng_chance(r, 0.6f) || p->pers == PERS_TEMPLE ? rng_int(r, 5) : HARM[rng_int(r, NUM_RATIOS - 5)]);
         q->drive = 0;
     } else {
         /* (balanced by measurement against pink noise and each other: the struck ones, dying away, louder; under a

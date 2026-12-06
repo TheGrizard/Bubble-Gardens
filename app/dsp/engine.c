@@ -783,7 +783,8 @@ static inline float osc_tick(Src *S, const SrcP *sp, float inc, float fmv, float
         x = sine_c(sine_c(S->ph + po) * (1.0f + shp * 5.0f) * 0.25f);
         break;
     case T_FM: {                                 /* two operators: the index falling as the note does */
-        static const float FR[8] = { 1.0f, 2.0f, 3.0f, 0.5f, 1.41421f, 3.5f, 2.0f, 1.0f };
+        static const float FR[8] = { 1.0f, 2.0f, 3.0f, 0.5f, 4.0f, 1.5f, 2.0f, 1.0f };   /* (its hidden ratio: whole numbers and a
+                                                  * half, always in tune; the old 1.41 and 3.5 clanged, the owner's) */
         S->ph += inc * clampf(1.0f + fmv, -2.0f, 4.0f); S->ph -= fm_floorf(S->ph);
         S->ph2 += inc * FR[sp->var & 7]; S->ph2 -= fm_floorf(S->ph2);
         x = sine_c(S->ph + shp * shp * 0.9f * (0.3f + 0.7f * env) * sine_c(S->ph2) + po);
