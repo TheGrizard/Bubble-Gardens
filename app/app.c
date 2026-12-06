@@ -409,6 +409,8 @@ static struct {
     char pop_t[28], pop_s[28], pop_3[64]; uint16_t pop_c; uint32_t pop_until;
     uint32_t list_until;
     uint32_t rec_t; int rec_used, sel_used, home_used;
+    int oct_used[2], oct_held[2];          /* (OCT- / OCT+: held as a black key is pressed, a latch: the octave not moved) */
+    int8_t lat1; uint32_t lat_until;       /* the latched performance effect (its key + 1; 0 none), till the tick (0 for good) */
     uint32_t panel_until; int panel_kind;
     uint32_t last_view, last_head;
     float t;
@@ -1006,8 +1008,19 @@ static void keys_input(uint32_t keys, int home)
         int kk = BK[j];
         if (kk >= NKEYS) continue;
         int held = keys >> kk & 1u, pressed = held && !(ui.keys >> kk & 1u);
-        if (pressed && !home) {                  /* (a performance effect) */
-            pu_key = (int8_t)j; key_events++;
+        if (pressed && !home) {                  /* (a performance effect: held; or LATCHED, as Expectation Reality's: OCT- held
+                                                  * as it's pressed, till the next two-bar line; OCT+ held, for good; pressed
+                                                  * again, or OCT+ alone, let go) */
+            key_events++;
+            if (ui.oct_held[0] || ui.oct_held[1]) {
+                int k = ui.oct_held[1] ? 1 : 0; ui.oct_used[k] = 1;
+                if (ui.lat1 == j + 1) { ui.lat1 = 0; pop("PERFORM", "LET GO", C_TXT); }
+                else { ui.lat1 = (int8_t)(j + 1); ui.lat_until = k ? 0 : next_switch(); pop(k ? "LATCHED" : "LATCHED, TWO BARS", PU_NAME[PK[j]], C_TXT); }
+                ui.pop_until = plat_ms() + 900u;
+                continue;
+            }
+            if (ui.lat1 == j + 1) { ui.lat1 = 0; pop("PERFORM", "LET GO", C_TXT); ui.pop_until = plat_ms() + 700u; continue; }
+            pu_key = (int8_t)j;
             pop("PERFORM", PU_NAME[PK[j]], C_TXT); ui.pop_until = plat_ms() + 700u;
             continue;
         }
@@ -1022,7 +1035,9 @@ static void keys_input(uint32_t keys, int home)
         for (int s = 0; s < NSRC; s++) if (RND_KEY[j].src < 0 || RND_KEY[j].src == s) { bits[s] |= RND_KEY[j].bits; if (d > dep[s]) dep[s] = d; }
     }
     for (int s = 0; s < NSRC; s++) { eng.rnd_depth[s] = dep[s]; eng.rnd_bits[s] = bits[s]; }
-    eng.pu = pu_key >= 0 ? PK[pu_key] : PU_NONE;
+    if (ui.lat1 && ui.lat_until && set.playing && (int32_t)(eng.tick - ui.lat_until) >= 0) ui.lat1 = 0;   /* (OCT-'s:
+                                                  * the two bars are up) */
+    eng.pu = pu_key >= 0 ? PK[pu_key] : ui.lat1 ? PK[ui.lat1 - 1] : PU_NONE;   /* (a key held over the latched one, while held) */
 }
 
 /* ------------------------------------------------------------------ input */
@@ -1064,9 +1079,13 @@ static void input(void)
     if (down >> B_PLAY & 1u) play_toggle();
     for (int k = 0; k < 2; k++) {                /* OCT- / OCT+: the keys' octave; HOME held: back and forward through history */
         int bt = k ? B_OCTUP : B_OCTDN;
-        if (!(down >> bt & 1u)) continue;
-        if (home) { hist_step(k ? 1 : -1); ui.home_used = 1; }
-        else { ui.oct = clamp(ui.oct + (k ? 1 : -1), -2, 2); char o[6]; if (ui.oct > 0) { o[0] = '+'; int_text(ui.oct, o + 1); } else int_text(ui.oct, o); pop("KEYS' OCTAVE", o, C_TXT); ui.pop_until = plat_ms() + 700u; }
+        ui.oct_held[k] = btn >> bt & 1u;
+        if (down >> bt & 1u) { ui.oct_used[k] = 0; if (home) { hist_step(k ? 1 : -1); ui.home_used = 1; ui.oct_used[k] = 1; } }
+        if ((up >> bt & 1u) && !ui.oct_used[k]) {   /* (let go, not used to latch: the keys' octave, on the release; OCT+ alone
+                                                  * with an effect latched lets it go, as Expectation Reality's) */
+            if (k == 1 && ui.lat1) { ui.lat1 = 0; pop("PERFORM", "LET GO", C_TXT); ui.pop_until = plat_ms() + 700u; }
+            else { ui.oct = clamp(ui.oct + (k ? 1 : -1), -2, 2); char o[6]; if (ui.oct > 0) { o[0] = '+'; int_text(ui.oct, o + 1); } else int_text(ui.oct, o); pop("KEYS' OCTAVE", o, C_TXT); ui.pop_until = plat_ms() + 700u; }
+        }
     }
     keys_input(keys, home);
     for (int k = 0; k < 4; k++) {
@@ -1635,6 +1654,7 @@ int app_expect(const char *what, int *got)
     else if (!strncmp(what, "mute", 4)) *got = eng.mute[atoi(what + 4) & 3];
     else if (!strncmp(what, "rnd", 3)) *got = eng.rnd_bits[atoi(what + 3) & 3];
     else if (!strcmp(what, "pu")) *got = eng.pu;
+    else if (!strcmp(what, "keyoct")) *got = ui.oct;
     else if (!strcmp(what, "muts")) *got = set.cur.q[0].muts + set.cur.q[1].muts;
     else return 0;
     return 1;

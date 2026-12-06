@@ -823,6 +823,12 @@ as they were. Holding several, the last pressed wins. Low to high:
 | 10 | **OCTAVE UP** |
 | 11 | **LOW-PASS**: the filter closing about three octaves, opening again as you let go |
 
+**Latching**, as on Expectation Reality: hold **OCT-** as you press a black key and its effect stays on until the
+next two-bar line; hold **OCT+** and it stays on for good. Press the key again to let it go, or press OCT+ on its own
+to let go of whatever is latched. One effect plays at a time: a key you hold plays over the latched one while you
+hold it, and latching a new one replaces the old. (Used like this, OCT- and OCT+ don't move the keys' octave; on
+their own they do, when you let go of them.)
+
 **HOME + the black keys are randomisers.** While you hold HOME and one of them, each note of its oscillator takes a
 new random value (sample and hold); press harder for wilder values. In the black keys' groups, low to high:
 

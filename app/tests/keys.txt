@@ -44,6 +44,43 @@ key b0 up
 wait 200
 expect pu 0
 expect rnd0 0
+# latched, as Expectation Reality's: OCT+ held as a black key is pressed, for good (the keys' octave not moved);
+# pressed again, let go; OCT- held, till the next two-bar line; OCT+ alone lets a latch go
+expect keyoct 0
+press OCT+
+key b3 down 100
+wait 100
+key b3 up
+release OCT+
+wait 200
+expect pu 4
+expect keyoct 0
+wait 2000
+expect pu 4
+key b3 down 100
+wait 100
+key b3 up
+wait 200
+expect pu 0
+press OCT-
+key b0 down 100
+wait 100
+key b0 up
+release OCT-
+wait 200
+expect pu 7
+expect keyoct 0
+tap OCT+
+wait 200
+expect pu 0
+expect keyoct 0
+tap OCT+
+wait 200
+expect keyoct 1
+tap OCT-
+wait 200
+expect keyoct 0
+expect rnd0 0
 press HOME
 wait 100
 key b0 down 100

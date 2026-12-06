@@ -124,6 +124,8 @@ effects) shared by all four oscillators: one voice.
 - v0.8: FIZZ and BLOOM deal VOICES half ONE, half PAIRS (own dice). v0.9 (the owner's): LOW CUT one setting for
   every patch: never dealt, `patch_queue` keeps the current one through REC, loads and history; 90 Hz to start;
   settings v4 (v3's layout, LOW CUT set to 90 once; older versions too).
+  Performance effects latch as Expectation Reality's (`ui.lat1`, `lat_until`): OCT- held + black key till the next
+  two-bar line, OCT+ held for good; again or OCT+ alone lets go; OCT-/+ move the keys' octave on release, if unused.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,
   cutoff) in Expectation Reality's groups; HOME + the bottom four white keys mute A-D.
 - Expectation Reality: LISTEN CH 10 (its kick 36/35 ducks, its snare 38/40 rolls the next note); NOTES OUT on three
