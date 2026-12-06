@@ -33,13 +33,13 @@ wait 500
 expect playing 1
 key b0 down 100
 wait 300
-expect pu 7
+expect pu 1
 key b7 down 100
 wait 200
 expect pu 17
 key b7 up
 wait 200
-expect pu 7
+expect pu 1
 key b0 up
 wait 200
 expect pu 0
@@ -68,7 +68,7 @@ wait 100
 key b0 up
 release OCT-
 wait 200
-expect pu 7
+expect pu 1
 expect keyoct 0
 tap OCT+
 wait 200

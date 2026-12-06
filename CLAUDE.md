@@ -135,6 +135,10 @@ effects) shared by all four oscillators: one voice.
   mostly. render: NOTELOG=1 logs every note (`engine_note_hook`, none on the device).
 - The device has no C library beyond what fm1-base gives (memcpy, memcmp, memset...): no abs(), labs() and the like.
   The host build links them, so the simulator can't catch it: v1.0's firmware failed to link on `abs`.
+- v1.1: DECAY, F.DECAY, ATTACK, F.ATTACK as LFO/lane destinations (`l_dec`... in octaves of time). The ladder's
+  coefficients every 8 samples, glided (`lG`, `linv`), its saturation a cubic: no divisions per sample (v1.0.1 read 59%
+  on the device). FX held + REC: `patch_roll_fx`. Black keys: HIGH-PASS (`pu_hp`), HALF, DOUBLE, ... LOW-PASS (no
+  REVERSE); the latched key lit.
 - Lengths musical (the owner's): `poly_len` (12/6/24 mostly, 10/14, rarely 5/7/9/13) against an anchor of 8/16/32;
   FIZZ's lead, BLOOM's bass, SWAMP's chords anchor; the generic dealing (TEMPLE) remade by its own dice.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,

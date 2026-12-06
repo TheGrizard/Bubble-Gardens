@@ -19,7 +19,7 @@
  *   SAVE               keep the patch; PLAY start / stop; HOME held + OCT- / OCT+  back and forward through the patches
  *                      REC replaced; OCT- / OCT+ the keys' octave
  *   white keys         the voice played in the scale (HOME held: the bottom four mute A, B, C, D)
- *   black keys         performance effects while held (half, double, reverse, freeze, stutter, ratchet, scatter, slide,
+ *   black keys         performance effects while held (high-pass, half, double, freeze, stutter, ratchet, scatter, slide,
  *                      octave down, up, low-pass); HOME held: the randomisers (A's shape, note, cutoff; B's ...) */
 #include "fastmath.h"
 #include "dsp/engine.h"
@@ -691,7 +691,7 @@ static void patch_queue(const Patch *np_in, int kind, int slot)
 }
 static const Patch *patch_next(void) { return eng.pend_on ? &eng.pend : &set.cur; }
 
-enum { ROLL_ALL, ROLL_SEQS, ROLL_INSTRUMENT, ROLL_CABLES };
+enum { ROLL_ALL, ROLL_SEQS, ROLL_INSTRUMENT, ROLL_CABLES, ROLL_FX };
 static void roll(int kind)
 {
     const Patch *base = patch_next();
@@ -703,12 +703,13 @@ static void roll(int kind)
     case ROLL_SEQS: patch_roll_patterns(&np, seed); break;
     case ROLL_INSTRUMENT: patch_roll_instrument(&np, seed); break;
     case ROLL_CABLES: patch_roll_cables(&np, seed); break;
+    case ROLL_FX: patch_roll_fx(&np, seed); break;
     default: patch_roll(&np, seed, !CLK_IN); break;   /* (a new key too, unless following a clock) */
     }
     if (!set.playing && !CLK_IN && kind == ROLL_ALL) tempo = PERS_TEMPO[np.pers % NUM_PERS] - 40;   /* (stopped: the personality's) */
     np.tempo = (uint8_t)tempo;
     patch_queue(&np, PEND_REC, 255);
-    static const char *const WHAT[4] = { "NEW PATCH", "NEW SEQUENCERS", "NEW INSTRUMENT", "REWIRED" };
+    static const char *const WHAT[5] = { "NEW PATCH", "NEW SEQUENCERS", "NEW INSTRUMENT", "REWIRED", "NEW EFFECTS" };
     char nm[32]; patch_name(np.seed, nm);
     char t[32] = ""; text_cat(t, WHAT[kind]); if (set.playing) text_cat(t, ", NEXT BAR");
     pop(t, nm, OSC_C[(seed >> 3) % NSRC]);
@@ -996,7 +997,7 @@ static void keys_input(uint32_t keys, int home)
     }
     /* the black keys: PERFORMANCE EFFECTS while held (the last pressed wins), as Expectation Reality's; with HOME held,
      * the randomisers (a new value at each note) */
-    static const uint8_t PK[11] = { PU_HALF, PU_DOUBLE, PU_REVERSE, PU_FREEZE, PU_STUTTER, PU_RATCHET, PU_SCATTER, PU_SLIDE,
+    static const uint8_t PK[11] = { PU_HPF, PU_HALF, PU_DOUBLE, PU_FREEZE, PU_STUTTER, PU_RATCHET, PU_SCATTER, PU_SLIDE,
                                     PU_OCTDN, PU_OCTUP, PU_LPF };
     static int8_t pu_key = -1;
     if (pu_key >= 0 && !(keys >> BK[pu_key] & 1u)) {   /* (let go: another still held takes over, or none) */
@@ -1071,6 +1072,7 @@ static void input(void)
     if (down >> B_REC & 1u) {
         if (btn >> B_SEL & 1u) { roll(ROLL_INSTRUMENT); ui.sel_used = 1; ui.rec_t = 0; }
         else if (home) { roll(ROLL_CABLES); ui.home_used = 1; ui.rec_t = 0; }
+        else if (btn >> B_FX & 1u) { roll(ROLL_FX); ui.rec_t = 0; }   /* (FX held: the effects only) */
         else { ui.rec_t = plat_ms(); ui.rec_used = 0; }
     }
     if (ui.rec_t && (btn >> B_REC & 1u) && !ui.rec_used && plat_ms() - ui.rec_t >= 900u) { roll(ROLL_SEQS); ui.rec_used = 1; }
@@ -1107,6 +1109,8 @@ static void input(void)
         for (int pg = 0; pg < NPAGES; pg++) used |= 1u << PAGE_BTN[pg];
         uint32_t lit = (btn & used) | 1u << PAGE_BTN[ui.page] | (set_dirty ? 1u << B_SAVE : 0u) | (set.playing ? LED_PLAY_GREEN : 0u);
         uint32_t klit = keys;
+        if (ui.lat1) { static const uint8_t BKL[11] = PLAT_BLACK_KEYS; if (BKL[ui.lat1 - 1] < NKEYS) klit |= 1u << BKL[ui.lat1 - 1]; }   /* (a
+                                                  * latched effect's key stays lit, as on Expectation Reality) */
         if (home) { static const uint8_t WKM[16] = PLAT_WHITE_KEYS; for (int s = 0; s < NSRC; s++) klit = eng.mute[s] ? klit & ~(1u << WKM[s]) : klit | 1u << WKM[s]; }
         plat_lights(lit, klit, used | LED_PLAY_GREEN, 0x7FFFFFFu, 1);
     }
@@ -1585,6 +1589,7 @@ void app_frame(void)
     if (now - ui.last_head >= 100u && !full_now()) { ui.last_head = now; draw_header(); }
     else beat_box();
 }
+static uint32_t mark_seed_v;   /* (the tests': a seed noted, to see that it stays) */
 
 #ifdef PLAT_HOST
 int app_expect(const char *what, int *got)
@@ -1607,6 +1612,9 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "drvtype")) *got = set.cur.drvtype;
     else if (!strcmp(what, "lofitype")) *got = set.cur.lofitype;
     else if (!strcmp(what, "cmptype")) *got = set.cur.cmptype;
+    else if (!strcmp(what, "chorus")) *got = set.cur.drive;
+    else if (!strcmp(what, "markseed")) { mark_seed_v = set.cur.seed; *got = 0; }
+    else if (!strcmp(what, "sameseed")) { *got = set.cur.seed == mark_seed_v; }
     else if (!strcmp(what, "panning")) *got = set.cur.panning;
     else if (!strcmp(what, "fattack")) *got = set.cur.fattack;
     else if (!strcmp(what, "keytrk")) *got = set.cur.keytrk;

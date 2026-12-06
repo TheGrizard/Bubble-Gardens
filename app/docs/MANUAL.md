@@ -48,6 +48,7 @@ under the kick and answers the snare, and the drums play in the garden's key.
 | REC held (about a second) | new sequencers on the same instrument |
 | SEL held + REC | a new instrument playing the same sequences |
 | HOME held + REC | the cables and LFOs rewired |
+| FX held + REC | new effects, everything else kept |
 | HOME held + OCT- / OCT+ | back and forward through the patches REC replaced |
 | OCT- / OCT+ | the keys' octave |
 | SAVE | keep the patch (16 places) |
@@ -556,8 +557,10 @@ depth is held back so it can't run away. **TANGLE** (MOTION, below) scales every
 their depths wander, tangling and untangling by themselves.
 
 **An LFO's destinations** (TO): any oscillator's **SHAPE**, **RING** or **SYNC**, the **LOW-PASS**, **HIGH-PASS** or
-**RESONANCE**, any oscillator's **PAN** or **LEVEL**, the ENVELOPE's **DECAY** (and so its release) or the FILTER
-ENV's **F.DECAY** (each up to two octaves of time, longer or shorter: notes that stretch and shrink as it moves). (Not the pitch, from v0.6: a wobbling pitch only put things out
+**RESONANCE**, any oscillator's **PAN** or **LEVEL**, the ENVELOPE's **DECAY** (and so its release) or **ATTACK**, the FILTER ENV's **F.DECAY** or **F.ATTACK** (the
+decays up to two octaves of time, the attacks three, longer or shorter: notes that stretch and shrink, swell or snap
+as it moves). You set an LFO's destination on the **MATRIX** page: pick its slot with K1, then TO with K3; these four
+are at the end of the list, after the LEVELs. (Not the pitch, from v0.6: a wobbling pitch only put things out
 of tune; an old patch's LFO there now does nothing. For a gentle drift, the CHORUS's VHS.) What each does:
 
 | Destination | An LFO there |
@@ -785,6 +788,7 @@ stopped, at once. The popup shows its name, key, scale and how many cables it ha
 | **REC held** (about a second) | the sequencers: their types, lengths, rates, densities, which oscillators they play, their voicings, ranges, roots and lanes; the swing | the instrument, the key and scale, the effects |
 | **SEL held + REC** | the instrument: the oscillators' types, shapes, ratios, octaves, drives, levels and pans, the envelope and filter, the cables and LFOs | the sequencers, the key and scale, the effects |
 | **HOME held + REC** | the cables (how many, from where to where, how deep) and where the LFOs go and how deep | everything else, the LFOs' shapes and rates too |
+| **FX held + REC** | the effects: the CHORUS and its kind, LO-FI and its kind, COMP and its mode, PANNING (dealt as the personality's rolls would) | everything else: the sounds, the sequences, the swing, WIDTH and LOW CUT |
 
 Every roll chains the oscillators so they interact: one into the next one's pitch (FM or PM), often back again (a
 loop), across into a third, the rest at random; how many depends on the personality, each dealt gently (at most 10:
@@ -817,9 +821,9 @@ as they were. Holding several, the last pressed wins. Low to high:
 
 | Key | Effect |
 |---|---|
-| 1 | **HALF TIME**: every step twice as long |
-| 2 | **DOUBLE TIME**: twice as quick |
-| 3 | **REVERSE**: the sequences backwards |
+| 1 | **HIGH-PASS**: the low end thinning away (up about five octaves), back as you let go |
+| 2 | **HALF TIME**: every step twice as long |
+| 3 | **DOUBLE TIME**: twice as quick |
 | 4 | **FREEZE**: the step playing now, over and over |
 | 5 | **STUTTER**: each note doubled |
 | 6 | **RATCHET**: each note four times, rolled |
@@ -831,7 +835,7 @@ as they were. Holding several, the last pressed wins. Low to high:
 
 **Latching**, as on Expectation Reality: hold **OCT-** as you press a black key and its effect stays on until the
 next two-bar line; hold **OCT+** and it stays on for good. Press the key again to let it go, or press OCT+ on its own
-to let go of whatever is latched. One effect plays at a time: a key you hold plays over the latched one while you
+to let go of whatever is latched. The latched effect's key stays lit. One effect plays at a time: a key you hold plays over the latched one while you
 hold it, and latching a new one replaces the old. (Used like this, OCT- and OCT+ don't move the keys' octave; on
 their own they do, when you let go of them.)
 

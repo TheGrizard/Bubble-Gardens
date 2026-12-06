@@ -56,7 +56,9 @@ extern const char *const KIND_NAME[NKINDS];
 #define DST_LEVEL (DST_PAN + NSRC)
 #define DST_DECAY (DST_LEVEL + NSRC)      /* (v0.11: the ENVELOPE's DECAY, its release too; the FILTER ENV's) */
 #define DST_FDECAY (DST_DECAY + 1)
-#define NLDST (DST_FDECAY + 1)            /* an LFO's or a lane's 33 */
+#define DST_ATTACK (DST_FDECAY + 1)       /* (v1.1: the ENVELOPE's ATTACK, the FILTER ENV's) */
+#define DST_FATTACK (DST_ATTACK + 1)
+#define NLDST (DST_FATTACK + 1)           /* an LFO's or a lane's 35 */
 
 enum { V_ENV, V_GATE, V_DRONE, V_LEGATO, NUM_VCA };
 enum { VM_ONE, VM_PAIRS, NUM_VMODES };
@@ -158,6 +160,7 @@ void patch_roll(Patch *p, uint32_t seed, int all);          /* everything */
 void patch_roll_patterns(Patch *p, uint32_t seed);          /* REC held: new patterns, the instrument kept */
 void patch_roll_instrument(Patch *p, uint32_t seed);        /* SEL held + REC: a new instrument, the patterns kept */
 void patch_roll_cables(Patch *p, uint32_t seed);            /* HOME held + REC: the cables rewired */
+void patch_roll_fx(Patch *p, uint32_t seed);                /* FX held + REC: new effects, everything else kept */
 void patch_type_changed(Patch *p, int src);                 /* EDIT's TYPE turned: its variant dealt to suit */
 void patch_name(uint32_t seed, char *out);                  /* two words: VELVET SPORE */
 int patch_ncables(const Patch *p);                          /* cables in use */

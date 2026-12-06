@@ -53,3 +53,11 @@ wait 6000
 expect playing 1
 expect events0 >0
 expect tempo 100
+# FX held + REC: new effects only, the patch itself (its seed, its sounds) kept
+expect markseed 0
+press FX
+tap REC
+release FX
+wait 6000
+expect sameseed 1
+expect playing 1

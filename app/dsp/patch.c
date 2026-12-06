@@ -39,6 +39,8 @@ void dst_text(int dst, char *out)
     else if (dst < DST_LEVEL) { a = SRC_NAME[(dst - DST_PAN) % NSRC]; b = "PAN"; }
     else if (dst == DST_DECAY) b = "DECAY";
     else if (dst == DST_FDECAY) b = "F.DECAY";
+    else if (dst == DST_ATTACK) b = "ATTACK";
+    else if (dst == DST_FATTACK) b = "F.ATTACK";
     else { a = SRC_NAME[(dst - DST_LEVEL) % NSRC]; b = "LEVEL"; }
     int n = 0;
     while (*a) out[n++] = *a++;
@@ -733,6 +735,18 @@ void patch_roll(Patch *p, uint32_t seed, int all)
         Rng d; rng_seed(&d, seed ^ 0xD1Au);
         p->dyn = (uint8_t)rr(&d, DY[p->pers % NUM_PERS][0], DY[p->pers % NUM_PERS][1]);
     }
+}
+
+/* FX held + REC (the owner's): new effects for the patch playing, all else as it is: the CHORUS, LO-FI and COMP, their
+ * kinds, PANNING; dealt as a roll of its personality would, but on a seed of their own; the swing (the groove) kept */
+void patch_roll_fx(Patch *p, uint32_t seed)
+{
+    Patch q = *p; q.seed = seed;
+    Rng r; rng_seed(&r, seed ^ 0xEFFu);
+    deal_fx(&q, &r);
+    if (q.pers == PERS_FIZZ || q.pers == PERS_BLOOM) { if (q.lofi > 20) q.lofi = 20; q.lofitype = 0; }   /* (clean, as their rolls) */
+    p->drive = q.drive; p->drvtype = q.drvtype; p->lofi = q.lofi; p->lofitype = q.lofitype;
+    p->comp = q.comp; p->cmptype = q.cmptype; p->panning = q.panning;
 }
 
 void patch_roll_patterns(Patch *p, uint32_t seed)

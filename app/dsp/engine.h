@@ -77,6 +77,7 @@ typedef struct {
     uint32_t on_tick; int on_set, on_tie;   /* its last note's start (notes starting together are one note) */
     float lpf, lpf_d, hpf, hpf_d, sq;    /* its cutoffs (following its own notes), its SQUELCH */
     float lad[2][4], hlp[2], hbp[2];   /* the LOW PASS (a four-pole ladder, each side), the HIGH PASS */
+    float lG, lGd, linv, linvd;          /* (the ladder's coefficients, worked out every 8 samples and glided between) */
 } Voice;
 
 typedef struct Engine Engine;
@@ -133,7 +134,7 @@ struct Engine {
     float qv[NSEQ], qv_s[NSEQ];          /* each sequencer's melody now (and slid), -1..1: SEQ 1, SEQ 2 as LFO shapes */
     float lpq, lk, lcomp; int lp_open, hp_on; float lp_ow, hp_w;   /* (lk: the ladder's feedback, RESO; lcomp its level
                                                   * made up) */   /* the filters' resonance and their fading in and out, shared */
-    float l_lp, l_hp, l_reso, rnd_lp, l_dec, l_fdec; Drift df;  /* the LFOs', lanes' and DRIFT's on the cutoffs and resonance */
+    float l_lp, l_hp, l_reso, rnd_lp, l_dec, l_fdec, l_att, l_fatt; Drift df;  /* the LFOs', lanes' and DRIFT's on the cutoffs and resonance */
     Drift dfx[3]; float fx_dr[3];        /* DRIFT: the effects' amounts (DRIVE, LO-FI, COMP) morphing (1: as set), for the
                                           * effects' core */
     int ev_sec;                          /* EVOLVE: the two-bar section it last looked at */
@@ -146,7 +147,7 @@ struct Engine {
     uint8_t midi_on, midi_ch, midi_clock;
     uint8_t mo_note[4]; int mo_left[4];  /* each channel's note sounding, blocks until its note-off */
     /* the keys: punch-ins, randomisers, mutes (the UI's) */
-    volatile int pu_want; volatile float pu_press; int pu; float pu_mix, pu_lp;   /* (pu: the black key held: a
+    volatile int pu_want; volatile float pu_press; int pu; float pu_mix, pu_lp, pu_hp;   /* (pu: the black key held: a
                                                   * performance effect; pu_lp its LOW-PASS, glided) */
     volatile float pu_hpw, pu_lpw;
     volatile uint8_t rnd_bits[NSRC]; volatile float rnd_depth[NSRC];

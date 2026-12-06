@@ -588,6 +588,8 @@ static void mod_to(Engine *e, int to, float v, float d, int stepped, float hz)
     else if (to < DST_LEVEL) e->S[(to - DST_PAN) % NSRC].l_pan += v * d * 0.5f;
     else if (to == DST_DECAY) e->l_dec += v * d * 2.0f;      /* (DECAY, and so the release: up to two octaves of time either way) */
     else if (to == DST_FDECAY) e->l_fdec += v * d * 2.0f;    /* (the FILTER ENV's decay) */
+    else if (to == DST_ATTACK) e->l_att += v * d * 3.0f;     /* (ATTACK: three octaves of time either way, 2 ms at the least) */
+    else if (to == DST_FATTACK) e->l_fatt += v * d * 3.0f;
     else e->S[(to - DST_LEVEL) % NSRC].l_lvl *= 1.0f - fm_minf(1.0f, d) * (0.5f - 0.5f * v);
 }
 
@@ -601,7 +603,7 @@ static void control_mods(Engine *e, float beat, float dts)
 {
     const Patch *p = e->p;
     for (int s = 0; s < NSRC; s++) { Src *S = &e->S[s]; S->l_semi = S->l_shp = S->l_pan = 0; S->l_amp = S->l_lvl = 1; S->l_deg = 0; }
-    e->l_lp = e->l_hp = e->l_reso = 0; e->l_dec = e->l_fdec = 0;
+    e->l_lp = e->l_hp = e->l_reso = 0; e->l_dec = e->l_fdec = e->l_att = e->l_fatt = 0;
     /* DRIFT, the mixer (After Images'): the four fading in and out (each at its own pace, never all at once), wandering
      * round the stereo, their timbres and the filter morphing, the effects' amounts too; at 0 everything as set */
     float D = (float)p->drift * 0.01f, C = (float)p->chaos * 0.01f;
@@ -713,22 +715,24 @@ static void control_voice(Engine *e)
     /* MOOD: 12 o'clock the patch as set; to the left darker, to the right brighter (the low-pass, SQUELCH), and either way
      * the notes longer either way, blurring together (softer attacks, longer DECAY, the filter envelope's too) */
     float m = (float)p->mood * 0.01f, mo = fm_fabsf(m - 0.5f) * 2.0f;
-    float ta = fm_maxf(0.002f, 0.0012f * fm_exp2f(att_oct(p->attack) + mo * 1.2f));   /* (2 ms at
+    float ta = fm_maxf(0.002f, 0.0012f * fm_exp2f(att_oct(p->attack) + mo * 1.2f + e->l_att));   /* (2 ms at
                                                   * least: never a click) */
     float td = 0.015f * fm_exp2f((float)p->decay * 0.01f * 8.0f + mo * 3.6f + e->l_dec);   /* (at either end ~12 times as long) */
     e->att_k = 1.0f - fm_expf(-1.0f / (ta * SR));
     e->dec_k = fm_expf(-6.9f / (td * SR));
     float lp = (float)p->lp * 0.01f, hp = (float)p->hp * 0.01f;
     float kt = (float)p->keytrk * 0.01f;        /* KEY: 0 none, 50 half an octave an octave (as before), 100 a full octave */
-    float fta = fm_maxf(0.002f, 0.0012f * fm_exp2f(att_oct(p->fattack) + mo * 1.2f));
+    float fta = fm_maxf(0.002f, 0.0012f * fm_exp2f(att_oct(p->fattack) + mo * 1.2f + e->l_fatt));
     float ftd = 0.015f * fm_exp2f((float)p->fdecay * 0.01f * 8.0f + mo * 3.6f + e->l_fdec);
     e->fatt_k = 1.0f - fm_expf(-1.0f / (fta * SR));
     e->fdec_k = fm_expf(-6.9f / (ftd * SR));
-    float hc = 20.0f * fm_exp2f(hp * 7.0f + e->l_hp);
+    e->pu_hp += ((e->pu == PU_HPF ? 5.3f : 0.0f) - e->pu_hp) * 0.04f;   /* (the black key's HIGH-PASS: up ~5 octaves, the low
+                                                  * end thinning away, back as it's let go) */
+    float hc = 20.0f * fm_exp2f(hp * 7.0f + e->l_hp + e->pu_hp);
     e->pu_lp += ((e->pu == PU_LPF ? -3.0f : 0.0f) - e->pu_lp) * 0.04f;   /* (the black key's LOW-PASS: closing ~3 octaves over
                                                   * ~25 ms, opening again as it's let go) */
     e->lp_open = p->lp >= 100 && e->l_lp + e->rnd_lp + e->pu_lp <= 0.0f && p->squelch == 0;
-    e->hp_on = p->hp > 0 || e->l_hp > 0.05f;
+    e->hp_on = p->hp > 0 || e->l_hp > 0.05f || e->pu_hp > 0.05f;
     e->lpq = 1.4f - 1.32f * clamp01((float)p->reso * 0.01f + e->l_reso);
     {   float rz = clamp01((float)p->reso * 0.01f + e->l_reso);   /* (the ladder's RESO: up to the edge of singing; the
                                                   * level it loses in the low end as it rises half made up) */
@@ -1054,15 +1058,22 @@ void engine_block_patch(Engine *e)
                 {   /* a four-pole ladder (24 dB an octave, a Moog's), solved without delay (Zavalishin's), its feedback
                      * the RESO, softly saturated as it comes in; the FILTER ENV sweeping it in octaves (SQUELCH up to
                      * ~5), as an analogue's does, so it opens with a snap and closes like a voice */
-                    float fo = V->lpf * clampf(1.0f + lpm, 0.08f, 12.0f) * fm_exp2f(V->sq * V->fenv + LAD_OCT);
-                    float x = fm_minf(0.5f * fo, 1.2f), x2 = x * x, g = x * (15.0f - x2) / (15.0f - 6.0f * x2);   /* (tan, Pade) */
-                    float G = g / (1.0f + g), iG = 1.0f - G, G2 = G * G, G4 = G2 * G2;
+                    if ((j & 7) == 0) {                  /* (the cutoff's exponential, its tan and the two divisions worked out
+                                                  * every 8 samples only, glided between: the device's divisions are dear) */
+                        float fo = V->lpf * clampf(1.0f + lpm, 0.08f, 12.0f) * fm_exp2f(V->sq * V->fenv + LAD_OCT);
+                        float x = fm_minf(0.5f * fo, 1.2f), x2 = x * x, g = x * (15.0f - x2) / (15.0f - 6.0f * x2);   /* (tan, Pade) */
+                        float Gt = g / (1.0f + g), G2t = Gt * Gt, it = 1.0f / (1.0f + e->lk * G2t * G2t);
+                        V->lGd = (Gt - V->lG) * 0.125f; V->linvd = (it - V->linv) * 0.125f;
+                    }
+                    V->lG += V->lGd; V->linv += V->linvd;
+                    float G = V->lG, iG = 1.0f - G, G2 = G * G, G4 = G2 * G2;
                     float o[2];
                     for (int c = 0; c < 2; c++) {
                         float *st = V->lad[c], in = c ? sumR : sumL;
                         float sig = iG * (G2 * G * st[0] + G2 * st[1] + G * st[2] + st[3]);
-                        float y4 = (G4 * in + sig) / (1.0f + e->lk * G4);
-                        float u = 0.5f * (in - e->lk * y4); u = fm_fabsf(u) > 3.0f ? (u > 0 ? 1.0f : -1.0f) : u * (27.0f + u * u) / (27.0f + 9.0f * u * u);
+                        float y4 = (G4 * in + sig) * V->linv;
+                        float u = 0.5f * (in - e->lk * y4);   /* (softly saturated: a cubic, no division) */
+                        u = u > 1.5f ? 1.0f : u < -1.5f ? -1.0f : u - u * u * u * (4.0f / 27.0f);
                         float y = 2.0f * u;
                         for (int k = 0; k < 4; k++) { float vv = (y - st[k]) * G; y = vv + st[k]; st[k] = y + vv; }
                         if (!(fm_fabsf(st[3]) < 16.0f)) { st[0] = st[1] = st[2] = st[3] = 0.0f; y = 0.0f; }   /* (never runs away) */
