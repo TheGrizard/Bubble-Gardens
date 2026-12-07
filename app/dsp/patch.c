@@ -41,6 +41,9 @@ const char *const PROG_NAME[NUM_PROGS] = { "OFF", "I VI III VII", "I IV VI V", "
 const int8_t PROG_DEG[NUM_PROGS][4] = {
     { 0, 0, 0, 0 }, { 0, -2, 2, -1 }, { 0, 3, -2, -3 }, { 0, -1, -2, -1 }, { 0, 0, -2, -1 }, { 0, 2, -1, 3 },
     { 0, -2, 0, -2 }, { 0, 3, 0, 3 }, { 0, -1, 0, -1 } };
+const char *const ARR_NAME[NUM_ARR] = { "OFF", "16 BARS", "32 BARS", "64 BARS" };
+const char *const CR_NAME[NUM_CR] = { "OFF", "1/2 BAR", "1 BAR", "2 BARS" };
+
 int prog_off(const Patch *p, uint32_t tick)
 {
     if (!p->prog || p->prog >= NUM_PROGS) return 0;
@@ -771,6 +774,7 @@ static int bloom_stab(const Patch *p) { int t = p->s[p->q[1].to[0] % NSRC].type;
  * polish (the chorus, the glue) not always on; the roles broken now and then */
 int patch_temper = 0, patch_temper_force = -1;
 static void deal_prog(Patch *p, uint32_t seed);
+static void deal_form(Patch *p, uint32_t seed);
 const char *const TEMPER_NAME[NUM_TEMPERS] = { "TAME", "ALIVE", "FERAL" };
 
 static int ratio_whole(int r) { return r <= 5; }   /* (1:1 2:1 3:1 4:1 1:2 3:2: a harmonic between them) */
@@ -928,7 +932,7 @@ void patch_roll(Patch *p, uint32_t seed, int all)
         p->brk = (uint8_t)(p->pers == PERS_SWAMP ? rr(&d, 45, 75) : 0);   /* (BREAKS: SWAMP's, broken) */
     }
     {   Rng t; rng_seed(&t, seed ^ 0x7E3Fu); temper(p, &t, 1); }   /* (the temperament: its own dice) */
-    deal_prog(p, seed);
+    deal_prog(p, seed); deal_form(p, seed);
 }
 
 /* FX held + REC (the owner's): new effects for the patch playing, all else as it is: the CHORUS, LO-FI and COMP, their
@@ -997,6 +1001,23 @@ static void deal_prog(Patch *p, uint32_t seed)
     else { int x = rng_int(&t, 10); p->prog_bars = (uint8_t)(x < 1 ? 0 : x < 7 ? 1 : 2); }
 }
 
+/* ARRANGE and TAKE TURNS dealt (v1.5, the owner's): FIZZ and BLOOM arranged in sections half the time, TEMPLE's and
+ * SWAMP's two sequencers answering each other more often */
+static void deal_form(Patch *p, uint32_t seed)
+{
+    Rng t; rng_seed(&t, seed ^ 0xF0A3u);
+    static const float PA[NUM_PERS] = { 0.5f, 0.55f, 0.3f, 0.25f }, PC[NUM_PERS] = { 0.15f, 0.08f, 0.35f, 0.45f };
+    p->arr = 0; p->cr = 0;
+    if (rng_chance(&t, PA[p->pers % NUM_PERS])) {
+        int x = rng_int(&t, 20);
+        p->arr = (uint8_t)(p->pers == PERS_TEMPLE ? 3 : p->pers == PERS_BLOOM ? (x < 3 ? 1 : x < 15 ? 2 : 3) : p->pers == PERS_FIZZ ? (x < 6 ? 1 : 2) : (x < 10 ? 2 : 3));
+    }
+    if (rng_chance(&t, PC[p->pers % NUM_PERS])) {
+        int x = rng_int(&t, 10);
+        p->cr = (uint8_t)(p->pers == PERS_SWAMP ? (x < 5 ? 1 : 2) : p->pers == PERS_TEMPLE ? (x < 6 ? 3 : 2) : 2);
+    }
+}
+
 void patch_roll_patterns(Patch *p, uint32_t seed)
 {
     Rng r; rng_seed(&r, seed ^ 0x5EEDu);
@@ -1013,7 +1034,7 @@ void patch_roll_patterns(Patch *p, uint32_t seed)
         for (int i = 0; i < NSEQ; i++) { p->q[i].to[0] = to[i][0]; p->q[i].to[1] = to[i][1]; }
         if (p->pers == PERS_BLOOM) bloom_seqs(p, &r, st); else fizz_seqs(p, &r);
     }
-    deal_prog(p, seed ^ 0x5EEDu);               /* (new sequencers: a new progression under them too) */
+    deal_prog(p, seed ^ 0x5EEDu); deal_form(p, seed ^ 0x5EEDu);   /* (new sequencers: a new progression under them, a new form) */
 }
 
 void patch_roll_instrument(Patch *p, uint32_t seed)
@@ -1089,7 +1110,7 @@ int patch_ok(const Patch *p)
                                                   * sequencer, to anything an LFO can) */
         if (c->on > 1 || c->from >= NSRC + NSEQ || !cab_to_ok(c->from, c->to) || c->amt > 100) return 0; }
     for (int i = 0; i < NLFO; i++) if (p->ltrig[i] >= NUM_LTRIG) return 0;
-    if (p->dyn > 100 || p->brk > 100 || p->algo >= NUM_ALGOS || p->prog >= NUM_PROGS || p->prog_bars > 2) return 0;
+    if (p->dyn > 100 || p->brk > 100 || p->algo >= NUM_ALGOS || p->prog >= NUM_PROGS || p->prog_bars > 2 || p->arr >= NUM_ARR || p->cr >= NUM_CR) return 0;
     for (int i = 0; i < NLFO; i++) if (p->l[i].shape >= NUM_LSHAPES || p->l[i].rate >= NUM_LRATES || p->l[i].to >= NLDST || p->l[i].depth > 100) return 0;
     for (int i = 0; i < NSEQ; i++) {
         const SeqP *q = &p->q[i];

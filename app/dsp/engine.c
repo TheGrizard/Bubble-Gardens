@@ -257,8 +257,44 @@ static uint32_t step_tps(const Engine *e, int q)
     return tps;
 }
 
+/* ARRANGE (v1.5): the cycle in eight parts: GROOVE (two: the bass alone, the filter down), BUILD (two: both, the filter
+ * opening), FULL (two: open, a little busier), BREAK (one: the bass out), RISE (one: both, the filter and the busyness
+ * climbing into the next cycle). The bass: the sequencer on a BASSLINE, else the one on the lower oscillators */
+static int arr_part(const Patch *p, uint32_t t, float *frac)
+{
+    uint32_t cyc = (uint32_t)(4 * TPB) * (16u << (p->arr - 1)), at = t % cyc;
+    uint32_t part = at * 8u / cyc;
+    if (frac) *frac = (float)(at - part * (cyc / 8u)) / (float)(cyc / 8u);
+    return (int)part;
+}
+static int bass_seq(const Patch *p)
+{
+    if (p->q[1].gen == G_BASS && p->q[0].gen != G_BASS) return 1;
+    if (p->q[0].gen == G_BASS) return 0;
+    int o0 = p->s[p->q[0].to[0] % NSRC].octave + p->s[p->q[0].to[1] % NSRC].octave, o1 = p->s[p->q[1].to[0] % NSRC].octave + p->s[p->q[1].to[1] % NSRC].octave;
+    return o1 < o0;
+}
+/* whether a sequencer rests at a tick: ARRANGE's sections, or TAKE TURNS (each its own window, the first sequencer first;
+ * not while a section has one of them out: the other plays on alone). A rest only skips the notes: the pattern runs on */
+static int seq_rests(const Patch *p, int q, uint32_t t)
+{
+    int out[NSEQ] = { 0, 0 };
+    if (p->arr && p->arr < NUM_ARR) {
+        int part = arr_part(p, t, 0), bq = bass_seq(p);
+        if (part < 2) out[!bq] = 1;
+        else if (part == 6) out[bq] = 1;
+    }
+    if (out[0] || out[1]) return out[q];
+    if (p->cr && p->cr < NUM_CR) {
+        uint32_t span = (uint32_t)(2 * TPB) << (p->cr - 1);
+        return (int)((t / span) & 1u) != q;
+    }
+    return 0;
+}
+
 static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
 {
+    if (seq_rests(e->p, q, t)) return;
     Patch *p = e->p; SeqS *Q = &e->Q[q]; const SeqP *sp = &p->q[q];
     int len = Q->pat.len ? Q->pat.len : 16;
     float tps = (float)tps_i;                    /* (the step as it plays: its rolls and gates fit it) */
@@ -718,6 +754,22 @@ static void control_mods(Engine *e, float beat, float dts)
     e->l_sq = e->l_width = e->l_tangle = 0; for (int k = 0; k < 6; k++) e->fxa[k] = 0;
     e->l_swing = e->l_vx = e->l_vy = 0; for (int q = 0; q < NSEQ; q++) e->l_rate[q] = e->l_acc[q] = 0;
     for (int q = 0; q < NSEQ; q++) e->l_gate[q] = e->l_act[q] = 0;
+    {   /* ARRANGE: the filter and the busyness following the sections (glided ~70 ms: a section's edge never steps) */
+        float f = 0.0f, b = 0.0f;
+        if (p->arr && p->arr < NUM_ARR) {
+            float fr; int part = arr_part(p, e->tick, &fr);
+            switch (part) {
+            case 0: case 1: f = -0.7f; break;
+            case 2: f = -0.7f + 0.35f * fr; break;
+            case 3: f = -0.35f + 0.6f * fr; break;
+            case 4: case 5: f = 0.25f; b = 0.12f; break;
+            case 6: f = -0.45f; break;
+            default: f = -0.9f + 1.15f * fr; b = 0.35f * fr; break;
+            }
+        }
+        e->arr_f += (f - e->arr_f) * 0.01f; e->arr_b += (b - e->arr_b) * 0.01f;
+        e->l_lp += e->arr_f; for (int q = 0; q < NSEQ; q++) e->l_act[q] += e->arr_b;
+    }
     /* DRIFT, the mixer (After Images'): the four fading in and out (each at its own pace, never all at once), wandering
      * round the stereo, their timbres and the filter morphing, the effects' amounts too; at 0 everything as set */
     float D = (float)p->drift * 0.01f, C = (float)p->chaos * 0.01f;

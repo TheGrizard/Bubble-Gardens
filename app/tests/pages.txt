@@ -134,3 +134,25 @@ turn K4 60
 expect algo 8
 turn K4 -60
 expect algo 0
+# v1.4-1.5: CHORDS (GLO five times): PROGRESSION, EACH CHORD, ARRANGE, TAKE TURNS
+tap GLO
+tap GLO
+tap GLO
+wait 200
+expect page 22
+turn K1 -60
+turn K1 1
+expect prog 1
+turn K2 -60
+turn K2 2
+expect progbars 2
+turn K3 -60
+turn K3 2
+expect arr 2
+turn K4 -60
+turn K4 1
+expect cr 1
+turn K3 -60
+turn K4 -60
+expect arr 0
+expect cr 0

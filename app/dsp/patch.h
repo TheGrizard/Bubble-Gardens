@@ -139,6 +139,10 @@ extern const char *const PERS_NAME[NUM_PERS];
 #define NUM_PROGS 9                      /* PROGRESSION (v1.4): OFF and eight, four chords round (two-chord ones twice) */
 extern const char *const PROG_NAME[NUM_PROGS];
 extern const int8_t PROG_DEG[NUM_PROGS][4];   /* each chord's root, in the scale's steps from the key's (kept near it) */
+#define NUM_ARR 4                        /* ARRANGE: OFF, 16, 32, 64 BARS */
+#define NUM_CR 4                         /* TAKE TURNS: OFF, 1/2 BAR, 1 BAR, 2 BARS */
+extern const char *const ARR_NAME[NUM_ARR];
+extern const char *const CR_NAME[NUM_CR];
 #define NUM_TEMPERS 3
 extern int patch_temper, patch_temper_force;                           /* the last roll's TEMPERAMENT: 0 TAME, 1 ALIVE, 2 FERAL */
 extern const char *const TEMPER_NAME[NUM_TEMPERS];
@@ -202,7 +206,11 @@ typedef struct {
     Cable cx[NCAB - NCAB0];              /* (v1.1: cables 7 to 10; 0 before) */
     uint8_t prog;                        /* (v1.4) PROGRESSION: 0 OFF, else the chords the sequencers move through */
     uint8_t prog_bars;                   /* its chords' length: 0 one bar, 1 two, 2 four */
-    uint8_t ext[14];                     /* (room for what comes later: zero) */
+    uint8_t arr;                         /* (v1.5) ARRANGE: 0 OFF, sections over 16, 32 or 64 bars (groove, build, full,
+                                          * break, rise), from tick 0 (Expectation Reality's bar) */
+    uint8_t cr;                          /* (v1.5) TAKE TURNS: 0 OFF, the sequencers answering each other every half
+                                          * bar, bar or two bars (call and response) */
+    uint8_t ext[12];                     /* (room for what comes later: zero) */
 } Patch;
 #define PATCH_V5_SIZE (sizeof(Patch) - 16)   /* a patch as v1.1-1.3 saved it: all but the last 16 bytes */
 #define PATCH_V4_SIZE (PATCH_V5_SIZE - 4 * (NCAB - NCAB0))   /* a patch as v0.3-1.0 saved it: all but the last cables */

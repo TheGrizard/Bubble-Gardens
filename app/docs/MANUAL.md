@@ -798,6 +798,8 @@ Stopped, REC and choosing a personality bring the personality's tempo.
 |---|---|---|
 | K1 | **PROGRESSION**: the chords the sequencers move through | OFF, I VI III VII, I IV VI V, I VII VI VII, I I VI VII, I III VII IV, I VI, I IV, I VII |
 | K2 | **EACH CHORD**: how long each chord lasts | 1 BAR, 2 BARS, 4 BARS |
+| K3 | **ARRANGE**: sections over a cycle | OFF, 16 BARS, 32 BARS, 64 BARS |
+| K4 | **TAKE TURNS**: the two sequencers answering each other (call and response) | OFF, 1/2 BAR, 1 BAR, 2 BARS |
 
 A progression moves both sequencers' notes through the scale with the chord: the whole riff, bassline and melody
 shift up or down the scale together, so the hook stays the hook and the harmony moves under it. The numerals are
@@ -806,6 +808,28 @@ first beat (Expectation Reality's bar, when following its clock). The keys still
 OUT still sends the key's root each bar (so Expectation Reality's FOLLOW keeps the key). REC deals a progression on
 most FIZZ and BLOOM rolls (two bars a chord mostly), on a quarter of TEMPLE's (four bars a chord) and a fifth of
 SWAMP's; REC held (new sequencers) deals a new one too.
+
+**ARRANGE** turns the patch into a track that moves in sections, round and round, over 16, 32 or 64 bars counted from
+the first beat (Expectation Reality's bar):
+
+| Part of the cycle | Section | What happens |
+|---|---|---|
+| first quarter | **GROOVE** | the bass alone, the filter down |
+| second quarter | **BUILD** | the other sequencer comes in, the filter opening |
+| third quarter | **FULL** | everything, the filter open, a little busier |
+| next eighth | **BREAK** | the bass drops out, the filter half closed |
+| last eighth | **RISE** | everything back, the filter and the busyness climbing into the next cycle |
+
+The bass is the sequencer on a BASSLINE (else the one on the lower oscillators). A section only stops a sequencer's
+notes, never its pattern, so the riff comes back in exactly where it would have been; the filter moves are glided, so
+a section's edge never clicks. The automatic leveller evens the loudness out over a few seconds.
+
+**TAKE TURNS** is call and response: the first sequencer plays for a half bar, bar or two bars, then rests while the
+second answers, and so on. While ARRANGE has one of them out (GROOVE, BREAK), the other plays on alone.
+
+REC deals ARRANGE on about half of FIZZ's and BLOOM's rolls (16 or 32 bars; BLOOM sometimes 64), on some of TEMPLE's
+(64 bars) and SWAMP's; TAKE TURNS on SWAMP (45%, every half bar or bar), TEMPLE (35%, every one or two bars), now and
+then on FIZZ and BLOOM.
 
 ## 13. ARP: MIDI, channels, USB audio, Bluetooth
 

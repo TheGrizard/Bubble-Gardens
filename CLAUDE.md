@@ -191,6 +191,10 @@ effects) shared by all four oscillators: one voice.
   real v1.3 sim, migrate5.txt; `salgoN`/`sseedN` expects); 3624 of 3840 bytes. Dealing (own dice): FIZZ lead RIFF 75%,
   bass BASSLINE 80%; BLOOM bass BASSLINE 85%; `deal_prog` FIZZ 65%, BLOOM 60%, TEMPLE 25% (4 bars), SWAMP 20%; FERAL
   never glitches a riff's sequencer. Demos with a synthetic kick: /tmp/kick.py-style (4x4 BLOOM, 1 and 3 FIZZ).
+  Then (the owner's): ARRANGE (`Patch.arr`, from `ext`: 16/32/64 bars, 8 parts GROOVE GROOVE BUILD BUILD FULL FULL
+  BREAK RISE: `arr_part`, `seq_rests` skips a sequencer's notes in deal_step; `arr_f`/`arr_b` glided onto `l_lp`/`l_act`)
+  and TAKE TURNS (`Patch.cr`: 1/2, 1, 2 bars, sequencer q plays in window parity q, not while a section has one out);
+  `bass_seq` (BASSLINE, else the lower octaves); `deal_form`. No settings change (the ext bytes, zero before).
 - Lengths musical (the owner's): `poly_len` (12/6/24 mostly, 10/14, rarely 5/7/9/13) against an anchor of 8/16/32;
   FIZZ's lead, BLOOM's bass, SWAMP's chords anchor; the generic dealing (TEMPLE) remade by its own dice.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,
