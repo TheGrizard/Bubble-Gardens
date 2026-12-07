@@ -201,6 +201,10 @@ effects) shared by all four oscillators: one voice.
   patch_roll for FIZZ/BLOOM ends in it (scale kept when following, ARRANGE as dealt, no CR, no temperament); SEL + REC
   takes a fresh recipe's sound, REC held its sequences. It never sets the macros, MOTION or WIDTH (the player's).
   `deal_prog` deals nothing now. render STYLE= for the recipes alone.
+  Then (the owner's: BELLS/HYPNOTIC "too melodic", "two melodies", "basic", "boring"): the two recipes share one shape,
+  no tune and no bassline: SEQ 1 a rhythmic part on a note or two (RANGE 1/2 OCT) in a strange type cross-modulated by a
+  hidden in-tune sine, a random LFO stepping its SHAPE; SEQ 2 FALL a bar or two, a texture type excited by hidden noise
+  or a sine; FIZZ brighter and glitchier (BREAKS 20-45, digital lo-fi), BLOOM darker (oct -1 texture, SP-404).
 - Lengths musical (the owner's): `poly_len` (12/6/24 mostly, 10/14, rarely 5/7/9/13) against an anchor of 8/16/32;
   FIZZ's lead, BLOOM's bass, SWAMP's chords anchor; the generic dealing (TEMPLE) remade by its own dice.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,

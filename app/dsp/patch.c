@@ -1048,57 +1048,44 @@ void patch_style(Patch *p, uint32_t seed, int style)
                                                   * FIZZ and BLOOM, the owner's; the macros and MOTION left alone: the player's) */
     p->swing = 0;
     for (int s = 0; s < NSRC; s++) { p->s[s].pan = 50; p->s[s].var = 0; p->s[s].ratio = 0; p->s[s].glide = 0; p->s[s].drive = 0; }
-    const uint8_t R1 = RANGE_OCT | 2, R2 = RANGE_OCT | 4, RH = RANGE_OCT | 1;
-    if (style == STYLE_BELLS) {
-        /* FIZZ (the owner's pick: "BELLS"; Plaid, Aphex Twin): DX bells playing an intricate hook an octave up, over a clean
-         * FM bass: ALGORITHM 5 (B > A the bell, D > C the bass), two voices. The bell's colour by its modulator's ratio,
-         * depth and feedback: a DX bell, glass, a marimba, an electric piano; the bass round, "Lately" or plucked */
-        p->pers = PERS_FIZZ; p->tempo = (uint8_t)(rr(r, 116, 134) - 40);
-        { static const uint8_t SC[5] = { 0, 1, 4, 6, 3 }; p->scale = SC[rng_int(r, 5)]; }
-        p->algo = 5;
-        static const uint8_t BR[4] = { 2, 1, 3, 0 }, BD[4][2] = { { 35, 55 }, { 40, 60 }, { 25, 40 }, { 45, 65 } }, BE[4][2] = { { 30, 45 }, { 35, 55 }, { 18, 28 }, { 30, 45 } };
-        int bell = rng_int(r, 4);                /* 0 DX bell (3:1), 1 glass (2:1), 2 marimba (4:1, short), 3 electric piano (1:1) */
-        set_src(&p->s[0], T_SINE, rr(r, 0, 10), 0, 64, 1, 0);
-        set_src(&p->s[1], T_SINE, rr(r, 0, 12), 0, rr(r, BD[bell][0], BD[bell][1]), 1, 0); p->s[1].ratio = BR[bell];
-        int bass = rng_int(r, 3);                /* 0 round, 1 "Lately" (deeper, feedback), 2 plucked (2:1) */
-        set_src(&p->s[2], T_SINE, 5, 0, 66, -1, 0);
-        set_src(&p->s[3], T_SINE, bass == 1 ? rr(r, 35, 55) : rr(r, 10, 30), 0, bass == 0 ? rr(r, 22, 32) : bass == 1 ? rr(r, 38, 50) : rr(r, 28, 40), 0, 0);
-        p->s[3].ratio = (uint8_t)(bass == 2 ? 1 : 0);
-        int lead = rng_int(r, 10);
-        seqp(&p->q[0], lead < 5 ? G_RIFF : lead < 8 ? G_ARP : G_CHIMES, rng_chance(r, 0.6f) ? 32 : 16, R_16, rr(r, 78, 95), R2, 0, 1);
-        if (rng_chance(r, 0.2f)) p->q[0].rate = R_8;
-        seqp(&p->q[1], rng_chance(r, 0.8f) ? G_BASS : G_MELODY, 16, R_16, rr(r, 75, 90), R1, 2, 3);
-        if (p->q[1].gen == G_MELODY) { p->q[1].rate = R_8; p->q[1].density = (uint8_t)rr(r, 45, 60); }
-        p->vca = V_ENV; p->attack = 0; p->decay = (uint8_t)rr(r, bell == 2 ? 25 : 35, bell == 2 ? 35 : 52); p->lp = (uint8_t)rr(r, 78, 90); p->reso = 5; p->squelch = 10;
-        p->fdecay = (uint8_t)rr(r, BE[bell][0], BE[bell][1]);
-        p->drive = (uint8_t)rr(r, 8, 22); p->drvtype = (uint8_t)(rng_chance(r, 0.6f) ? CH_JUNO1 : CH_ENSEMBLE);
-        p->lofi = (uint8_t)(rng_chance(r, 0.3f) ? rr(r, 6, 14) : 0); p->lofitype = 10; p->comp = 15; p->cmptype = CM_GLUE;
-        lfo(p, 0, LS_SMOOTH, rng_chance(r, 0.5f) ? 21 : 20, 1 * NKINDS + K_SHAPE, rr(r, 15, 30));   /* (the bell's feedback, slowly) */
-        if (rng_chance(r, 0.5f)) lfo(p, 1, LS_SINE, 22, DST_LP, rr(r, 10, 20));
-    } else {
-        /* BLOOM (the owner's pick: "HYPNOTIC"; Antigone, Francois X, Chlar): one metallic stab looping on a note or two (now
-         * and then twelve steps against the bar's sixteen), its colour and filter turning over many bars, and a rolling bass
-         * in the kick's gaps; a hidden oscillator under each, shaping it */
-        p->pers = PERS_BLOOM; p->tempo = (uint8_t)(rr(r, 130, 138) - 40);
-        { static const uint8_t SC[3] = { 2, 0, 8 }; p->scale = SC[rng_int(r, 3)]; }
-        static const uint8_t ST[5] = { T_FM, T_LOGIC, T_CZ, T_TERRAIN, T_MODAL };
-        int stab = ST[rng_int(r, 5)];
-        set_src(&p->s[0], stab, stab == T_FM ? rr(r, 50, 72) : stab == T_MODAL ? rr(r, 20, 40) : rr(r, 35, 65), 0, 60, rng_chance(r, 0.3f) ? 1 : 0, 0);
-        p->s[0].var = (uint8_t)(stab == T_CZ ? 1 : rng_int(r, 8));
-        set_src(&p->s[1], T_SINE, 0, 0, 0, 0, 0); p->s[1].ratio = (uint8_t)(rng_chance(r, 0.5f) ? 5 : 1);
-        int fmb = rng_chance(r, 0.35f);
-        set_src(&p->s[2], fmb ? T_FM : T_SUB, fmb ? rr(r, 15, 30) : rr(r, 15, 30), 0, 68, -1, 0);
-        set_src(&p->s[3], T_SINE, 0, 0, 0, 0, 0);
-        seqp(&p->q[0], rng_chance(r, 0.6f) ? G_EUCLID : G_RIFF, rng_chance(r, 0.35f) ? 12 : 16, R_16, rr(r, 35, 55), RH, 0, 1);
-        seqp(&p->q[1], G_BASS, 16, R_16, rr(r, 80, 92), RH, 2, 3);
-        cab(p, 0, 1, 0 * NKINDS + (rng_chance(r, 0.3f) ? K_RING : K_PM), rr(r, 10, 25)); cab(p, 1, 3, 2 * NKINDS + K_SHAPE, rr(r, 8, 18));
-        p->vca = V_ENV; p->attack = 0; p->decay = (uint8_t)rr(r, 22, 40); p->lp = (uint8_t)rr(r, 40, 58); p->reso = (uint8_t)rr(r, 20, 35); p->squelch = (uint8_t)rr(r, 25, 40);
-        p->fdecay = (uint8_t)rr(r, 20, 32);
-        p->drive = (uint8_t)(rng_chance(r, 0.3f) ? rr(r, 8, 15) : 0); p->drvtype = CH_ENSEMBLE;
-        p->lofi = (uint8_t)rr(r, 0, 10); p->lofitype = 90; p->comp = (uint8_t)rr(r, 22, 35); p->cmptype = CM_SP404;
-        lfo(p, 0, LS_SMOOTH, rng_chance(r, 0.5f) ? 21 : 22, DST_LP, rr(r, 30, 50));
-        lfo(p, 1, rng_chance(r, 0.5f) ? LS_TRI : LS_SMOOTH, rng_chance(r, 0.5f) ? 0 : 20, 0 * NKINDS + K_SHAPE, rr(r, 18, 35));
-    }
+    const uint8_t RH = RANGE_OCT | 1;
+    /* (v1.5, the owner's, after BELLS and HYPNOTIC "too melodic", "two melodies", "basic", "boring"; TEMPLE and SWAMP
+     * "awesome"): no tune and no bassline: one rhythmic part on a note or two whose sound does the moving (a strange type,
+     * a hidden oscillator cross-modulating it in tune, its colour stepping with a quick random LFO), over a texture that
+     * evolves slowly (grains, scanned, bowed or modal, a long note every bar or two, excited by noise or a hidden sine) */
+    static const uint8_t RT[2][5] = { { T_CHAOS, T_LOGIC, T_SCANNED, T_CZ, T_MODAL }, { T_FM, T_LOGIC, T_CZ, T_TERRAIN, T_MODAL } };
+    static const uint8_t TX[2][4] = { { T_GRAINS, T_SCANNED, T_MODAL, T_TERRAIN }, { T_BOWED, T_GRAINS, T_SCANNED, T_WAVE } };
+    const int fz = style == STYLE_BELLS;
+    p->pers = (uint8_t)(fz ? PERS_FIZZ : PERS_BLOOM);
+    p->tempo = (uint8_t)((fz ? rr(r, 126, 140) : rr(r, 130, 138)) - 40);
+    { static const uint8_t SC[2][3] = { { 1, 0, 9 }, { 2, 0, 8 } }; p->scale = SC[!fz][rng_int(r, 3)]; }
+    int pt = RT[!fz][rng_int(r, 5)], tx = TX[!fz][rng_int(r, 4)];
+    set_src(&p->s[0], pt, rr(r, 30, 70), 0, 60, fz && rng_chance(r, 0.4f) ? 1 : 0, 0); p->s[0].var = (uint8_t)rng_int(r, 8);
+    set_src(&p->s[1], T_SINE, rr(r, 0, 30), 0, 0, 0, 0); p->s[1].ratio = (uint8_t)rng_int(r, 4);   /* (hidden: 1:1 .. 4:1, in tune) */
+    set_src(&p->s[2], tx, rr(r, 25, 65), 0, 48, fz ? 0 : -1, 0); p->s[2].var = (uint8_t)rng_int(r, 8);
+    set_src(&p->s[3], rng_chance(r, 0.5f) ? T_NOISE : T_SINE, rr(r, 20, 60), 0, 0, 0, 0);
+    if (fz) {
+        static const uint8_t PG[4] = { G_GLITCH, G_RATCHET, G_EUCLID, G_RIFF };
+        seqp(&p->q[0], PG[rng_int(r, 4)], rng_chance(r, 0.4f) ? 12 : 16, rng_chance(r, 0.25f) ? R_32 : R_16, rr(r, 50, 75), RH, 0, 1);
+    } else seqp(&p->q[0], rng_chance(r, 0.6f) ? G_EUCLID : G_RIFF, rng_chance(r, 0.35f) ? 12 : 16, R_16, rr(r, 35, 55), RH, 0, 1);
+    p->q[0].accent = (uint8_t)rr(r, 20, 40);
+    seqp(&p->q[1], G_FALL, 8, rng_chance(r, 0.5f) ? R_1B : R_2B, 60, RH, 2, 3);   /* (the texture: a long note a bar or two, near the root) */
+    {   static const uint8_t PK[3] = { K_FM, K_PM, K_RING };
+        cab(p, 0, 1, 0 * NKINDS + PK[rng_int(r, 3)], rr(r, fz ? 25 : 15, fz ? 50 : 35)); }
+    int body = tx == T_BOWED || tx == T_MODAL || tx == T_SCANNED;
+    cab(p, 1, 3, body ? DST_EXC + 2 : 2 * NKINDS + K_PM, rr(r, 15, 35));
+    if (rng_chance(r, 0.4f)) cab(p, 2, 2, 0 * NKINDS + K_SHAPE, rr(r, 10, 25));   /* (the texture nudging the pulse's colour) */
+    p->vca = V_ENV; p->attack = 0; p->decay = (uint8_t)rr(r, fz ? 20 : 25, fz ? 35 : 40); p->lp = (uint8_t)rr(r, fz ? 55 : 40, fz ? 75 : 58);
+    p->reso = (uint8_t)rr(r, 15, 35); p->squelch = (uint8_t)rr(r, 25, 45); p->fdecay = (uint8_t)rr(r, 18, 32);
+    p->drive = (uint8_t)(rng_chance(r, 0.4f) ? rr(r, 10, 25) : 0); p->drvtype = (uint8_t)(fz ? CH_WARBLE : CH_ENSEMBLE);
+    p->lofi = (uint8_t)rr(r, fz ? 8 : 0, fz ? 25 : 12); p->lofitype = (uint8_t)(fz ? rr(r, 50, 100) : 90);
+    p->comp = (uint8_t)rr(r, 20, 35); p->cmptype = CM_SP404;
+    if (rng_chance(r, fz ? 0.3f : 0.25f)) { p->shift = (uint8_t)rr(r, 51, 57); p->shmix = (uint8_t)rr(r, 20, 40); }
+    p->brk = (uint8_t)(fz ? rr(r, 20, 45) : 0);
+    lfo(p, 0, LS_RANDOM, fz ? 6 : 5, 0 * NKINDS + K_SHAPE, rr(r, fz ? 30 : 15, fz ? 55 : 30));   /* (the pulse's colour stepping) */
+    lfo(p, 1, LS_SMOOTH, rng_chance(r, 0.5f) ? 21 : 20, DST_LP, rr(r, 25, 45));
+    lfo(p, 2, LS_SMOOTH, rng_chance(r, 0.5f) ? 1 : 0, 2 * NKINDS + K_SHAPE, rr(r, 25, 45));   /* (the texture breathing) */
+    if (rng_chance(r, 0.5f)) lfo(p, 3, LS_SMOOTH, 21, DST_VECY, rr(r, 20, 40));   /* (the pulse and the texture leaning one way, then the other) */
 }
 
 void patch_roll_patterns(Patch *p, uint32_t seed)
