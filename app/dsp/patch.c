@@ -933,6 +933,13 @@ void patch_roll(Patch *p, uint32_t seed, int all)
     }
     {   Rng t; rng_seed(&t, seed ^ 0x7E3Fu); temper(p, &t, 1); }   /* (the temperament: its own dice) */
     deal_prog(p, seed); deal_form(p, seed);
+    if (p->pers == PERS_FIZZ || p->pers == PERS_BLOOM) {   /* (v1.5, the owner's picks) FIZZ's BELLS, BLOOM's HYPNOTIC: whole
+                                                  * recipes, two clear voices; ARRANGE as dealt, no temperament on top */
+        uint8_t sc = p->scale, arr = p->arr;
+        patch_style(p, seed, p->pers == PERS_FIZZ ? STYLE_BELLS : STYLE_HYPNOTIC);
+        if (!all) p->scale = sc;                 /* (following a clock: its key and scale kept) */
+        p->arr = arr; p->cr = 0; patch_temper = 0;
+    }
 }
 
 /* FX held + REC (the owner's): new effects for the patch playing, all else as it is: the CHORUS, LO-FI and COMP, their
@@ -1037,103 +1044,60 @@ void patch_style(Patch *p, uint32_t seed, int style)
     for (int i = 0; i < NCAB; i++) pcab(p, i)->on = 0;
     for (int i = 0; i < NLFO; i++) { p->l[i].depth = 0; p->ltrig[i] = 0; }
     p->algo = 0; p->prog = 0; p->arr = 0; p->cr = 0; p->brk = 0; p->vmode = VM_PAIRS; p->shift = 0; p->shmix = 0;
-    p->hp = 0; p->keytrk = 50; p->fattack = 0; p->panning = 1; p->width = (uint8_t)rr(r, 15, 30); p->dyn = (uint8_t)rr(r, 30, 50);
-    p->evolve = 10; p->chaos = 3; p->tangle = 25; p->activity = 55; p->mood = 50; p->drift = 20; p->swing = 0;
+    p->hp = 0; p->keytrk = 50; p->fattack = 0; p->panning = 1; p->dyn = (uint8_t)rr(r, 30, 50);   /* (WIDTH yours, capped at 20 on
+                                                  * FIZZ and BLOOM, the owner's; the macros and MOTION left alone: the player's) */
+    p->swing = 0;
     for (int s = 0; s < NSRC; s++) { p->s[s].pan = 50; p->s[s].var = 0; p->s[s].ratio = 0; p->s[s].glide = 0; p->s[s].drive = 0; }
     const uint8_t R1 = RANGE_OCT | 2, R2 = RANGE_OCT | 4, RH = RANGE_OCT | 1;
-    switch (style) {
-    case 0: {   /* FIZZ "TAPE" (Boards of Canada): a warm, wobbly pad of chords and a soft, gliding tune over it, tape and VHS */
-        p->pers = PERS_FIZZ; p->tempo = (uint8_t)(rr(r, 86, 98) - 40); { static const uint8_t SC[3] = { 1, 6, 0 }; p->scale = SC[rng_int(r, 3)]; }
-        set_src(&p->s[0], rng_chance(r, 0.5f) ? T_KEYS : T_WAVE, rr(r, 20, 40), 0, 62, 0, 0);
-        set_src(&p->s[1], T_SINE, 10, 0, 0, 0, 0); p->s[1].ratio = 1;
-        set_src(&p->s[2], T_WAVE, rr(r, 5, 25), 0, 50, 1, rr(r, 25, 45));
-        set_src(&p->s[3], T_SINE, 0, 0, 0, 0, 0);
-        seqp(&p->q[0], G_CHORDS, 16, R_4, 60, R1, 0, 1);
-        seqp(&p->q[1], rng_chance(r, 0.6f) ? G_MELODY : G_DRUNK, rng_chance(r, 0.5f) ? 16 : 32, R_8, rr(r, 35, 55), R1, 2, 3);
-        p->q[1].root = 4;
-        cab(p, 0, 1, 0 * NKINDS + K_PM, rr(r, 6, 14)); cab(p, 1, 3, 2 * NKINDS + K_PM, rr(r, 5, 12));
-        p->vca = V_ENV; p->attack = (uint8_t)rr(r, 30, 50); p->decay = (uint8_t)rr(r, 65, 80); p->lp = (uint8_t)rr(r, 45, 60); p->reso = 10;
-        p->squelch = 15; p->fdecay = 50;
-        p->drive = (uint8_t)rr(r, 45, 65); p->drvtype = CH_VHS; p->lofi = (uint8_t)rr(r, 30, 45); p->lofitype = (uint8_t)rr(r, 0, 20);
-        p->comp = 25; p->cmptype = CM_GLUE; p->drift = (uint8_t)rr(r, 40, 55);
-        lfo(p, 0, LS_SMOOTH, 20, DST_LP, rr(r, 20, 35));
-        break;
-    }
-    case 1: {   /* FIZZ "BELLS" (Plaid, Aphex Twin): DX bells playing an intricate hook over a round FM bass: ALGORITHM 5, two
-                 * clean voices */
-        p->pers = PERS_FIZZ; p->tempo = (uint8_t)(rr(r, 118, 132) - 40); { static const uint8_t SC[3] = { 0, 4, 1 }; p->scale = SC[rng_int(r, 3)]; }
+    if (style == STYLE_BELLS) {
+        /* FIZZ (the owner's pick: "BELLS"; Plaid, Aphex Twin): DX bells playing an intricate hook an octave up, over a clean
+         * FM bass: ALGORITHM 5 (B > A the bell, D > C the bass), two voices. The bell's colour by its modulator's ratio,
+         * depth and feedback: a DX bell, glass, a marimba, an electric piano; the bass round, "Lately" or plucked */
+        p->pers = PERS_FIZZ; p->tempo = (uint8_t)(rr(r, 116, 134) - 40);
+        { static const uint8_t SC[5] = { 0, 1, 4, 6, 3 }; p->scale = SC[rng_int(r, 5)]; }
         p->algo = 5;
-        set_src(&p->s[0], T_SINE, 5, 0, 64, 1, 0);   /* (an octave up: clear of the bass, as Plaid's bells sit) */
-        set_src(&p->s[1], T_SINE, 0, 0, rr(r, 35, 55), 1, 0); p->s[1].ratio = (uint8_t)(rng_chance(r, 0.6f) ? 2 : 1);
+        static const uint8_t BR[4] = { 2, 1, 3, 0 }, BD[4][2] = { { 35, 55 }, { 40, 60 }, { 25, 40 }, { 45, 65 } }, BE[4][2] = { { 30, 45 }, { 35, 55 }, { 18, 28 }, { 30, 45 } };
+        int bell = rng_int(r, 4);                /* 0 DX bell (3:1), 1 glass (2:1), 2 marimba (4:1, short), 3 electric piano (1:1) */
+        set_src(&p->s[0], T_SINE, rr(r, 0, 10), 0, 64, 1, 0);
+        set_src(&p->s[1], T_SINE, rr(r, 0, 12), 0, rr(r, BD[bell][0], BD[bell][1]), 1, 0); p->s[1].ratio = BR[bell];
+        int bass = rng_int(r, 3);                /* 0 round, 1 "Lately" (deeper, feedback), 2 plucked (2:1) */
         set_src(&p->s[2], T_SINE, 5, 0, 66, -1, 0);
-        set_src(&p->s[3], T_SINE, rr(r, 20, 45), 0, rr(r, 28, 42), 0, 0);
-        seqp(&p->q[0], rng_chance(r, 0.6f) ? G_RIFF : G_ARP, rng_chance(r, 0.6f) ? 32 : 16, R_16, rr(r, 80, 95), R2, 0, 1);
-        seqp(&p->q[1], G_BASS, 16, R_16, 85, R1, 2, 3);
-        p->vca = V_ENV; p->attack = 0; p->decay = (uint8_t)rr(r, 35, 50); p->lp = 85; p->reso = 5; p->squelch = 10;
-        p->fdecay = (uint8_t)rr(r, 30, 45);
-        p->drive = 15; p->drvtype = CH_JUNO1; p->lofi = 0; p->comp = 15; p->cmptype = CM_GLUE;
-        lfo(p, 0, LS_SMOOTH, 21, 1 * NKINDS + K_SHAPE, 25);
-        break;
-    }
-    case 2: {   /* FIZZ "ACID" (Aphex Twin's acid, Squarepusher): a 303 squelching over a busy, rubbery FM bass */
-        p->pers = PERS_FIZZ; p->tempo = (uint8_t)(rr(r, 136, 150) - 40); p->scale = (uint8_t)(rng_chance(r, 0.5f) ? 0 : 2);
-        set_src(&p->s[0], T_ANALOG, rr(r, 0, 10), 0, 66, 0, 0);
-        set_src(&p->s[1], T_SINE, 0, 0, 0, 0, 0);
-        set_src(&p->s[2], T_FM, rr(r, 25, 45), 0, 62, -1, 0);
+        set_src(&p->s[3], T_SINE, bass == 1 ? rr(r, 35, 55) : rr(r, 10, 30), 0, bass == 0 ? rr(r, 22, 32) : bass == 1 ? rr(r, 38, 50) : rr(r, 28, 40), 0, 0);
+        p->s[3].ratio = (uint8_t)(bass == 2 ? 1 : 0);
+        int lead = rng_int(r, 10);
+        seqp(&p->q[0], lead < 5 ? G_RIFF : lead < 8 ? G_ARP : G_CHIMES, rng_chance(r, 0.6f) ? 32 : 16, R_16, rr(r, 78, 95), R2, 0, 1);
+        if (rng_chance(r, 0.2f)) p->q[0].rate = R_8;
+        seqp(&p->q[1], rng_chance(r, 0.8f) ? G_BASS : G_MELODY, 16, R_16, rr(r, 75, 90), R1, 2, 3);
+        if (p->q[1].gen == G_MELODY) { p->q[1].rate = R_8; p->q[1].density = (uint8_t)rr(r, 45, 60); }
+        p->vca = V_ENV; p->attack = 0; p->decay = (uint8_t)rr(r, bell == 2 ? 25 : 35, bell == 2 ? 35 : 52); p->lp = (uint8_t)rr(r, 78, 90); p->reso = 5; p->squelch = 10;
+        p->fdecay = (uint8_t)rr(r, BE[bell][0], BE[bell][1]);
+        p->drive = (uint8_t)rr(r, 8, 22); p->drvtype = (uint8_t)(rng_chance(r, 0.6f) ? CH_JUNO1 : CH_ENSEMBLE);
+        p->lofi = (uint8_t)(rng_chance(r, 0.3f) ? rr(r, 6, 14) : 0); p->lofitype = 10; p->comp = 15; p->cmptype = CM_GLUE;
+        lfo(p, 0, LS_SMOOTH, rng_chance(r, 0.5f) ? 21 : 20, 1 * NKINDS + K_SHAPE, rr(r, 15, 30));   /* (the bell's feedback, slowly) */
+        if (rng_chance(r, 0.5f)) lfo(p, 1, LS_SINE, 22, DST_LP, rr(r, 10, 20));
+    } else {
+        /* BLOOM (the owner's pick: "HYPNOTIC"; Antigone, Francois X, Chlar): one metallic stab looping on a note or two (now
+         * and then twelve steps against the bar's sixteen), its colour and filter turning over many bars, and a rolling bass
+         * in the kick's gaps; a hidden oscillator under each, shaping it */
+        p->pers = PERS_BLOOM; p->tempo = (uint8_t)(rr(r, 130, 138) - 40);
+        { static const uint8_t SC[3] = { 2, 0, 8 }; p->scale = SC[rng_int(r, 3)]; }
+        static const uint8_t ST[5] = { T_FM, T_LOGIC, T_CZ, T_TERRAIN, T_MODAL };
+        int stab = ST[rng_int(r, 5)];
+        set_src(&p->s[0], stab, stab == T_FM ? rr(r, 50, 72) : stab == T_MODAL ? rr(r, 20, 40) : rr(r, 35, 65), 0, 60, rng_chance(r, 0.3f) ? 1 : 0, 0);
+        p->s[0].var = (uint8_t)(stab == T_CZ ? 1 : rng_int(r, 8));
+        set_src(&p->s[1], T_SINE, 0, 0, 0, 0, 0); p->s[1].ratio = (uint8_t)(rng_chance(r, 0.5f) ? 5 : 1);
+        int fmb = rng_chance(r, 0.35f);
+        set_src(&p->s[2], fmb ? T_FM : T_SUB, fmb ? rr(r, 15, 30) : rr(r, 15, 30), 0, 68, -1, 0);
         set_src(&p->s[3], T_SINE, 0, 0, 0, 0, 0);
-        seqp(&p->q[0], G_ACID, 16, R_16, rr(r, 70, 85), R1, 0, 1); p->q[0].accent = (uint8_t)rr(r, 30, 45); p->q[0].slide = (uint8_t)rr(r, 20, 30);
-        seqp(&p->q[1], rng_chance(r, 0.5f) ? G_DRUNK : G_MELODY, rng_chance(r, 0.5f) ? 12 : 16, R_16, rr(r, 45, 60), R1, 2, 3);
-        p->vca = V_GATE; p->attack = 0; p->decay = 40; p->lp = (uint8_t)rr(r, 25, 35); p->reso = (uint8_t)rr(r, 65, 78); p->squelch = (uint8_t)rr(r, 50, 65);
-        p->fdecay = (uint8_t)rr(r, 22, 35);
-        p->drive = 0; p->lofi = 0; p->comp = 25; p->cmptype = CM_SP404;
-        lfo(p, 0, LS_SMOOTH, 20, DST_SQUELCH, rr(r, 25, 40)); lfo(p, 1, LS_SINE, 21, DST_LP, rr(r, 20, 35));
-        break;
-    }
-    case 3: {   /* BLOOM "HYPNOTIC" (Antigone, Francois X, Chlar): one metallic stab looping on a note or two, its colour and filter
-                 * turning over sixteen bars, a rolling sub in the kick's gaps */
-        p->pers = PERS_BLOOM; p->tempo = (uint8_t)(rr(r, 132, 138) - 40); p->scale = (uint8_t)(rng_chance(r, 0.6f) ? 2 : 0);
-        set_src(&p->s[0], T_FM, rr(r, 50, 70), 0, 60, 0, 0); p->s[0].var = (uint8_t)rng_int(r, 8);
-        set_src(&p->s[1], T_SINE, 0, 0, 0, 0, 0); p->s[1].ratio = 5;
-        set_src(&p->s[2], T_SUB, rr(r, 15, 30), 0, 68, -1, 0);
-        set_src(&p->s[3], T_SINE, 0, 0, 0, 0, 0);
-        seqp(&p->q[0], rng_chance(r, 0.6f) ? G_EUCLID : G_RIFF, rng_chance(r, 0.5f) ? 12 : 16, R_16, rr(r, 35, 55), RH, 0, 1);
-        seqp(&p->q[1], G_BASS, 16, R_16, 85, RH, 2, 3);
-        cab(p, 0, 1, 0 * NKINDS + K_PM, rr(r, 12, 25)); cab(p, 1, 3, 2 * NKINDS + K_SHAPE, rr(r, 10, 20));
-        p->vca = V_ENV; p->attack = 0; p->decay = (uint8_t)rr(r, 25, 40); p->lp = (uint8_t)rr(r, 40, 55); p->reso = 30; p->squelch = 35; p->fdecay = 25;
-        p->drive = 0; p->lofi = 8; p->lofitype = 90; p->comp = 30; p->cmptype = CM_SP404;
-        lfo(p, 0, LS_SMOOTH, 21, DST_LP, rr(r, 35, 50)); lfo(p, 1, LS_TRI, 0, 0 * NKINDS + K_SHAPE, rr(r, 20, 35));
-        break;
-    }
-    case 4: {   /* BLOOM "MINIMAL" (Richie Hawtin, Plastikman): a lone 303 on two or three notes, slowly tweaked, sparse blips */
-        p->pers = PERS_BLOOM; p->tempo = (uint8_t)(rr(r, 125, 130) - 40); p->scale = 0;
-        set_src(&p->s[0], T_ANALOG, rr(r, 0, 8), 0, 66, 0, 0);
-        set_src(&p->s[1], T_SINE, 0, 0, 0, 0, 0);
-        set_src(&p->s[2], T_PING, rr(r, 50, 70), 0, 36, 1, 0);
-        set_src(&p->s[3], T_SINE, 0, 0, 0, 0, 0);
-        seqp(&p->q[0], G_ACID, 16, R_16, rr(r, 60, 75), RH, 0, 1); p->q[0].accent = (uint8_t)rr(r, 35, 50); p->q[0].slide = (uint8_t)rr(r, 15, 25);
-        seqp(&p->q[1], G_EUCLID, rng_chance(r, 0.5f) ? 16 : 12, R_16, rr(r, 15, 28), RH, 2, 3);
-        p->vca = V_GATE; p->attack = 0; p->decay = 35; p->lp = (uint8_t)rr(r, 20, 30); p->reso = (uint8_t)rr(r, 70, 80); p->squelch = (uint8_t)rr(r, 55, 70);
-        p->fdecay = (uint8_t)rr(r, 20, 30);
-        p->drive = 0; p->lofi = 0; p->comp = 20; p->cmptype = CM_GLUE;
-        lfo(p, 0, LS_SMOOTH, 20, DST_SQUELCH, rr(r, 30, 45)); lfo(p, 1, LS_SINE, 21, DST_LP, rr(r, 25, 40));
-        break;
-    }
-    default: {  /* BLOOM "RUMBLE" (Ben Pest, Phil Berg): a dark wavetable drone, a note every two bars, over a bowed, rough
-                 * bass rumbling in the gaps */
-        p->pers = PERS_BLOOM; p->tempo = (uint8_t)(rr(r, 136, 142) - 40); p->scale = (uint8_t)(rng_chance(r, 0.5f) ? 2 : 8);
-        set_src(&p->s[0], T_WAVE, rr(r, 60, 80), 0, 46, 0, 0);
-        set_src(&p->s[1], T_SINE, 0, 0, 0, 0, 0); p->s[1].ratio = 1;
-        set_src(&p->s[2], T_BOWED, rr(r, 30, 50), 0, 62, -1, 0);
-        set_src(&p->s[3], T_NOISE, 40, 0, 0, 0, 0);
-        seqp(&p->q[0], G_FALL, 8, R_2B, 60, R1, 0, 1);
-        seqp(&p->q[1], G_BASS, 16, R_16, 85, RH, 2, 3);
-        cab(p, 0, 1, 0 * NKINDS + K_PM, rr(r, 10, 18)); cab(p, 1, 3, DST_EXC + 2, rr(r, 20, 35));
-        p->vca = V_ENV; p->attack = (uint8_t)rr(r, 5, 15); p->decay = (uint8_t)rr(r, 55, 70); p->lp = (uint8_t)rr(r, 40, 52); p->reso = 20; p->squelch = 20;
-        p->fdecay = 45;
-        p->drive = 15; p->drvtype = CH_ENSEMBLE; p->lofi = 15; p->lofitype = 10; p->comp = 25; p->cmptype = CM_FOLD;
-        lfo(p, 0, LS_SMOOTH, 21, 0 * NKINDS + K_SHAPE, rr(r, 30, 45)); lfo(p, 1, LS_SINE, 22, DST_LP, rr(r, 20, 30));
-        break;
-    }
+        seqp(&p->q[0], rng_chance(r, 0.6f) ? G_EUCLID : G_RIFF, rng_chance(r, 0.35f) ? 12 : 16, R_16, rr(r, 35, 55), RH, 0, 1);
+        seqp(&p->q[1], G_BASS, 16, R_16, rr(r, 80, 92), RH, 2, 3);
+        cab(p, 0, 1, 0 * NKINDS + (rng_chance(r, 0.3f) ? K_RING : K_PM), rr(r, 10, 25)); cab(p, 1, 3, 2 * NKINDS + K_SHAPE, rr(r, 8, 18));
+        p->vca = V_ENV; p->attack = 0; p->decay = (uint8_t)rr(r, 22, 40); p->lp = (uint8_t)rr(r, 40, 58); p->reso = (uint8_t)rr(r, 20, 35); p->squelch = (uint8_t)rr(r, 25, 40);
+        p->fdecay = (uint8_t)rr(r, 20, 32);
+        p->drive = (uint8_t)(rng_chance(r, 0.3f) ? rr(r, 8, 15) : 0); p->drvtype = CH_ENSEMBLE;
+        p->lofi = (uint8_t)rr(r, 0, 10); p->lofitype = 90; p->comp = (uint8_t)rr(r, 22, 35); p->cmptype = CM_SP404;
+        lfo(p, 0, LS_SMOOTH, rng_chance(r, 0.5f) ? 21 : 22, DST_LP, rr(r, 30, 50));
+        lfo(p, 1, rng_chance(r, 0.5f) ? LS_TRI : LS_SMOOTH, rng_chance(r, 0.5f) ? 0 : 20, 0 * NKINDS + K_SHAPE, rr(r, 18, 35));
     }
 }
 
@@ -1154,6 +1118,11 @@ void patch_roll_patterns(Patch *p, uint32_t seed)
         if (p->pers == PERS_BLOOM) bloom_seqs(p, &r, st); else fizz_seqs(p, &r);
     }
     deal_prog(p, seed ^ 0x5EEDu); deal_form(p, seed ^ 0x5EEDu);   /* (new sequencers: a new progression under them, a new form) */
+    if (p->pers == PERS_FIZZ || p->pers == PERS_BLOOM) {   /* (FIZZ, BLOOM: a fresh recipe's sequences, the sound kept) */
+        Patch c = *p; patch_style(&c, seed, p->pers == PERS_FIZZ ? STYLE_BELLS : STYLE_HYPNOTIC);
+        for (int q = 0; q < NSEQ; q++) p->q[q] = c.q[q];
+        p->cr = 0;
+    }
 }
 
 void patch_roll_instrument(Patch *p, uint32_t seed)
@@ -1174,6 +1143,16 @@ void patch_roll_instrument(Patch *p, uint32_t seed)
     if (p->pers == PERS_FIZZ) fizz_instrument(p, &r);
     p->algo = 0;
     {   Rng t; rng_seed(&t, seed ^ 0x7E3Fu); temper(p, &t, 0); }   /* (SEL + REC: a temperament for the instrument too) */
+    if (p->pers == PERS_FIZZ || p->pers == PERS_BLOOM) {   /* (FIZZ, BLOOM: a fresh recipe's sound, the sequences kept) */
+        Patch c = *p; patch_style(&c, seed, p->pers == PERS_FIZZ ? STYLE_BELLS : STYLE_HYPNOTIC);
+        Patch keep = *p;
+        *p = c;
+        for (int q = 0; q < NSEQ; q++) { p->q[q] = keep.q[q]; p->q[q].to[0] = c.q[q].to[0]; p->q[q].to[1] = c.q[q].to[1]; }
+        p->tempo = keep.tempo; p->scale = keep.scale; p->key = keep.key; p->seed = keep.seed; p->arr = keep.arr; p->cr = keep.cr;
+        p->mood = keep.mood; p->activity = keep.activity; p->evolve = keep.evolve; p->drift = keep.drift;
+        p->link = keep.link; p->tangle = keep.tangle; p->flow = keep.flow; p->chaos = keep.chaos; p->swing = keep.swing;
+        patch_temper = 0;
+    }
 }
 
 void patch_roll_cables(Patch *p, uint32_t seed)

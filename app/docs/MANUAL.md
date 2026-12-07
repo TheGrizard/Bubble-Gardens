@@ -705,8 +705,8 @@ What REC deals. Each is made to sit with one of Expectation Reality's, at its te
 
 | Personality | With | BPM | It deals |
 |---|---|---|---|
-| **FIZZ** | BRAINDANCE | 140 | Warp-style braindance. The first sequencer a **long, busy lead** (16 or 32 steps in sixteenths, DENSITY 65-85) as an ARP or a TURING, on one of four classic sounds: an **SH-101** (a saw or square with its sub, the filter squelching: acid), a **Juno** (pulses, PWM or REESE strings, through its chorus), a **DX** bell or e-piano, or the old FIZZ's glitches. The second a **bass** on a length against it: a **DX "Lately"** FM bass, a **REESE** or an SH-101 square, a sub an octave under each. Two to four cables, into the timbres and the filter; LFOs no faster than an eighth; GLUE; a chorus always |
-| **BLOOM** | FLOORS | 130 | techno, round, not acid. The first sequencer a deep **bassline** (a SUB, a dark FM bass or a REESE, with a saw under it: EUCLID, TURING, MARKOV or PHASE, sixteenths or eighths, on 16 steps mostly, or 8 or 32); the second leaning against it (**polymetric**, three against four mostly), either **dub-techno stabs** (two oscillators a third or a fifth apart: FM, saws, folds or REESE) or a hypnotic **plucked line** (PING or STRING). Little resonance or squelch; one to three cables, into the timbres and the filter; GATE; GLUE; a chorus always |
+| **FIZZ** | BRAINDANCE | 140 | IDM bells (Plaid, Aphex Twin; v1.5): two clear voices, DX bells an octave up playing an intricate hook (RIFF, ARP or CHIMES) over a clean FM bass in the kick's gaps (off its 1 and 3), on ALGORITHM 5. Each roll a different bell (a DX bell, glass, a marimba, an electric piano) and bass (round, "Lately", plucked); the bell's feedback turning slowly; a touch of JUNO chorus, sometimes a little tape. No temperament on top |
+| **BLOOM** | FLOORS | 130 | hypnotic techno (Antigone, Francois X, Chlar; v1.5): two clear voices, one metallic stab (FM, LOGIC, CZ resonance, TERRAIN or MODAL) looping on a note or two, sometimes twelve steps against the bar's sixteen, its colour and filter turning over 16 or 32 bars, over a rolling bass (SUB or FM) in the kick's gaps; a hidden oscillator under each shaping it; SP-404 compression. No temperament on top |
 | **TEMPLE** | CLOUDS | 65 | slow, harmonious, meditative drones: always **DRONE**, VOICES **PAIRS**; sines, gentle folds, soft FM and vowels (a string, a ping or KEYS now and then; one roll in ten a quiet breath of noise an octave down); both sequencers **FALL** on the home chord's notes, quarter-note steps on long loops; the filter envelope swelling each note in over half a second to a few seconds; no pitch movement (no glides, no LFO or lane on a pitch), smooth LFOs only, half of them off; consonant scales; harmonic ratios only, no ring or sync; clean |
 | **SWAMP** | IMPLODE | 85 | experimental, broken and unpredictable: two worlds at once, VOICES **PAIRS**. The first sequencer **slow** (FALL, DRUNK, MELODY or TURING, a step every bar to every two bars, on 8 or 16 steps): long bowed tones, breathy vowels, wavetables, dusty KEYS or strings. The second **fast and broken** (GLITCH, MUTANT, TURING or RATCHET in 1/16T, 1/32, 1/16 or 1/8T): pings and CZ resonance, or crushed BITS and BUBBLE, accented and sliding, its lane on F.DECAY or the LOW-PASS. Heavy tape and digital lo-fi, sometimes the frequency shifter swirling, a little swing; **BREAKS** up (45-75), so it trips over itself now and then |
 
@@ -716,9 +716,9 @@ Choosing a personality changes what the **next** REC deals; the patch playing st
 
 | Temperament | How often | What it deals |
 |---|---|---|
-| **TAME** | FIZZ 20%, BLOOM 35%, TEMPLE 45%, SWAMP 20% | the personality's patch as it always was: clean and gentle |
+| **TAME** | TEMPLE 45%, SWAMP 20% (FIZZ and BLOOM: their own recipes since v1.5, no temperament) | the personality's patch as it always was: clean and gentle |
 | **ALIVE** | about 40-45% | the cables twice as deep; one or two cross-modulation cables back (FM, PM, RING, SYNC, EXCITE, FOLLOW), only ever between oscillators playing the same notes on whole-number ratios, so in tune; now and then a new type (SCANNED, MODAL, TERRAIN...), a VECTOR morph, a hopping voicing (RANDOM, CYCLE, WAVE SEQ), a DX ALGORITHM; the chorus off a third of the time |
-| **FERAL** | FIZZ 35%, BLOOM 20%, TEMPLE 15%, SWAMP 40% | the cables three times as deep, two or three cross-modulation cables, one or two of the strange types (CHAOS, LOGIC, GRAINS...), an oscillator driven, an LFO gurgling quickly on a timbre, the compressor sometimes SP-404 or FOLD, the chorus mostly off, BREAKS up, and now and then the second sequencer glitching (GLITCH, MUTANT, RATCHET or PROB) |
+| **FERAL** | TEMPLE 15%, SWAMP 40% | the cables three times as deep, two or three cross-modulation cables, one or two of the strange types (CHAOS, LOGIC, GRAINS...), an oscillator driven, an LFO gurgling quickly on a timbre, the compressor sometimes SP-404 or FOLD, the chorus mostly off, BREAKS up, and now and then the second sequencer glitching (GLITCH, MUTANT, RATCHET or PROB) |
 
 Since v1.4, FIZZ's lead is a RIFF three times in four and its bass a BASSLINE (off the kick's 1 and 3) four in five; BLOOM's bass a BASSLINE (off every beat) most times, its stabs still polymetric; most of both get a PROGRESSION. Each personality leans its own way: FIZZ towards DX ALGORITHMS, LOGIC, CHAOS and a lead hopping between sounds, BLOOM calmer, towards in-tune FM, TEMPLE towards VECTOR morphs, SCANNED, MODAL bowls and GRAINS clouds, SWAMP towards all of the strange ones. Turn TANGLE down (MOTION) to calm a FERAL patch, or up to push a TAME one.
 
@@ -805,9 +805,7 @@ A progression moves both sequencers' notes through the scale with the chord: the
 shift up or down the scale together, so the hook stays the hook and the harmony moves under it. The numerals are
 the scale's degrees: in A minor, I VI III VII is A minor, F, C, G. The chords change on the bar, counted from the
 first beat (Expectation Reality's bar, when following its clock). The keys still play the scale as it is, and NOTES
-OUT still sends the key's root each bar (so Expectation Reality's FOLLOW keeps the key). REC deals a progression on
-most FIZZ and BLOOM rolls (two bars a chord mostly), on a quarter of TEMPLE's (four bars a chord) and a fifth of
-SWAMP's; REC held (new sequencers) deals a new one too.
+OUT still sends the key's root each bar (so Expectation Reality's FOLLOW keeps the key). REC no longer deals progressions (since v1.5): set one here by hand if you want the harmony to move.
 
 **ARRANGE** turns the patch into a track that moves in sections, round and round, over 16, 32 or 64 bars counted from
 the first beat (Expectation Reality's bar):
