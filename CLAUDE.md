@@ -181,6 +181,7 @@ effects) shared by all four oscillators: one voice.
   into bodies; FOLLOW), new types by personality, `deal_algo` (sequencers to A+B / C+D), VECTOR LFOs, voicings, FERAL
   drive, chorus off, SP-404/FOLD, quick timbre LFO, BREAKS, the second sequencer glitching. render TEMPER=, CABn=,
   NOCAB=, PART=; census of 2000 rolls a personality all patch_ok.
+  On the device (v1.2, the owner's reading on HOME, 7 December 2026): FERAL at most 65%, no dropouts.
 - Lengths musical (the owner's): `poly_len` (12/6/24 mostly, 10/14, rarely 5/7/9/13) against an anchor of 8/16/32;
   FIZZ's lead, BLOOM's bass, SWAMP's chords anchor; the generic dealing (TEMPLE) remade by its own dice.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,
