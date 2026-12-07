@@ -195,16 +195,12 @@ effects) shared by all four oscillators: one voice.
   BREAK RISE: `arr_part`, `seq_rests` skips a sequencer's notes in deal_step; `arr_f`/`arr_b` glided onto `l_lp`/`l_act`)
   and TAKE TURNS (`Patch.cr`: 1/2, 1, 2 bars, sequencer q plays in window parity q, not while a section has one out);
   `bass_seq` (BASSLINE, else the lower octaves); `deal_form`. No settings change (the ext bytes, zero before).
-- v1.5 (the owner's: FIZZ/BLOOM "don't sound very good", "four sounds randomly layered, muddy", progressions "corny";
-  six trial recipes rendered, TAPE/RUMBLE "rubbish", ACID unwanted, FIZZ BELLS and BLOOM HYPNOTIC "ok"): `patch_style`
-  (STYLE_BELLS, STYLE_HYPNOTIC) whole recipes, two heard voices (VOICES PAIRS), the other two hidden modulators;
-  patch_roll for FIZZ/BLOOM ends in it (scale kept when following, ARRANGE as dealt, no CR, no temperament); SEL + REC
-  takes a fresh recipe's sound, REC held its sequences. It never sets the macros, MOTION or WIDTH (the player's).
-  `deal_prog` deals nothing now. render STYLE= for the recipes alone.
-  Then (the owner's: BELLS/HYPNOTIC "too melodic", "two melodies", "basic", "boring"): the two recipes share one shape,
-  no tune and no bassline: SEQ 1 a rhythmic part on a note or two (RANGE 1/2 OCT) in a strange type cross-modulated by a
-  hidden in-tune sine, a random LFO stepping its SHAPE; SEQ 2 FALL a bar or two, a texture type excited by hidden noise
-  or a sine; FIZZ brighter and glitchier (BREAKS 20-45, digital lo-fi), BLOOM darker (oct -1 texture, SP-404).
+- v1.5 (the owner's): progressions no longer dealt ("corny"; `deal_prog` all 0, the knob stays). FIZZ and BLOOM were
+  remade three times as whole recipes (`patch_style`: six trial styles, then BELLS/HYPNOTIC two clean voices, then a
+  pulse over a texture) and each was worse to the owner ("too melodic", "two melodies", "basic", "boring", "even
+  worse"); they chose to put back v1.4's FIZZ and BLOOM (rolls checked identical, 16 seeds). `patch_style` kept only for
+  render STYLE=. Don't remake them again without a concrete target from the owner (a patch they like, or what TEMPLE
+  and SWAMP have that FIZZ and BLOOM lack).
 - Lengths musical (the owner's): `poly_len` (12/6/24 mostly, 10/14, rarely 5/7/9/13) against an anchor of 8/16/32;
   FIZZ's lead, BLOOM's bass, SWAMP's chords anchor; the generic dealing (TEMPLE) remade by its own dice.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,

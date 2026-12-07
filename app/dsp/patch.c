@@ -933,13 +933,6 @@ void patch_roll(Patch *p, uint32_t seed, int all)
     }
     {   Rng t; rng_seed(&t, seed ^ 0x7E3Fu); temper(p, &t, 1); }   /* (the temperament: its own dice) */
     deal_prog(p, seed); deal_form(p, seed);
-    if (p->pers == PERS_FIZZ || p->pers == PERS_BLOOM) {   /* (v1.5, the owner's picks) FIZZ's BELLS, BLOOM's HYPNOTIC: whole
-                                                  * recipes, two clear voices; ARRANGE as dealt, no temperament on top */
-        uint8_t sc = p->scale, arr = p->arr;
-        patch_style(p, seed, p->pers == PERS_FIZZ ? STYLE_BELLS : STYLE_HYPNOTIC);
-        if (!all) p->scale = sc;                 /* (following a clock: its key and scale kept) */
-        p->arr = arr; p->cr = 0; patch_temper = 0;
-    }
 }
 
 /* FX held + REC (the owner's): new effects for the patch playing, all else as it is: the CHORUS, LO-FI and COMP, their
@@ -1105,11 +1098,7 @@ void patch_roll_patterns(Patch *p, uint32_t seed)
         if (p->pers == PERS_BLOOM) bloom_seqs(p, &r, st); else fizz_seqs(p, &r);
     }
     deal_prog(p, seed ^ 0x5EEDu); deal_form(p, seed ^ 0x5EEDu);   /* (new sequencers: a new progression under them, a new form) */
-    if (p->pers == PERS_FIZZ || p->pers == PERS_BLOOM) {   /* (FIZZ, BLOOM: a fresh recipe's sequences, the sound kept) */
-        Patch c = *p; patch_style(&c, seed, p->pers == PERS_FIZZ ? STYLE_BELLS : STYLE_HYPNOTIC);
-        for (int q = 0; q < NSEQ; q++) p->q[q] = c.q[q];
-        p->cr = 0;
-    }
+
 }
 
 void patch_roll_instrument(Patch *p, uint32_t seed)
@@ -1130,16 +1119,7 @@ void patch_roll_instrument(Patch *p, uint32_t seed)
     if (p->pers == PERS_FIZZ) fizz_instrument(p, &r);
     p->algo = 0;
     {   Rng t; rng_seed(&t, seed ^ 0x7E3Fu); temper(p, &t, 0); }   /* (SEL + REC: a temperament for the instrument too) */
-    if (p->pers == PERS_FIZZ || p->pers == PERS_BLOOM) {   /* (FIZZ, BLOOM: a fresh recipe's sound, the sequences kept) */
-        Patch c = *p; patch_style(&c, seed, p->pers == PERS_FIZZ ? STYLE_BELLS : STYLE_HYPNOTIC);
-        Patch keep = *p;
-        *p = c;
-        for (int q = 0; q < NSEQ; q++) { p->q[q] = keep.q[q]; p->q[q].to[0] = c.q[q].to[0]; p->q[q].to[1] = c.q[q].to[1]; }
-        p->tempo = keep.tempo; p->scale = keep.scale; p->key = keep.key; p->seed = keep.seed; p->arr = keep.arr; p->cr = keep.cr;
-        p->mood = keep.mood; p->activity = keep.activity; p->evolve = keep.evolve; p->drift = keep.drift;
-        p->link = keep.link; p->tangle = keep.tangle; p->flow = keep.flow; p->chaos = keep.chaos; p->swing = keep.swing;
-        patch_temper = 0;
-    }
+
 }
 
 void patch_roll_cables(Patch *p, uint32_t seed)
