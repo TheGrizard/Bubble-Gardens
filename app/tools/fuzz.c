@@ -28,7 +28,7 @@ static void scramble(Patch *p, int how)
     K(lofitype); K(panning); K(shift); K(shmix); K(dyn); K(brk);
 #undef K
     p->tempo = (uint8_t)ri(161); p->key = (uint8_t)ri(12); p->scale = (uint8_t)ri(NUM_SCALES); p->lowcut = (uint8_t)ri(NUM_LOWCUTS);
-    p->vca = (uint8_t)ri(NUM_VCA); p->algo = (uint8_t)(ri(3) ? 0 : ri(NUM_ALGOS)); p->vmode = (uint8_t)ri(NUM_VMODES); p->drvtype = (uint8_t)ri(NUM_CHORUS); p->cmptype = (uint8_t)ri(NUM_CMODES);
+    p->vca = (uint8_t)ri(NUM_VCA); p->prog = (uint8_t)ri(NUM_PROGS); p->prog_bars = (uint8_t)ri(3); p->algo = (uint8_t)(ri(3) ? 0 : ri(NUM_ALGOS)); p->vmode = (uint8_t)ri(NUM_VMODES); p->drvtype = (uint8_t)ri(NUM_CHORUS); p->cmptype = (uint8_t)ri(NUM_CMODES);
     for (int s = 0; s < NSRC; s++) {
         SrcP *q = &p->s[s];
         q->type = (uint8_t)ri(NUM_TYPES); q->shape = (uint8_t)ri(101); q->drive = (uint8_t)ri(101); q->var = (uint8_t)ri(256);
