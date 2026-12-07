@@ -819,7 +819,7 @@ static void deal_algo(Patch *p, Rng *r, int wild)
 
 static void temper(Patch *p, Rng *r, int seqs_too)
 {
-    static const uint8_t TW[NUM_PERS][NUM_TEMPERS] = { { 30, 45, 25 }, { 35, 45, 20 }, { 45, 40, 15 }, { 20, 40, 40 } };
+    static const uint8_t TW[NUM_PERS][NUM_TEMPERS] = { { 20, 45, 35 }, { 35, 45, 20 }, { 45, 40, 15 }, { 20, 40, 40 } };   /* (FIZZ spicier, the owner's) */
     int t = pick(r, TW[p->pers % NUM_PERS], NUM_TEMPERS), pe = p->pers;
     if (patch_temper_force >= 0 && patch_temper_force < NUM_TEMPERS) t = patch_temper_force;   /* (tools/render's TEMPER=) */
     patch_temper = t;
@@ -832,8 +832,8 @@ static void temper(Patch *p, Rng *r, int seqs_too)
     /* the new types in, by personality (never two GRAINS: the heaviest) */
     if (!al) {
         static const uint8_t NT[NUM_PERS][6] = {   /* SCAN MODAL CHAOS GRAINS LOGIC TERRAIN */
-            { 3, 2, 1, 0, 2, 3 }, { 3, 4, 0, 1, 1, 2 }, { 4, 4, 1, 3, 0, 2 }, { 2, 2, 4, 3, 4, 3 } };
-        float pn = pe == PERS_SWAMP ? (fe ? 0.75f : 0.45f) : pe == PERS_TEMPLE ? 0.4f : fe ? 0.45f : 0.22f;
+            { 3, 1, 3, 0, 4, 3 }, { 3, 4, 0, 1, 1, 2 }, { 4, 4, 1, 3, 0, 2 }, { 2, 2, 4, 3, 4, 3 } };
+        float pn = pe == PERS_SWAMP ? (fe ? 0.75f : 0.45f) : pe == PERS_TEMPLE ? 0.4f : pe == PERS_FIZZ ? (fe ? 0.65f : 0.35f) : fe ? 0.45f : 0.22f;
         int nn = rng_chance(r, pn) ? (fe && rng_chance(r, 0.4f) ? 2 : 1) : 0, grains = 0;
         for (int k = 0; k < nn; k++) {
             int s = heard_pick(p, r, 1); if (s < 0) break;
@@ -868,9 +868,9 @@ static void temper(Patch *p, Rng *r, int seqs_too)
     /* the voicings: a melody hopping between the sounds (RANDOM, CYCLE) or stepping through them in a note (WAVE SEQ) */
     {   int q = pe == PERS_FIZZ ? 0 : 1;          /* (FIZZ's lead; the others' second: BLOOM's stabs, SWAMP's fast one) */
         if (pe == PERS_TEMPLE) q = rng_int(r, NSEQ);
-        if (rng_chance(r, fe ? 0.35f : 0.15f)) {
+        if (rng_chance(r, pe == PERS_FIZZ ? (fe ? 0.5f : 0.25f) : fe ? 0.35f : 0.15f)) {
             int v = rng_int(r, 3);
-            p->q[q].voicing = (uint8_t)(v == 0 ? VO_RANDOM : v == 1 ? VO_CYCLE : (clean && !fe ? VO_CYCLE : VO_WSEQ));
+            p->q[q].voicing = (uint8_t)(v == 0 ? VO_RANDOM : v == 1 ? VO_CYCLE : (pe == PERS_BLOOM && !fe ? VO_CYCLE : VO_WSEQ));
         }
     }
     /* FERAL: the roles broken now and then: the second sequencer glitching */

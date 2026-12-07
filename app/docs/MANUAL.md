@@ -714,11 +714,11 @@ Choosing a personality changes what the **next** REC deals; the patch playing st
 
 | Temperament | How often | What it deals |
 |---|---|---|
-| **TAME** | FIZZ 30%, BLOOM 35%, TEMPLE 45%, SWAMP 20% | the personality's patch as it always was: clean and gentle |
+| **TAME** | FIZZ 20%, BLOOM 35%, TEMPLE 45%, SWAMP 20% | the personality's patch as it always was: clean and gentle |
 | **ALIVE** | about 40-45% | the cables twice as deep; one or two cross-modulation cables back (FM, PM, RING, SYNC, EXCITE, FOLLOW), only ever between oscillators playing the same notes on whole-number ratios, so in tune; now and then a new type (SCANNED, MODAL, TERRAIN...), a VECTOR morph, a hopping voicing (RANDOM, CYCLE, WAVE SEQ), a DX ALGORITHM; the chorus off a third of the time |
-| **FERAL** | FIZZ 25%, BLOOM 20%, TEMPLE 15%, SWAMP 40% | the cables three times as deep, two or three cross-modulation cables, one or two of the strange types (CHAOS, LOGIC, GRAINS...), an oscillator driven, an LFO gurgling quickly on a timbre, the compressor sometimes SP-404 or FOLD, the chorus mostly off, BREAKS up, and now and then the second sequencer glitching (GLITCH, MUTANT, RATCHET or PROB) |
+| **FERAL** | FIZZ 35%, BLOOM 20%, TEMPLE 15%, SWAMP 40% | the cables three times as deep, two or three cross-modulation cables, one or two of the strange types (CHAOS, LOGIC, GRAINS...), an oscillator driven, an LFO gurgling quickly on a timbre, the compressor sometimes SP-404 or FOLD, the chorus mostly off, BREAKS up, and now and then the second sequencer glitching (GLITCH, MUTANT, RATCHET or PROB) |
 
-Each personality leans its own way: FIZZ and BLOOM towards DX ALGORITHMS and in-tune FM, TEMPLE towards VECTOR morphs, SCANNED, MODAL bowls and GRAINS clouds, SWAMP towards all of the strange ones. Turn TANGLE down (MOTION) to calm a FERAL patch, or up to push a TAME one.
+Each personality leans its own way: FIZZ towards DX ALGORITHMS, LOGIC, CHAOS and a lead hopping between sounds, BLOOM calmer, towards in-tune FM, TEMPLE towards VECTOR morphs, SCANNED, MODAL bowls and GRAINS clouds, SWAMP towards all of the strange ones. Turn TANGLE down (MOTION) to calm a FERAL patch, or up to push a TAME one.
 
 **ALGORITHM** (K4 on this page; new in v1.2): the four oscillators as a DX100's four FM operators, A B C D as its operators 1 2 3 4, wired in one of its eight layouts:
 
