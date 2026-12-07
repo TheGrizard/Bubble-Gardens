@@ -21,6 +21,9 @@ enum {
     G_MUTANT,   /* a fragment of three to five notes, each time round a little mutated: moved, bent, displaced */
     G_CHORDS,   /* a slow progression, one chord a bar (or two), held and now and then comped: for KEYS */
     G_FALL,     /* a few long notes drifting down the scale like falling leaves, each held to the next: for drones */
+    G_RIFF,     /* (v1.4) a hook: a bar written once and repeated (a 32-step pattern's second bar its answer), its rhythm
+                 * from templates that sit with a kick, its notes a motif on the chord's tones */
+    G_BASS,     /* (v1.4) BASSLINE: a riff kept off the kick (four on the floor; or 1 and 3, braindance's), in the gaps */
     NUM_GENS
 };
 extern const char *const GEN_NAME[NUM_GENS];
@@ -56,6 +59,7 @@ typedef struct {
     uint8_t gen, len, density, rate;     /* SEQ: TYPE, LENGTH, DENSITY (0..100), RATE */
     uint8_t range;                       /* degrees its notes span (3..14) */
     uint8_t scale;                       /* the scale (FALL keeps to its chord's notes) */
+    uint8_t kick;                        /* BASSLINE's kick: 0 four on the floor, 1 on 1 and 3 (braindance's) */
 } PatSpec;
 
 void pattern_write(Pattern *pt, const PatSpec *ps, int scale_n, uint32_t seed);

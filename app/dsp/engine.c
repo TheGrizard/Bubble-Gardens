@@ -44,7 +44,8 @@ static uint32_t sig_of(const Patch *p, int q)
 static PatSpec spec_of(const Patch *p, int q)
 {
     const SeqP *s = &p->q[q];
-    PatSpec ps = { s->gen, s->len, s->density, s->rate, (uint8_t)seq_range(s->range, SCALES[p->scale % NUM_SCALES].n), p->scale };
+    PatSpec ps = { s->gen, s->len, s->density, s->rate, (uint8_t)seq_range(s->range, SCALES[p->scale % NUM_SCALES].n), p->scale,
+                   (uint8_t)(p->pers == PERS_FIZZ) };   /* (FIZZ beside Expectation Reality's braindance: its kick on 1 and 3) */
     return ps;
 }
 static uint32_t pat_seed(const Patch *p, int q) { return p->pseed ^ (uint32_t)(q + 1) * 0x9E3779B9u; }
@@ -301,7 +302,7 @@ static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
     if (Q->poke) { Q->poke = 0; if (rng_chance(&e->rng, 0.25f * L * L)) rat = rat < 2 ? 2 : rat; }   /* (Expectation Reality's snare:
                                                   * now and then a note doubled, no longer a roll on most of them) */
     Q->last_deg = deg;
-    int full = deg + sp->root + Q->shift;
+    int full = deg + sp->root + Q->shift + prog_off(p, t);   /* (PROGRESSION: the chord playing at the step's time) */
     /* WARP: the time loosened, the velocity varied; SWING: the off-beat sixteenths (or eighths) late */
     float off = 0.0f;
     if ((tps_i == 24u || tps_i == 48u) && (t / tps_i) & 1u) off += clampf((float)p->swing * 0.01f + e->l_swing, 0.0f, 1.0f) * 0.33f * (float)tps_i;

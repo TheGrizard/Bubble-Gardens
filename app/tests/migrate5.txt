@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MPL-2.0
+# settings from v1.3 (settings version 5, saved by it: two saved patches, the second on ALGORITHM 5; playing a third),
+# brought forward on power-on, each patch 16 bytes longer (v1.4's PROGRESSION: off), every patch kept, and kept on
+flash_load app/tests/v13_flash.bin
+reboot
+wait 3000
+expect setver 6
+expect nsaved 2
+expect seed 487269265
+expect level0 80
+expect algo 5
+expect prog 0
+expect salgo1 5
+expect salgo0 0
+expect sseed0 1913149021
+expect sseed1 -1660214383
+reboot
+wait 3000
+expect setver 6
+expect nsaved 2
+expect salgo1 5
+expect seed 487269265

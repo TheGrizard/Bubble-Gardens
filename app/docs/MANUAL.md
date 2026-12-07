@@ -72,7 +72,7 @@ The pages, one button each, pressed again for the next:
 | ENV | ENVELOPE, FILTER, FILTER ENV |
 | FX | EFFECTS, EFFECTS 2, EFFECTS 3 |
 | LFO | MATRIX, LFOS, MOTION |
-| GLO | MACROS, PERSONALITY, VISUALS, SCALE |
+| GLO | MACROS, PERSONALITY, VISUALS, SCALE, CHORDS |
 | ARP | MIDI, CHANNELS, USB AUDIO, BLUETOOTH |
 
 ## 2. Installing
@@ -282,14 +282,14 @@ the oscillators**, dealt at random; every note from either opens the envelope.
 
 | Knob | Setting | Range |
 |---|---|---|
-| K1 | **TYPE**: how it writes its notes | nineteen types, below |
+| K1 | **TYPE**: how it writes its notes | twenty-one types, below |
 | K2 | **LENGTH** | 3 to 32 steps |
 | K3 | **RATE**: one step every | 4 BARS, 2 BARS, 1 BAR, 1/2, 1/4, 1/4T, 1/8, 3/16, 1/8T, 1/16, 1/16T, 1/32 |
 | K4 | **DENSITY**: busier or sparser as it writes | 0 to 100 |
 
 REC never deals the two the same length, nor one a multiple of the other, so they always drift.
 
-**The nineteen types.** After Images' eleven, each a small system with rules, run for the sequence's length and
+**The twenty-one types.** After Images' eleven, each a small system with rules, run for the sequence's length and
 caught on its steps:
 
 | Type | What it is |
@@ -318,6 +318,8 @@ And eight of Bubble Gardens' own:
 | **MUTANT** | a fragment of three to five notes, a little mutated each time round: moved, bent, displaced |
 | **CHORDS** | a slow progression, two or four chords round the loop (a chord a bar on sixteen quarter-note steps), each held to the next, now and then a softer hit on the off-beat; with KEYS, a 7th chord on each; with HARMONY, two-note chords |
 | **FALL** | a few long, soft notes drifting down the home chord's notes (root, third, fifth through the range) like falling leaves, each held to the next, three to six steps apart; from the bottom the next falls from near the top: never a clash |
+| **RIFF** | a hook: one bar written and repeated (on 32 steps, the second bar answers the first, its last beat moved), its rhythm one of eight templates that sit with a kick (accents on the off-beats), its notes a short motif of three to six on the chord's notes with steps between, laid over the rhythm again and again. EVOLVE hardly touches it (an octave, a note fading): the hook stays the hook |
+| **BASSLINE** | a riff kept out of the kick's way, in the gaps: off every beat for BLOOM (a four-on-the-floor kick), off beats 1 and 3 for FIZZ (Expectation Reality's braindance kick); the root most, the octave, the fifth, now and then a seventh or third; on FIZZ a 303's slide now and then |
 
 Every step also carries a velocity (louder steps open the envelope wider), a gate length, a ratchet, a chance, a
 slide and a value on the **lane** (below), all written by its type. Between the written notes are **ghosts**: quiet
@@ -718,7 +720,7 @@ Choosing a personality changes what the **next** REC deals; the patch playing st
 | **ALIVE** | about 40-45% | the cables twice as deep; one or two cross-modulation cables back (FM, PM, RING, SYNC, EXCITE, FOLLOW), only ever between oscillators playing the same notes on whole-number ratios, so in tune; now and then a new type (SCANNED, MODAL, TERRAIN...), a VECTOR morph, a hopping voicing (RANDOM, CYCLE, WAVE SEQ), a DX ALGORITHM; the chorus off a third of the time |
 | **FERAL** | FIZZ 35%, BLOOM 20%, TEMPLE 15%, SWAMP 40% | the cables three times as deep, two or three cross-modulation cables, one or two of the strange types (CHAOS, LOGIC, GRAINS...), an oscillator driven, an LFO gurgling quickly on a timbre, the compressor sometimes SP-404 or FOLD, the chorus mostly off, BREAKS up, and now and then the second sequencer glitching (GLITCH, MUTANT, RATCHET or PROB) |
 
-Each personality leans its own way: FIZZ towards DX ALGORITHMS, LOGIC, CHAOS and a lead hopping between sounds, BLOOM calmer, towards in-tune FM, TEMPLE towards VECTOR morphs, SCANNED, MODAL bowls and GRAINS clouds, SWAMP towards all of the strange ones. Turn TANGLE down (MOTION) to calm a FERAL patch, or up to push a TAME one.
+Since v1.4, FIZZ's lead is a RIFF three times in four and its bass a BASSLINE (off the kick's 1 and 3) four in five; BLOOM's bass a BASSLINE (off every beat) most times, its stabs still polymetric; most of both get a PROGRESSION. Each personality leans its own way: FIZZ towards DX ALGORITHMS, LOGIC, CHAOS and a lead hopping between sounds, BLOOM calmer, towards in-tune FM, TEMPLE towards VECTOR morphs, SCANNED, MODAL bowls and GRAINS clouds, SWAMP towards all of the strange ones. Turn TANGLE down (MOTION) to calm a FERAL patch, or up to push a TAME one.
 
 **ALGORITHM** (K4 on this page; new in v1.2): the four oscillators as a DX100's four FM operators, A B C D as its operators 1 2 3 4, wired in one of its eight layouts:
 
@@ -789,6 +791,21 @@ first, so the two layer rather than sit apart. OCTAVE moves each oscillator from
 
 **The tempo** is 100 BPM at every power-on (as on Expectation Reality), and REC never changes it while it plays.
 Stopped, REC and choosing a personality bring the personality's tempo.
+
+### CHORDS (GLO five times; new in v1.4)
+
+| Knob | Setting | Range |
+|---|---|---|
+| K1 | **PROGRESSION**: the chords the sequencers move through | OFF, I VI III VII, I IV VI V, I VII VI VII, I I VI VII, I III VII IV, I VI, I IV, I VII |
+| K2 | **EACH CHORD**: how long each chord lasts | 1 BAR, 2 BARS, 4 BARS |
+
+A progression moves both sequencers' notes through the scale with the chord: the whole riff, bassline and melody
+shift up or down the scale together, so the hook stays the hook and the harmony moves under it. The numerals are
+the scale's degrees: in A minor, I VI III VII is A minor, F, C, G. The chords change on the bar, counted from the
+first beat (Expectation Reality's bar, when following its clock). The keys still play the scale as it is, and NOTES
+OUT still sends the key's root each bar (so Expectation Reality's FOLLOW keeps the key). REC deals a progression on
+most FIZZ and BLOOM rolls (two bars a chord mostly), on a quarter of TEMPLE's (four bars a chord) and a fifth of
+SWAMP's; REC held (new sequencers) deals a new one too.
 
 ## 13. ARP: MIDI, channels, USB audio, Bluetooth
 

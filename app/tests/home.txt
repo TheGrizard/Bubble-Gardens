@@ -84,7 +84,7 @@ wait 200
 expect page 21
 tap ARP
 wait 200
-expect page 22
+expect page 23
 tap HOME
 wait 300
 expect page 0

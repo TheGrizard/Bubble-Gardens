@@ -29,7 +29,7 @@ static Engine eng PLAT_POOL;
 
 /* ------------------------------------------------------------------ settings */
 #define SET_MAGIC 0x42474731u            /* "BGG1" */
-#define SET_VER 5                        /* the settings' version: each update that adds to them moves this on, and
+#define SET_VER 6                        /* the settings' version: each update that adds to them moves this on, and
                                           * settings_load brings an older one's forward (nothing saved is ever lost) */
 #define NSAVED 16
 typedef struct {
@@ -44,6 +44,7 @@ typedef struct {
     Patch cur;
     Patch saved[NSAVED];
 } settings_t;
+_Static_assert(sizeof(settings_t) <= PLAT_STORE_MAX, "the settings must fit one stored object");
 
 static settings_t set;
 static uint8_t save_over;
@@ -93,7 +94,17 @@ static void settings_load(void)
     uint32_t magic = n >= 4 ? *(const uint32_t *)raw : 0;
     int ver = n >= 5 ? raw[4] : 0;
     const int v4n = (int)(__builtin_offsetof(settings_t, cur) + (1 + NSAVED) * PATCH_V4_SIZE);
+    const int v5n = (int)(__builtin_offsetof(settings_t, cur) + (1 + NSAVED) * PATCH_V5_SIZE);
     if (magic == SET_MAGIC && ver == SET_VER && n == (int)sizeof set) memcpy(&set, raw, sizeof set);
+    else if (magic == SET_MAGIC && ver == 5 && n == v5n) {
+        /* v1.1-1.3's: each patch 16 bytes shorter (v1.4's PROGRESSION at its end: off); every patch kept */
+        memset(&set, 0, sizeof set);
+        memcpy(&set, raw, __builtin_offsetof(settings_t, cur));
+        for (int i = 0; i <= NSAVED; i++)
+            memcpy(i ? (void *)&set.saved[i - 1] : (void *)&set.cur, raw + __builtin_offsetof(settings_t, cur) + (uint32_t)i * (uint32_t)PATCH_V5_SIZE, PATCH_V5_SIZE);
+        set.ver = SET_VER;
+        store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
+    }
     else if (magic == SET_MAGIC && ver >= 2 && ver <= 4 && n == v4n) {
         /* v0.3-1.0's: each patch 16 bytes shorter (v1.1's four more cables at its end: none); every patch kept */
         memset(&set, 0, sizeof set);
@@ -325,14 +336,14 @@ static const char *const NOTE_NAME[12] = { "C", "C#", "D", "D#", "E", "F", "F#",
 
 /* ------------------------------------------------------------------ the pages */
 enum { PG_HOME, PG_OSC, PG_TUNE, PG_SEQ1, PG_PLAY1, PG_SEQ2, PG_PLAY2, PG_LANES, PG_ACCENT, PG_ENV, PG_FILTER, PG_FENV, PG_FX, PG_FX2, PG_FX3, PG_MATRIX,
-       PG_LFOS, PG_MOTION, PG_MACROS, PG_PERS, PG_VISUALS, PG_SCALE, PG_MIDI, PG_CHAN, PG_USB, PG_BT, NPAGES };
+       PG_LFOS, PG_MOTION, PG_MACROS, PG_PERS, PG_VISUALS, PG_SCALE, PG_CHORDS, PG_MIDI, PG_CHAN, PG_USB, PG_BT, NPAGES };
 static const char *const PAGE_NAME[NPAGES] = { "HOME", "OSCILLATOR", "TUNING", "SEQUENCER 1", "SEQ 1 PLAYS", "SEQUENCER 2",
     "SEQ 2 PLAYS", "LANES", "ACCENTS", "ENVELOPE", "FILTER", "FILTER ENV", "EFFECTS", "EFFECTS 2", "EFFECTS 3", "MATRIX", "LFOS", "MOTION", "MACROS", "PERSONALITY", "VISUALS",
-    "SCALE", "MIDI", "CHANNELS", "USB AUDIO", "BLUETOOTH" };
+    "SCALE", "CHORDS", "MIDI", "CHANNELS", "USB AUDIO", "BLUETOOTH" };
 static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_ENV, B_ENV, B_ENV, B_FX, B_FX, B_FX, B_LFO,
-    B_LFO, B_LFO, B_GLO, B_GLO, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_ARP };
+    B_LFO, B_LFO, B_GLO, B_GLO, B_GLO, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_ARP };
 enum { K_NONE, K_PCT, K_TYPE, K_RATIO, K_OCT, K_PAN, K_GEN, K_LEN, K_RATE, K_VOICING, K_RANGE, K_LDST, K_OSCS, K_VCA,
-       K_LOWCUT, K_SLOT, K_FROM, K_TO, K_AMT, K_LFO, K_LSHAPE, K_LRATE, K_PERS, K_ALGO, K_STYLE, K_KEY, K_SCALE, K_TEMPO, K_ONOFF,
+       K_LOWCUT, K_SLOT, K_FROM, K_TO, K_AMT, K_LFO, K_LSHAPE, K_LRATE, K_PERS, K_ALGO, K_PROG, K_PBARS, K_STYLE, K_KEY, K_SCALE, K_TEMPO, K_ONOFF,
        K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING, K_VMODE, K_SHIFT, K_LTRIG,
        K_BT, K_BTDEV, K_BTLINK };   /* (Bluetooth's last: from K_BT on, knob_turn treats a knob as Bluetooth's) */
 /* where: 0 the patch, 1 the chosen oscillator, 2 the settings, 3 sequencer 1, 4 sequencer 2, 5 the matrix's slot,
@@ -366,6 +377,7 @@ static const Knob PAGES[NPAGES][4] = {
     { { "PERSONALITY", K_PERS, 0, PO(pers) }, { "DYNAMICS", K_PCT, 0, PO(dyn) }, { "BREAKS", K_PCT, 0, PO(brk) }, { "ALGORITHM", K_ALGO, 0, PO(algo) } },
     { { "STYLE", K_STYLE, 2, SO(style) }, { "SPEED", K_PCT, 2, SO(speed) }, { "BRIGHT", K_PCT, 2, SO(bright) }, { "", K_NONE, 2, 0 } },
     { { "KEY", K_KEY, 0, PO(key) }, { "SCALE", K_SCALE, 0, PO(scale) }, { "SWING", K_PCT, 0, PO(swing) }, { "TEMPO", K_TEMPO, 0, PO(tempo) } },
+    { { "PROGRESSION", K_PROG, 0, PO(prog) }, { "EACH CHORD", K_PBARS, 0, PO(prog_bars) }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 } },
     { { "CLOCK", K_CLOCK, 2, SO(sync) }, { "NOTES OUT", K_ONOFF, 2, SO(midi_on) }, { "LISTEN", K_ONOFF, 2, SO(listen) }, { "CC IN", K_ONOFF, 2, SO(cc_in) } },
     { { "LISTEN CH", K_LCH, 2, SO(listen_ch) }, { "OUT CH", K_CH, 2, SO(out_ch) }, { "", K_NONE, 2, 0 }, { "", K_NONE, 2, 0 } },
     { { "OUTPUT", K_ROUTE, 2, SO(usb_full) }, { "", K_NONE, 2, 0 }, { "CONTROL", K_REC, 2, SO(usb_full) }, { "GAIN", K_ULVL, 2, SO(usb_lvl) } },
@@ -568,6 +580,8 @@ static void knob_text(int pg, int k, char *s)
     case K_LRATE: text_cat(s, (set.cur.l[ui.lfo].shape == LS_SEQ1 || set.cur.l[ui.lfo].shape == LS_SEQ2) ? "ITS NOTES" : LRATE_NAME[v % NUM_LRATES]); break;
     case K_PERS: text_cat(s, PERS_NAME[v % NUM_PERS]); break;
     case K_ALGO: text_cat(s, ALGO_NAME[v % NUM_ALGOS]); break;
+    case K_PROG: text_cat(s, PROG_NAME[v % NUM_PROGS]); break;
+    case K_PBARS: text_cat(s, v == 0 ? "1 BAR" : v == 1 ? "2 BARS" : "4 BARS"); break;
     case K_ULVL: int_text(v, s); break;
     case K_CLOCK: text_cat(s, SYNC_NAME[CLK_THRU ? NSYNC : v % NSYNC]); break;
     case K_KEY: text_cat(s, NOTE_NAME[v % 12]); break;
@@ -624,6 +638,8 @@ static float knob_frac(int pg, int k)
     case K_LRATE: return (float)ord_pos(LRATE_ORD, NUM_LRATES, v) / (NUM_LRATES - 1);
     case K_PERS: return (float)v / (NUM_PERS - 1);
     case K_ALGO: return (float)v / (NUM_ALGOS - 1);
+    case K_PROG: return (float)v / (NUM_PROGS - 1);
+    case K_PBARS: return (float)v / 2.0f;
     case K_CLOCK: return (float)(CLK_THRU ? NSYNC : v) / NSYNC;
     case K_KEY: return (float)v / 11.0f;
     case K_SCALE: return (float)v / (NUM_SCALES - 1);
@@ -935,6 +951,8 @@ static void knob_turn(int k, int d)
     case K_LRATE: hi = NUM_LRATES - 1; step = 1; break;
     case K_PERS: hi = NUM_PERS - 1; step = 1; break;
     case K_ALGO: hi = NUM_ALGOS - 1; step = 1; break;
+    case K_PROG: hi = NUM_PROGS - 1; step = 1; break;
+    case K_PBARS: hi = 2; step = 1; break;
     case K_CLOCK: hi = NSYNC; step = 1; break;
     case K_KEY: hi = 11; step = 1; wrap = 1; break;
     case K_SCALE: hi = NUM_SCALES - 1; step = 1; wrap = 1; break;
@@ -1691,6 +1709,10 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "dyn")) *got = set.cur.dyn;
     else if (!strcmp(what, "brk")) *got = set.cur.brk;
     else if (!strcmp(what, "algo")) *got = set.cur.algo;
+    else if (!strcmp(what, "prog")) *got = set.cur.prog;
+    else if (!strncmp(what, "salgo", 5) && what[5] >= '0' && what[5] < '0' + NSAVED) *got = set.saved[what[5] - '0'].algo;   /* (a saved patch's) */
+    else if (!strncmp(what, "sseed", 5) && what[5] >= '0' && what[5] < '0' + NSAVED) *got = (int)set.saved[what[5] - '0'].seed;
+    else if (!strcmp(what, "progbars")) *got = set.cur.prog_bars;
     else if (!strcmp(what, "lowcut")) *got = set.cur.lowcut;
     else if (!strcmp(what, "width")) *got = set.cur.width;
     else if (!strcmp(what, "ltrig0")) *got = set.cur.ltrig[0];

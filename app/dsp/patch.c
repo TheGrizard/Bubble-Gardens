@@ -33,6 +33,21 @@ int algo_root(int algo, int s)
         for (int c = 0; c < NSRC; c++) if (ALGO_MODS[algo][c] >> s & 1u) { s = c; break; }
     return s;
 }
+/* PROGRESSIONS (v1.4, the owner's: riffs, and chords under them): the sequencers' notes moved through the scale with the
+ * chord, each chord one, two or four bars, from tick 0 (the bar Expectation Reality's on); roman numerals as the scale's
+ * degrees (in a minor key, i VI III VII is Am F C G in A minor) */
+const char *const PROG_NAME[NUM_PROGS] = { "OFF", "I VI III VII", "I IV VI V", "I VII VI VII", "I I VI VII", "I III VII IV",
+                                           "I VI", "I IV", "I VII" };
+const int8_t PROG_DEG[NUM_PROGS][4] = {
+    { 0, 0, 0, 0 }, { 0, -2, 2, -1 }, { 0, 3, -2, -3 }, { 0, -1, -2, -1 }, { 0, 0, -2, -1 }, { 0, 2, -1, 3 },
+    { 0, -2, 0, -2 }, { 0, 3, 0, 3 }, { 0, -1, 0, -1 } };
+int prog_off(const Patch *p, uint32_t tick)
+{
+    if (!p->prog || p->prog >= NUM_PROGS) return 0;
+    uint32_t bar = tick / (uint32_t)(4 * TPB);
+    return PROG_DEG[p->prog][(bar >> (p->prog_bars > 2 ? 2 : p->prog_bars)) & 3u];
+}
+
 const char *const VOICING_NAME[NUM_VOICINGS] = { "UNISON", "HOCKET", "HARMONY", "DRONE", "CANON", "SPLIT", "RANDOM", "CYCLE", "WAVE SEQ" };
 const char *const LSHAPE_NAME[NUM_LSHAPES] = { "SINE", "TRIANGLE", "RAMP", "SAW", "SQUARE", "RANDOM", "SMOOTH", "SEQ 1", "SEQ 2", "FUNC 1", "FUNC 2", "SLEW 1", "SLEW 2" };
 const char *const LRATE_NAME[NUM_LRATES] = { "4 BARS", "2 BARS", "1 BAR", "1/2", "1/4", "1/8", "1/16", "1/4T", "1/8T", "1/16T",
@@ -628,6 +643,11 @@ static void bloom_seqs(Patch *p, Rng *r, int stab)
     }
     a->accent = (uint8_t)rr(r, 10, 30); a->slide = (uint8_t)rr(r, 0, 10);   /* (the bassline's accents; a slide now and then) */
     b->accent = (uint8_t)rr(r, 5, 20); b->slide = 0;
+    {   /* (v1.4, the owner's: its own dice) a BASSLINE most times, in the gaps of a four-on-the-floor kick, a bar or two
+         * long; the stabs or the line still polymetric against it */
+        Rng t; rng_seed(&t, rng_u32(r) ^ 0xB1A5u);
+        if (rng_chance(&t, 0.85f)) { a->gen = G_BASS; a->len = (uint8_t)(rng_chance(&t, 0.5f) ? 32 : 16); a->rate = R_16; a->density = (uint8_t)rr(&t, 70, 92); a->range = (uint8_t)(RANGE_OCT | 2); }
+    }
 }
 
 static void bloom_instrument(Patch *p, Rng *r, int stab)
@@ -684,6 +704,12 @@ static void fizz_seqs(Patch *p, Rng *r)
     if (b->lane_to < DST_LP && b->lane_to % NKINDS != K_SHAPE) { b->lane_to = (uint8_t)DST_LP; b->lane_amt = (uint8_t)rr(r, 0, 30); }
     a->accent = (uint8_t)rr(r, 15, 35); a->slide = (uint8_t)rr(r, 8, 22);   /* (a 303's accents and slides: the lead's) */
     b->accent = (uint8_t)rr(r, 10, 25); b->slide = (uint8_t)rr(r, 0, 12);
+    {   /* (v1.4, the owner's: "a more defined riff"; their own dice) a RIFF lead most times, a BASSLINE off the kick's 1
+         * and 3 (Expectation Reality's braindance) under it, both in bars */
+        Rng t; rng_seed(&t, rng_u32(r) ^ 0x21FFu);
+        if (rng_chance(&t, 0.75f)) { a->gen = G_RIFF; a->len = (uint8_t)(rng_chance(&t, 0.6f) ? 32 : 16); a->density = (uint8_t)rr(&t, 75, 95); a->range = (uint8_t)(RANGE_OCT | 2); }
+        if (rng_chance(&t, 0.8f)) { b->gen = G_BASS; b->len = (uint8_t)(rng_chance(&t, 0.5f) ? 32 : 16); b->rate = R_16; b->density = (uint8_t)rr(&t, 70, 92); b->range = (uint8_t)(RANGE_OCT | 2); }
+    }
 }
 
 static void fizz_instrument(Patch *p, Rng *r)
@@ -744,6 +770,7 @@ static int bloom_stab(const Patch *p) { int t = p->s[p->q[1].to[0] % NSRC].type;
  * one, which always follows) on whole-number ratios; deeper cables; the new types, voicings, ALGORITHMS and VECTOR; the
  * polish (the chorus, the glue) not always on; the roles broken now and then */
 int patch_temper = 0, patch_temper_force = -1;
+static void deal_prog(Patch *p, uint32_t seed);
 const char *const TEMPER_NAME[NUM_TEMPERS] = { "TAME", "ALIVE", "FERAL" };
 
 static int ratio_whole(int r) { return r <= 5; }   /* (1:1 2:1 3:1 4:1 1:2 3:2: a harmonic between them) */
@@ -874,7 +901,7 @@ static void temper(Patch *p, Rng *r, int seqs_too)
         }
     }
     /* FERAL: the roles broken now and then: the second sequencer glitching */
-    if (fe && pe != PERS_SWAMP && rng_chance(r, 0.3f)) {
+    if (fe && pe != PERS_SWAMP && p->q[1].gen != G_BASS && p->q[1].gen != G_RIFF && rng_chance(r, 0.3f)) {   /* (never a riff's) */
         static const uint8_t BG[4] = { G_GLITCH, G_MUTANT, G_RATCHET, G_PROB };
         p->q[1].gen = BG[rng_int(r, 4)];
     }
@@ -901,6 +928,7 @@ void patch_roll(Patch *p, uint32_t seed, int all)
         p->brk = (uint8_t)(p->pers == PERS_SWAMP ? rr(&d, 45, 75) : 0);   /* (BREAKS: SWAMP's, broken) */
     }
     {   Rng t; rng_seed(&t, seed ^ 0x7E3Fu); temper(p, &t, 1); }   /* (the temperament: its own dice) */
+    deal_prog(p, seed);
 }
 
 /* FX held + REC (the owner's): new effects for the patch playing, all else as it is: the CHORUS, LO-FI and COMP, their
@@ -956,6 +984,19 @@ void patch_roll_timbres(Patch *p, uint32_t seed)
     }
 }
 
+/* PROGRESSION dealt (v1.4): FIZZ and BLOOM most times (two bars a chord mostly), TEMPLE and SWAMP now and then (slower) */
+static void deal_prog(Patch *p, uint32_t seed)
+{
+    Rng t; rng_seed(&t, seed ^ 0x9A0Cu);
+    static const float PP[NUM_PERS] = { 0.65f, 0.6f, 0.25f, 0.2f };
+    static const uint8_t PW[NUM_PROGS] = { 0, 3, 3, 3, 3, 2, 2, 2, 2 };
+    p->prog = 0; p->prog_bars = 1;
+    if (!rng_chance(&t, PP[p->pers % NUM_PERS])) return;
+    p->prog = (uint8_t)pick(&t, PW, NUM_PROGS);
+    if (p->pers == PERS_TEMPLE) p->prog_bars = 2;
+    else { int x = rng_int(&t, 10); p->prog_bars = (uint8_t)(x < 1 ? 0 : x < 7 ? 1 : 2); }
+}
+
 void patch_roll_patterns(Patch *p, uint32_t seed)
 {
     Rng r; rng_seed(&r, seed ^ 0x5EEDu);
@@ -972,6 +1013,7 @@ void patch_roll_patterns(Patch *p, uint32_t seed)
         for (int i = 0; i < NSEQ; i++) { p->q[i].to[0] = to[i][0]; p->q[i].to[1] = to[i][1]; }
         if (p->pers == PERS_BLOOM) bloom_seqs(p, &r, st); else fizz_seqs(p, &r);
     }
+    deal_prog(p, seed ^ 0x5EEDu);               /* (new sequencers: a new progression under them too) */
 }
 
 void patch_roll_instrument(Patch *p, uint32_t seed)
@@ -1023,6 +1065,7 @@ void patch_bring(Patch *p)
     p->drive = 0; p->drvtype = CH_JUNO1; p->lofitype = 100; p->cmptype = CM_GLUE; p->panning = 50;   /* (DRIVE, gone, now
                                                   * CHORUS: off; a digital lo-fi as it was; COMP on GLUE; no panner) */
     p->vmode = VM_ONE; p->shift = 50; p->shmix = 0; for (int i = 0; i < NLFO; i++) p->ltrig[i] = 0; p->dyn = 0; p->brk = 0; p->algo = 0;
+    p->prog = 0; p->prog_bars = 1; for (int i = 0; i < (int)sizeof p->ext; i++) p->ext[i] = 0;
     p->mood = 50;                                /* (MOOD means something new from v0.3: 12 o'clock, the patch as set) */
     if (p->fattack || p->fdecay || p->keytrk) return;
     p->fattack = p->attack; p->fdecay = p->decay; p->keytrk = 50;
@@ -1046,7 +1089,7 @@ int patch_ok(const Patch *p)
                                                   * sequencer, to anything an LFO can) */
         if (c->on > 1 || c->from >= NSRC + NSEQ || !cab_to_ok(c->from, c->to) || c->amt > 100) return 0; }
     for (int i = 0; i < NLFO; i++) if (p->ltrig[i] >= NUM_LTRIG) return 0;
-    if (p->dyn > 100 || p->brk > 100 || p->algo >= NUM_ALGOS) return 0;
+    if (p->dyn > 100 || p->brk > 100 || p->algo >= NUM_ALGOS || p->prog >= NUM_PROGS || p->prog_bars > 2) return 0;
     for (int i = 0; i < NLFO; i++) if (p->l[i].shape >= NUM_LSHAPES || p->l[i].rate >= NUM_LRATES || p->l[i].to >= NLDST || p->l[i].depth > 100) return 0;
     for (int i = 0; i < NSEQ; i++) {
         const SeqP *q = &p->q[i];

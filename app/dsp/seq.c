@@ -6,7 +6,7 @@
 
 const char *const GEN_NAME[NUM_GENS] = {
     "EUCLID", "TURING", "MARKOV", "LORENZ", "BOUNCE", "ORBITS", "LIFE", "CHIMES", "PHASE", "DRUNK", "MELODY",
-    "ACID", "ARP", "PROB", "RATCHET", "GLITCH", "MUTANT", "CHORDS", "FALL"
+    "ACID", "ARP", "PROB", "RATCHET", "GLITCH", "MUTANT", "CHORDS", "FALL", "RIFF", "BASSLINE"
 };
 const char *const RATE_NAME[NUM_RATES] = { "1/4", "1/4T", "1/8", "3/16", "1/8T", "1/16", "1/16T", "1/32", "1/2", "1 BAR", "2 BARS",
                                             "4 BARS" };
@@ -405,6 +405,54 @@ static void gen_fall(Pattern *pt, Rng *r, int range, int sn, float dens, int sca
     }
 }
 
+/* RIFF and BASSLINE (v1.4, the owner's: FIZZ and BLOOM "a bit random" against a 4x4 kick; "a more defined riff"). One bar
+ * written and repeated: its rhythm a template that sits with the kick, its notes a short motif (three to six) on the
+ * chord's tones with steps between, laid over the rhythm's notes again and again (a motif of three over a rhythm of four
+ * turns round itself, as riffs do); a 32-step pattern's second bar answers the first (its last beat moved). BASSLINE's
+ * rhythms keep off the kick: every beat (BLOOM's techno) or 1 and 3 (FIZZ beside Expectation Reality's braindance) */
+static const char *const RIFF_RH[8] = {
+    "1001001000101000", "1010010100100101", "1000101000101010", "0110110101101101",
+    "1001001010010010", "1011010010110100", "1111011011110110", "1101101101011010" };
+static const char *const BASS_RH[8] = {          /* (nothing on 0, 4, 8, 12: the kick's) */
+    "0010001000100010", "0111011101110111", "0011001100110011", "0101010101010101",
+    "0010011000100110", "0011011000110110", "0110001001100010", "0010001101100011" };
+static const char *const BASS13_RH[6] = {        /* (nothing on 0 and 8: braindance's kick on 1 and 3) */
+    "0010101000101010", "0110110101101101", "0011101000111010", "0101110101011101", "0010110000101100", "0111101101111011" };
+
+static void gen_riff(Pattern *pt, Rng *r, int range, int sn, float dens, int bass, int kick13)
+{
+    const char *rh = bass ? (kick13 ? BASS13_RH[rng_int(r, 6)] : BASS_RH[rng_int(r, 8)]) : RIFF_RH[rng_int(r, 8)];
+    int m = 3 + rng_int(r, bass ? 3 : 4), mot[6];
+    if (bass) {                                  /* the root most, the octave, the fifth, a seventh or third now and then */
+        static const int8_t BT[8] = { 0, 0, 0, 0, 7, 4, 6, 2 };
+        for (int k = 0; k < m; k++) { int t = BT[rng_int(r, 8)]; mot[k] = t == 7 ? sn : t % sn; }
+        mot[0] = 0;
+    } else {                                     /* a shape: from a chord tone, steps and leaps to chord tones, a repeat */
+        int d = 2 * rng_int(r, 3);
+        for (int k = 0; k < m; k++) {
+            mot[k] = d;
+            float c = rng_f(r);
+            if (c < 0.45f) d += rng_chance(r, 0.5f) ? 1 : -1;
+            else if (c < 0.8f) d = 2 * rng_int(r, 4) + (rng_chance(r, 0.25f) ? sn : 0);
+            d = clampi(d, 0, range + sn - 1);
+        }
+    }
+    const int len = pt->len, half = clampi((int)((1.0f - dens) * 6.0f), 0, 5);   /* (a low DENSITY thins the rhythm's weak notes) */
+    const int answer = rng_int(r, 3);           /* the second bar's last beat: up a third, to the fifth, or down to the root */
+    int k = 0;
+    for (int i = 0; i < len; i++) {
+        int j = i % 16, bar = i / 16;
+        if (rh[j] == '0') continue;
+        if (half && (j & 1) && rng_int(r, 8) < half) continue;
+        int d = mot[k % m]; k++;
+        if ((bar & 1) && j >= 12) d = answer == 0 ? d + 2 : answer == 1 ? 4 : 0;
+        float vel = (bass ? (j % 4 == 2) : (j % 4 == 3 || j == 6 || j == 10)) ? 0.95f : 0.62f + 0.12f * rng_f(r);
+        float dur = bass ? 0.5f : (rng_chance(r, 0.25f) ? 1.0f : 0.6f);
+        put(pt, i, d, vel, dur, (float)(k % m) / (float)m, range);
+        if (bass && kick13 && rng_chance(r, 0.15f)) { pt->s[i].flags |= SF_SLIDE; pt->s[i].gate = 8; }   /* (FIZZ's: a 303's slide now and then) */
+    }
+}
+
 void pattern_write(Pattern *pt, const PatSpec *ps, int scale_n, uint32_t seed)
 {
     memset(pt, 0, sizeof *pt);
@@ -429,6 +477,8 @@ void pattern_write(Pattern *pt, const PatSpec *ps, int scale_n, uint32_t seed)
         case G_GLITCH: gen_glitch(pt, &r, range, sn, dens); break;
         case G_CHORDS: gen_chords(pt, &r, range, sn, dens); break;
         case G_FALL: gen_fall(pt, &r, range, sn, dens, ps->scale); break;
+        case G_RIFF: gen_riff(pt, &r, range, sn, dens, 0, ps->kick); break;
+        case G_BASS: gen_riff(pt, &r, range, sn, dens, 1, ps->kick); break;
         default: gen_mutant(pt, &r, range, sn, dens); break;
     }
     /* never silent: at least one note (two, a pattern of six or more), the first on the downbeat */
@@ -439,7 +489,8 @@ void pattern_write(Pattern *pt, const PatSpec *ps, int scale_n, uint32_t seed)
     for (int i = 0; i < pt->len; i++) {
         Step *st = &pt->s[i];
         if (st->lvl) { last = st->deg; continue; }
-        if (ps->gen == G_FALL || !rng_chance(&r, 0.3f + 0.35f * dens)) continue;   /* (FALL: none, only its chord's notes) */
+        if (ps->gen == G_FALL || ps->gen == G_RIFF || ps->gen == G_BASS || !rng_chance(&r, 0.3f + 0.35f * dens)) continue;   /* (FALL: none, only
+                                                  * its chord's notes; a riff: none, its hook clear) */
         st->deg = (int8_t)clampi(last + rng_int(&r, 5) - 2, 0, range - 1);
         st->vel = (uint8_t)(34 + rng_int(&r, 36)); st->gate = (uint8_t)(2 + rng_int(&r, 3)); st->rat = 1; st->prob = 100;
         st->mod = (uint8_t)rng_int(&r, 256); st->flags = 0;
@@ -456,6 +507,13 @@ void pattern_mutate(Pattern *pt, const PatSpec *ps, int scale_n, uint32_t seed, 
     for (int k = 0; k < len; k++) { if (pt->s[k].lvl >= 96) on[non++] = k; else off[noff++] = k; }
     if (!non) return;
     Step *a = &pt->s[on[rng_int(&r, non)]];
+    if (ps->gen == G_RIFF || ps->gen == G_BASS) {   /* (a riff: EVOLVE rarely touches it, and only a note's octave or its
+                                                  * fading: the hook stays the hook) */
+        if (!rng_chance(&r, 0.25f)) return;
+        if (rng_chance(&r, 0.5f)) a->deg = (int8_t)clampi(a->deg + (a->deg >= sn ? -sn : sn), -sn, range + sn);
+        else if (non > 3 && a != &pt->s[on[0]]) a->lvl = (uint8_t)(1 + rng_int(&r, 60));
+        return;
+    }
     switch (rng_int(&r, 10)) {
     case 0: case 1: case 2: case 3: a->deg = (int8_t)clampi(a->deg + (rng_chance(&r, 0.5f) ? 1 : -1) * (1 + rng_chance(&r, 0.3f)), -sn, range + sn); break;   /* moved */
     case 4: if (noff) { Step *b = &pt->s[off[rng_int(&r, noff)]]; *b = *a; b->deg = (int8_t)clampi(a->deg + rng_int(&r, 5) - 2, 0, range - 1); b->lvl = (uint8_t)(130 + rng_int(&r, 70)); } break;   /* a note grows */

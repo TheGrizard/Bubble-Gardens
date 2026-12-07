@@ -136,6 +136,9 @@ extern const float LRATE_VAL[NUM_LRATES];  /* beats a cycle (tied), or Hz (free)
 enum { PERS_FIZZ, PERS_BLOOM, PERS_TEMPLE, PERS_SWAMP, NUM_PERS };   /* (v0.1-0.3 had a fifth, FERAL (4): read as FIZZ) */
 extern int patch_cab_max;              /* the cables' greatest dealt AMOUNT (the rolls start gentle; turned up by hand) */
 extern const char *const PERS_NAME[NUM_PERS];
+#define NUM_PROGS 9                      /* PROGRESSION (v1.4): OFF and eight, four chords round (two-chord ones twice) */
+extern const char *const PROG_NAME[NUM_PROGS];
+extern const int8_t PROG_DEG[NUM_PROGS][4];   /* each chord's root, in the scale's steps from the key's (kept near it) */
 #define NUM_TEMPERS 3
 extern int patch_temper, patch_temper_force;                           /* the last roll's TEMPERAMENT: 0 TAME, 1 ALIVE, 2 FERAL */
 extern const char *const TEMPER_NAME[NUM_TEMPERS];
@@ -197,9 +200,14 @@ typedef struct {
     uint8_t algo;                        /* ALGORITHM (PERSONALITY's K4, v1.2): 0 OFF, 1-8 the DX100's four-operator FM
                                           * layouts, A B C D its operators 1 2 3 4 (the reserve's last byte: 0 before) */
     Cable cx[NCAB - NCAB0];              /* (v1.1: cables 7 to 10; 0 before) */
+    uint8_t prog;                        /* (v1.4) PROGRESSION: 0 OFF, else the chords the sequencers move through */
+    uint8_t prog_bars;                   /* its chords' length: 0 one bar, 1 two, 2 four */
+    uint8_t ext[14];                     /* (room for what comes later: zero) */
 } Patch;
-#define PATCH_V4_SIZE (sizeof(Patch) - 4 * (NCAB - NCAB0))   /* a patch as v0.3-1.0 saved it: all but the last cables */
+#define PATCH_V5_SIZE (sizeof(Patch) - 16)   /* a patch as v1.1-1.3 saved it: all but the last 16 bytes */
+#define PATCH_V4_SIZE (PATCH_V5_SIZE - 4 * (NCAB - NCAB0))   /* a patch as v0.3-1.0 saved it: all but the last cables */
 #define PATCH_V1_SIZE (PATCH_V4_SIZE - 16)   /* a patch as v0.1-0.2 saved it: all of this but the last 16 bytes */
+int prog_off(const Patch *p, uint32_t tick);  /* the chord playing at a tick: the steps the sequencers move by */
 
 #define NUM_LOWCUTS 6
 extern const char *const LOWCUT_NAME[NUM_LOWCUTS];

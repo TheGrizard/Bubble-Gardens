@@ -3,7 +3,7 @@
 flash_load app/tests/v10_flash.bin
 reboot
 wait 3000
-expect setver 5
+expect setver 6
 expect nsaved 2
 expect seed 2084707835
 expect level0 75
@@ -14,7 +14,7 @@ expect range0 11
 wait 3000
 reboot
 wait 3000
-expect setver 5
+expect setver 6
 expect nsaved 2
 expect seed 2084707835
 expect level0 75

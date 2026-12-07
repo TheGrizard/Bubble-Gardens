@@ -182,6 +182,15 @@ effects) shared by all four oscillators: one voice.
   drive, chorus off, SP-404/FOLD, quick timbre LFO, BREAKS, the second sequencer glitching. render TEMPER=, CABn=,
   NOCAB=, PART=; census of 2000 rolls a personality all patch_ok.
   On the device (v1.2, the owner's reading on HOME, 7 December 2026): FERAL at most 65%, no dropouts.
+- v1.4 (the owner's: FIZZ/BLOOM "a bit random", clashing with a 4x4 kick; ER's braindance kick on 1 and 3): sequencer
+  types RIFF and BASSLINE (`gen_riff`: 16-step rhythm templates RIFF_RH / BASS_RH (off 0,4,8,12) / BASS13_RH (off 0,8,
+  `PatSpec.kick` = FIZZ), a 3-6 note motif over the rhythm, a 32-step pattern's bar 2 answering; no ghosts; EVOLVE's
+  mutations rare and only an octave or a fade). PROGRESSION (`Patch.prog`, `prog_bars`, `PROG_DEG`, `prog_off()` added
+  to `full` in deal_step by the step's tick; CHORDS page after SCALE, so the ARP pages moved +1). Settings v6: Patch +16
+  bytes at its end (`prog`, `prog_bars`, `ext[14]`), v5 brought forward by `PATCH_V5_SIZE` (fixture v13_flash.bin from a
+  real v1.3 sim, migrate5.txt; `salgoN`/`sseedN` expects); 3624 of 3840 bytes. Dealing (own dice): FIZZ lead RIFF 75%,
+  bass BASSLINE 80%; BLOOM bass BASSLINE 85%; `deal_prog` FIZZ 65%, BLOOM 60%, TEMPLE 25% (4 bars), SWAMP 20%; FERAL
+  never glitches a riff's sequencer. Demos with a synthetic kick: /tmp/kick.py-style (4x4 BLOOM, 1 and 3 FIZZ).
 - Lengths musical (the owner's): `poly_len` (12/6/24 mostly, 10/14, rarely 5/7/9/13) against an anchor of 8/16/32;
   FIZZ's lead, BLOOM's bass, SWAMP's chords anchor; the generic dealing (TEMPLE) remade by its own dice.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,
