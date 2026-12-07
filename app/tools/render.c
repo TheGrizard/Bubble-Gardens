@@ -223,6 +223,7 @@ int main(int argc, char **argv)
         pt.pers = (uint8_t)(env_i("PERS", 0) % NUM_PERS);
         patch_roll(&pt, seed, 1);
         pt.tempo = (uint8_t)(PERS_TEMPO[pt.pers] - 40);
+        if (getenv("STYLE")) patch_style(&pt, seed, atoi(getenv("STYLE")));   /* (STYLE=0..5: the v1.5 trial recipes) */
         if (getenv("ROLL")) {
             uint32_t s2 = (uint32_t)env_i("SEED2", 7);
             if (!strcmp(getenv("ROLL"), "patterns")) patch_roll_patterns(&pt, s2);
