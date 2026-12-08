@@ -201,6 +201,21 @@ effects) shared by all four oscillators: one voice.
   worse"); they chose to put back v1.4's FIZZ and BLOOM (rolls checked identical, 16 seeds). `patch_style` kept only for
   render STYLE=. Don't remake them again without a concrete target from the owner (a patch they like, or what TEMPLE
   and SWAMP have that FIZZ and BLOOM lack).
+  Then, with concrete targets (tested on the new FM-1 with Expectation Reality): FIZZ and BLOOM "too light and jolly
+  and melodic", "darker", "sparser"; TEMPLE "too rough, more ambient and meditative"; SWAMP "too deep and distorted:
+  fresh lo-fi chords, simpler melodies" (the owner liked SWAMP 7: a PING melody, MELODY in quarters, a FOLD pad, long
+  tails); FIZZ's hypnotic loops were "euro techno, boring", the riff and plain Euclid "generic", the RATCHET, GLITCH
+  triplets and PHASE "more interesting"; BLOOM "perfect" (works with FLOORS). Done as dealing only (saved patches
+  unchanged): FIZZ/BLOOM dark scale rows; FIZZ lead override (seed rng_u32 ^ 0xD4C1: RATCHET/GLITCH/MUTANT/PHASE/
+  BOUNCE/PROB, Euclid only 1/16T or 3/16, RANGE half an octave mostly, hopping voicings 60%), bass G_BASS 70% density
+  40-70 or a sparse MARKOV/EUCLID/TURING in eighths; fizz_instrument no acid, rarer Juno, BITS lead, DX growl, a
+  stepped RANDOM LFO on the lead's SHAPE 60% (else its lane), lead drive 45%, a RANDOM LFO on RATE 1 50%. BLOOM override
+  (^0xB10F): bassline a bar mostly, 80-96; stabs/line half an octave, 12-22, fifths or unison. `temple_calm` (after
+  temper, and on HOME/LFO + REC): no drive, FOLD barely, lp ≤ ~48, reso ≤ 22, PM only ≤ 16, no LFO over 0.6 Hz or
+  under 1/4, no breaks; TEMPLE never FERAL. SWAMP LO-FI CHORDS (dy == 2, 75%, `swamp_lofi_dice`; detected by KEYS on
+  q[0].to[0] with G_CHORDS): CHORDS on KEYS + FOLD pad or hidden tine, a MELODY on PING mostly; temper's changes to the
+  sources and sequencers undone, `swamp_fresh` (no drive, tape lo-fi 15-34, GLUE, brk < 12, no shifter, a chorus).
+  render: SET activity= and evolve=.
 - Lengths musical (the owner's): `poly_len` (12/6/24 mostly, 10/14, rarely 5/7/9/13) against an anchor of 8/16/32;
   FIZZ's lead, BLOOM's bass, SWAMP's chords anchor; the generic dealing (TEMPLE) remade by its own dice.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,
