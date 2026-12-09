@@ -216,6 +216,15 @@ effects) shared by all four oscillators: one voice.
   q[0].to[0] with G_CHORDS): CHORDS on KEYS + FOLD pad or hidden tine, a MELODY on PING mostly; temper's changes to the
   sources and sequencers undone, `swamp_fresh` (no drive, tape lo-fi 15-34, GLUE, brk < 12, no shifter, a chorus).
   render: SET activity= and evolve=.
+- v1.6 (the owner's, on the device: FIZZ "too vague and woolly sounding, low character, even with MOOD turned up"):
+  v1.5's FIZZ lp was 16-50 (SH-101 16-34): presence/mud (1.5-6 kHz vs 120-500 Hz, /tmp/clar.py-style) -30 dB mean vs
+  v1.4's -22. `fizz_define` (after temper; what: 1 sound, 2 sequencers, 0 LFOs/lanes): lp ≥ 44 and ≤ 62, the filter
+  envelope's peak held under ~5.5 octaves over 60 Hz (squelch capped from lp: wider cracks a saw's or zap's edge like a
+  click, bend test x260), no lo-fi, chorus ≤ 22, decay ≤ 45, attack ≤ 4, fdecay ≤ 35, subs ≤ 34, slides ≤ 4, lead
+  density ≥ 55, LFOs on LP ≤ 18, lanes on LP moved to SHAPE, the lead 76-84 over the bass 66-74, a hopping lead's partner
+  a FM bell/CZ zap/BITS/PING. Random SHAPE LFO 30% (lane otherwise), drive 35%, RATE lurch 30%; FIZZ ARRANGE 25%.
+  Result: presence -19 dB mean, attack flux 28 (v1.5 17, v1.4 23); the worst bend x64 (a PING or CZ zap onset).
+  MOOD both ways lengthens notes (softer attacks): it brightens but blurs.
 - Lengths musical (the owner's): `poly_len` (12/6/24 mostly, 10/14, rarely 5/7/9/13) against an anchor of 8/16/32;
   FIZZ's lead, BLOOM's bass, SWAMP's chords anchor; the generic dealing (TEMPLE) remade by its own dice.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,

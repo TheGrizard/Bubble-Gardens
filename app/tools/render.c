@@ -111,7 +111,7 @@ static void describe(const Patch *p)
 {
     char nm[40]; patch_name(p->seed, nm);
     static const char *const NOTE[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-    fprintf(stderr, "%s (%s, %s, ALGORITHM %s, PROGRESSION %s %d), %d BPM, %s %s\n", nm, PERS_NAME[p->pers % NUM_PERS], TEMPER_NAME[patch_temper % NUM_TEMPERS], ALGO_NAME[p->algo % NUM_ALGOS], PROG_NAME[p->prog % NUM_PROGS], 1 << p->prog_bars, p->tempo + 40, NOTE[p->key % 12], SCALES[p->scale % NUM_SCALES].name);
+    fprintf(stderr, "%s (%s, %s, ALGORITHM %s, PROGRESSION %s %d, ARRANGE %d, TURNS %d), %d BPM, %s %s\n", nm, PERS_NAME[p->pers % NUM_PERS], TEMPER_NAME[patch_temper % NUM_TEMPERS], ALGO_NAME[p->algo % NUM_ALGOS], PROG_NAME[p->prog % NUM_PROGS], 1 << p->prog_bars, p->arr, p->cr, p->tempo + 40, NOTE[p->key % 12], SCALES[p->scale % NUM_SCALES].name);
     for (int s = 0; s < NSRC; s++) {
         const SrcP *q = &p->s[s];
         fprintf(stderr, "  %s %-6s shape %3d drive %3d oct %+d %s lvl %d%s\n", SRC_NAME[s], TYPE_NAME[q->type], q->shape, q->drive, q->octave, RATIO_NAME[q->ratio], q->level, q->level ? "" : " (hidden)");
