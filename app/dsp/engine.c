@@ -513,7 +513,12 @@ static float src_freq(const Patch *p, int s, float note)
     const SrcP *sp = &p->s[s];
     float f = mtof(note + 12.0f * (float)sp->octave) * RATIO_MUL[sp->ratio % NUM_RATIOS];
     if (sp->type == T_SUB) f *= 0.5f;
-    return clampf(f, 16.0f, 12000.0f);
+    /* (v1.6, the owner's: "octave down doesn't work very well": under 20 Hz a note no longer sticks at the floor (every
+     * note of a bassline the same 16 Hz rumble), it folds back up an octave, still in tune: OCT- and the OCTAVE DOWN key
+     * take the low parts as low as they can be heard and no lower) */
+    if (f < 0.01f) f = 0.01f;
+    while (f < 20.0f) f *= 2.0f;
+    return f > 12000.0f ? 12000.0f : f;
 }
 
 #define LAD_OCT 1.0f   /* (the ladder's cutoff an octave over the old filter's at the same LOW PASS: four poles cut

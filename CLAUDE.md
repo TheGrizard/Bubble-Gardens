@@ -225,6 +225,10 @@ effects) shared by all four oscillators: one voice.
   a FM bell/CZ zap/BITS/PING. Random SHAPE LFO 30% (lane otherwise), drive 35%, RATE lurch 30%; FIZZ ARRANGE 25%.
   Result: presence -19 dB mean, attack flux 28 (v1.5 17, v1.4 23); the worst bend x64 (a PING or CZ zap onset).
   MOOD both ways lengthens notes (softer attacks): it brightens but blurs.
+  Then (the owner's: "octave down doesn't seem to work very well"): `src_freq` clamped at 16 Hz, so under OCT- or the
+  OCTAVE DOWN key a bass (oct -1) and its SUB went under it and every note stuck at the same 16 Hz rumble. Now a note
+  under 20 Hz folds up by octaves (in tune). Unheld, renders byte-identical (20 rolls, all personalities). render PU=n
+  holds a black key (9 OCTAVE DOWN).
 - Lengths musical (the owner's): `poly_len` (12/6/24 mostly, 10/14, rarely 5/7/9/13) against an anchor of 8/16/32;
   FIZZ's lead, BLOOM's bass, SWAMP's chords anchor; the generic dealing (TEMPLE) remade by its own dice.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,

@@ -925,7 +925,7 @@ at its own octave and ratio, and the envelope opens, held while a key is down (o
 note's attack and decay; on DRONE the voice is always open and the key just moves it, the FILTER ENV shaping each). Play harder, louder. The sequencers carry on: play over them, or stop with PLAY and play
 alone.
 
-**OCT- / OCT+** move the keys by octaves, -2 to +2:
+**OCT- / OCT+** move the keys by octaves, -2 to +2 (a note that would go under 20 Hz, too low to hear, folds back up an octave, still in tune, so the bass parts stay notes rather than a rumble; the OCTAVE DOWN black key does the same):
 
 ![The keys' octave](img/keysoct.png)
 
