@@ -99,7 +99,7 @@ void engine_init(Engine *e, Patch *p)
     rng_seed(&e->rng, p->seed ^ 0xB0BBu);
     for (int s = 0; s < NSRC; s++) {
         Src *S = &e->S[s];
-        S->noise = 0x1234567u * (uint32_t)(s + 1) | 1u; S->note = S->note_t = 60; S->glide_k = 1;
+        S->noise = 0x1234567u * (uint32_t)(s + 1) | 1u; S->ent_r = 0x9E3779B9u * (uint32_t)(s + 1); S->note = S->note_t = 60; S->glide_k = 1;
         S->kr[0] = 1.0f; S->kr[1] = 1.189f; S->kr[2] = 1.498f; S->kr[3] = 1.782f;
         S->mute_g = 1; S->ks_len = 100; S->ks_gl = 1; S->l_lvl = 1;
         S->dp.len = 2.5f + 1.3f * (float)s; S->dt.len = 4.0f + 2.1f * (float)s;
@@ -740,6 +740,8 @@ static void mod_to(Engine *e, int to, float v, float d, int stepped, float hz)
     else if (to >= DST_ACC1 && to < DST_VECX) e->l_acc[to - DST_ACC1] += v * d * 0.6f;
     else if (to == DST_VECX) e->l_vx += v * d * 0.5f;   /* (VECTOR: the mix moved round the four, a whole sweep at full depth) */
     else if (to == DST_VECY) e->l_vy += v * d * 0.5f;
+    else if (to >= DST_ENT && to < DST_ENT + NSRC) e->S[to - DST_ENT].l_ent += v * d * 0.5f;   /* (v1.7: ENTROPY, half its range
+                                                  * either way at full depth) */
     else e->S[(to - DST_LEVEL) % NSRC].l_lvl *= 1.0f - fm_minf(1.0f, d) * (0.5f - 0.5f * v);
 }
 
@@ -752,7 +754,7 @@ static int first_heard(const Patch *p) { for (int s = 0; s < NSRC; s++) if (p->s
 static void control_mods(Engine *e, float beat, float dts)
 {
     const Patch *p = e->p;
-    for (int s = 0; s < NSRC; s++) { Src *S = &e->S[s]; S->l_semi = S->l_shp = S->l_pan = 0; S->l_amp = S->l_lvl = 1; S->l_deg = 0; }
+    for (int s = 0; s < NSRC; s++) { Src *S = &e->S[s]; S->l_semi = S->l_shp = S->l_pan = S->l_ent = 0; S->l_amp = S->l_lvl = 1; S->l_deg = 0; }
     e->l_lp = e->l_hp = e->l_reso = 0; e->l_dec = e->l_fdec = e->l_att = e->l_fatt = 0;
     e->fx_add[0] = e->fxa[0]; e->fx_add[1] = e->fxa[1]; e->l_shift = e->fxa[2];   /* (the last block's, whole, to the FX core) */
     e->fx_add[2] = e->fxa[3]; e->fx_add[3] = e->fxa[4]; e->fx_add[4] = e->fxa[5];
@@ -870,7 +872,21 @@ static void control_src(Engine *e, int s)
         S->sw *= fm_expf(-(float)BLK / (0.012f * SR));
     }
     float shp = clamp01((float)sp->shape * 0.01f + S->l_shp + S->rnd_shp + S->vshp);
-    {   float d = (float)sp->drive * 0.01f; S->drv = 1.0f + d * d * 9.0f; S->drv_n = (1.0f + S->drv) / S->drv * (0.55f + 0.45f / (1.0f + d * 3.0f)); }
+    /* ENTROPY (v1.7, the owner's, in DRIVE's place): past 60 the pitch wandering, a new place each control step (about
+     * 0.7 ms), up to ~3 % at the top, glided */
+    float ent = clamp01((float)sp->ent * 0.01f + S->l_ent);
+    {   float da = clamp01((ent - 0.6f) * 2.5f);
+        if (da > 0.0f) {
+            S->ent_r = S->ent_r * 1664525u + 1013904223u;
+            float rnd = (float)(int32_t)S->ent_r * (1.0f / 2147483648.0f);
+            S->ent_j += (rnd * da * da * 0.03f - S->ent_j) * 0.5f;
+        } else { S->ent_j *= 0.5f; if (fm_fabsf(S->ent_j) < 1e-9f) S->ent_j = 0.0f; }
+        S->ent_dc += 1e-15f; S->ent_dc -= 1e-15f;
+        inc *= 1.0f + S->ent_j;
+        float ba = clamp01((ent - 0.3f) * 2.5f);     /* (the bend's curve, for this control step) */
+        S->eb_g = 1.0f + 2.5f * ba; S->eb_o = 0.45f * ba;
+        float og = S->eb_o * S->eb_g; S->eb_so = soft_clip(og); S->eb_nk = (1.0f + og) * (1.0f + og) / S->eb_g;
+    }
     float lvl = (float)sp->level * 0.01f; lvl *= lvl;
     float g = lvl * TGAIN[sp->type % NUM_TYPES] * S->l_lvl * S->l_amp * S->mute_g;
     if (sp->type == T_SCANNED) {                 /* SCANNED: the masses moved a step (springs to their neighbours, pulled
@@ -940,6 +956,7 @@ static void control_src(Engine *e, int s)
     const float k = 1.0f / (float)BLK;
     S->inc_d = (inc - S->inc) * k; if (fm_fabsf(inc - S->inc) > S->inc * 0.5f) { S->inc = inc; S->inc_d = 0; }   /* (a jump: at once) */
     S->shp_d = (shp - S->shp) * k;
+    S->ent_d = (ent - S->ent) * k;
     S->gl_d = (gl - S->gl) * k; S->gr_d = (gr - S->gr) * k;
 }
 
@@ -995,6 +1012,7 @@ static void control_voice(Engine *e)
 static inline float blep_(float t, float dt) { return blep(t, dt); }
 #define CK_EXCITE 10                     /* (a cable's EXCITE and FOLLOW inputs, beside the K_ kinds) */
 #define CK_FOLLOW 11
+#define CK_ENT 12                        /* (v1.7: ENTROPY, at audio rate) */
 
 /* one oscillator's next sample. fmv: its FM inputs' sum; po: its PM (in cycles); shp: SHAPE now */
 static inline float osc_tick(Src *S, const SrcP *sp, float inc, float fmv, float po, float shp, float env, float exc)
@@ -1269,7 +1287,33 @@ static inline float osc_tick(Src *S, const SrcP *sp, float inc, float fmv, float
         break;
     }
     }
-    if (S->drv > 1.01f) x = soft_clip(x * S->drv) * S->drv_n;   /* its own DRIVE */
+    return x;
+}
+
+/* ENTROPY (v1.7, the owner's: "like pulse width or waveform shape modulation", "from the softer to the more extreme"):
+ * 0..40 the cycle warped, squeezed towards its start (a pulse width for every type with a phase: twice a gentle curve,
+ * so nothing jumps); 30..70 the wave bent lopsided (pushed off centre into a soft clip: hollow, then buzzing; its offset
+ * followed out); 60..100 disordered (its level grained by noise, and its pitch wandering, above, in control_src) */
+static inline float ent_warp(const Src *S, float en)
+{
+    float k = 0.9f * clamp01(en * 2.5f), ph = S->ph + S->inc; ph -= fm_floorf(ph);
+    float y = ph + k * ph * (1.0f - ph); y += k * y * (1.0f - y);
+    return y - ph;
+}
+static inline float ent_after(Src *S, float x, float en)
+{
+    float ba = clamp01((en - 0.3f) * 2.5f);
+    S->ent_w += ((ba > 0.0f ? 1.0f : 0.0f) - S->ent_w) * 0.0005f;
+    if (ba > 0.0f) {
+        float y = (soft_clip((x + S->eb_o) * S->eb_g) - S->eb_so) * S->eb_nk;
+        x += (y - x) * ba;
+    }
+    if (S->ent_w > 0.0001f) { S->ent_dc += (x - S->ent_dc) * 0.0008f; x -= S->ent_dc * S->ent_w; }
+    float da = clamp01((en - 0.6f) * 2.5f);
+    if (da > 0.0f) {
+        S->ent_r = S->ent_r * 1664525u + 1013904223u;
+        x *= 1.0f + da * 0.55f * (float)(int32_t)S->ent_r * (1.0f / 2147483648.0f);
+    }
     return x;
 }
 
@@ -1300,7 +1344,8 @@ void engine_block_patch(Engine *e)
         if (want <= 0.0f && a0 <= 0.0f) continue;
         cf[nc] = c->from; ct[nc] = c->to < DST_LP ? c->to / NKINDS : c->to; ck[nc] = c->to < DST_LP ? c->to % NKINDS : -1;
         if (c->to >= DST_EXC && c->to < DST_FOL) { ct[nc] = c->to - DST_EXC; ck[nc] = CK_EXCITE; }
-        else if (c->to >= DST_FOL && c->to < NCDST) { ct[nc] = c->to - DST_FOL; ck[nc] = CK_FOLLOW; }
+        else if (c->to >= DST_FOL && c->to < DST_ENT) { ct[nc] = c->to - DST_FOL; ck[nc] = CK_FOLLOW; }
+        else if (c->to >= DST_ENT && c->to < NCDST) { ct[nc] = c->to - DST_ENT; ck[nc] = CK_ENT; }
         ci[nc] = i; ca[nc] = a0; cd[nc] = (want - a0) / (float)n; nc++;
     }
     /* VOICES: ONE, every oscillator through the one voice; PAIRS, each sequencer's two through their own (an oscillator
@@ -1360,7 +1405,7 @@ void engine_block_patch(Engine *e)
                 else if (V->fstage == 2) { V->fenv *= V->acc ? e->fdec_k * e->fdec_k : e->fdec_k;   /* (accented: twice as quick) */ if (V->fenv < 1e-5f) { V->fenv = 0; V->fstage = 0; } }
             }
             /* the cables: each oscillator's inputs from the others' last sample (and the cutoffs') */
-            float fmv[NSRC] = { 0, 0, 0, 0 }, pmv[NSRC] = { 0, 0, 0, 0 }, sh[NSRC] = { 0, 0, 0, 0 }, am[NSRC] = { 1, 1, 1, 1 }, ex[NSRC] = { 0, 0, 0, 0 }, lpm = 0, hpm = 0;
+            float fmv[NSRC] = { 0, 0, 0, 0 }, pmv[NSRC] = { 0, 0, 0, 0 }, sh[NSRC] = { 0, 0, 0, 0 }, am[NSRC] = { 1, 1, 1, 1 }, ex[NSRC] = { 0, 0, 0, 0 }, en[NSRC] = { 0, 0, 0, 0 }, lpm = 0, hpm = 0;
             int sy[NSRC] = { 0, 0, 0, 0 };
             if (al) for (int c = 0; c < NSRC; c++) {   /* ALGORITHM: each carrier's phase pushed by its modulators (a DX's) */
                 uint8_t mm = ALGO_MODS[al][c];
@@ -1375,6 +1420,7 @@ void engine_block_patch(Engine *e)
                 case K_RING: { float aa = a > 1.0f ? 1.0f : a; am[ct[c]] *= 1.0f + aa * (x - 1.0f); break; }
                 case K_SYNC: if (x > 0.0f && F->last2 <= 0.0f && a > 0.05f) sy[ct[c]] = 1; break;
                 case CK_EXCITE: ex[ct[c]] += clampf(a * x, -1.5f, 1.5f); break;
+                case CK_ENT: en[ct[c]] += a * 0.5f * x; break;
                 case CK_FOLLOW: {                /* (the source's loudness followed: quick up, ~60 ms down) */
                     float f = fm_fabsf(x), *fe = &e->cfol[ci[c]];
                     *fe += (f - *fe) * (f > *fe ? 0.02f : 0.0004f);
@@ -1388,7 +1434,10 @@ void engine_block_patch(Engine *e)
             for (int s = 0; s < NSRC; s++) {
                 Src *S = &e->S[s]; const SrcP *sp = &p->s[s]; const int gv = e->grp[s];
                 if (sy[s]) { S->ph = 0; S->ph2 = 0; if (sp->type == T_PING) S->exc = 0.5f; else if (sp->type == T_BUBBLE) S->sw = 1.0f; }
-                float x = osc_tick(S, sp, S->inc, fmv[s], pmv[s] * 0.5f, clamp01(S->shp + sh[s]), e->V[gv].env, ex[s]) * am[s];
+                const float ev = clamp01(S->ent + en[s]);
+                float x = osc_tick(S, sp, S->inc, fmv[s], pmv[s] * 0.5f + (ev > 0.001f ? ent_warp(S, ev) : 0.0f), clamp01(S->shp + sh[s]), e->V[gv].env, ex[s]);
+                if (ev > 0.3f || S->ent_w > 0.0001f) x = ent_after(S, x, ev);
+                x *= am[s];
                 if (sy[s]) S->syd = S->last - x;   /* (a SYNC cable's reset: the jump eased over a few samples, not a raw edge) */
                 if (S->syd != 0.0f) { x += S->syd; S->syd *= 0.55f; if (fm_fabsf(S->syd) < 1e-5f) S->syd = 0.0f; }
                 {   float ax = fm_fabsf(x);      /* (a tangled loop kept in bounds: past 1, softly to at most 1.5) */
@@ -1404,7 +1453,7 @@ void engine_block_patch(Engine *e)
                 }
                 sL[gv] += xo * S->gl; sR[gv] += xo * S->gr;
                 float ax = fm_fabsf(x * (S->gl + S->gr)); if (ax > S->meter) S->meter = ax;
-                S->inc += S->inc_d; S->shp += S->shp_d; S->gl += S->gl_d; S->gr += S->gr_d;
+                S->inc += S->inc_d; S->shp += S->shp_d; S->ent += S->ent_d; S->gl += S->gl_d; S->gr += S->gr_d;
             }
             /* the voice's filter: the low-pass (its cutoff moved by the cables, the envelope (SQUELCH) and the LFOs), the
              * high-pass; then the envelope */
@@ -1548,7 +1597,11 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
         }
         /* LO-FI TYPE: TAPE to the left, DIGITAL to the right, both in the middle; the tape's depth glided slowly (the
          * line's length follows it, so turning it is a little tape's pitch sag, never a jump) */
-        float tape_t = e->lofi_v * clamp01(2.0f - 2.0f * e->lty_v), digk = clamp01(2.0f * e->lty_v);
+        /* (v1.7, the owner's: TYPE now TAPE (0), DIGITAL (33), DISTORTION (67), FOLD (100), each fading into the next, both
+         * at full between two; an older patch's TYPE a third of what it was, so it sounds as it did) */
+        const float u3 = e->lty_v * 3.0f;
+        float tape_t = e->lofi_v * clamp01(2.0f - 2.0f * u3), digk = clamp01(fm_minf(2.0f * u3, 4.0f - 2.0f * u3));
+        const float distk = clamp01(fm_minf(2.0f * u3 - 2.0f, 6.0f - 2.0f * u3)), foldk = clamp01(2.0f * u3 - 4.0f);
         float tp0 = e->tp_amt; e->tp_amt += (tape_t - e->tp_amt) * 0.03f;
         /* its line's length this control step and the next (wow and flutter are slow beside 32 samples: ramped between) */
         float td0 = e->tp_d, td1 = 0.0f;
@@ -1626,6 +1679,57 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
                 bl[j] += (h0 - bl[j]) * w; br[j] += (h1 - br[j]) * w;
             }
             e->lf_cnt = cnt; e->lf_h[0] = h0; e->lf_h[1] = h1;
+        }
+        {   /* LO-FI's DISTORTION (v1.7): driven into a soft, slightly lopsided clip (warm at first, then a fuzz), its top
+             * softened more as it's pushed, the level held; and its FOLD: the wave folded back on itself (a Buchla's or a
+             * Serge's: rounded at first, then glassy and ringing), its top a little softened. Each worked at twice the rate
+             * (the half-sample between guessed), so the edges they make fold back less as aliases; eased in and out */
+            float da0 = e->ds_a, da1 = e->lofi_v * distk, fa0 = e->fd_a, fa1 = e->lofi_v * foldk;
+            e->ds_a = da1; e->fd_a = fa1;
+            if (da0 > 0.0005f || da1 > 0.0005f || fa0 > 0.0005f || fa1 > 0.0005f) {
+                /* (both driven by the wave's shape, not by how loud it is: the signal brought to about 1 by a follower of
+                 * its peaks (this control step's highest, falling ~120 ms after), shaped, then put back to its own level;
+                 * the follower's level glided across the step, so nothing steps) */
+                float pk = 0.0f;
+                for (int j = 0; j < BLK; j++) pk = fm_maxf(pk, fm_maxf(fm_fabsf(bl[j]), fm_fabsf(br[j])));
+                float env0 = e->df_env, env1 = fm_maxf(pk, env0 * 0.9942f);
+                e->df_env = env1;
+                if (env1 > env0) env0 = env1;    /* (rising: the step's own peak from its first sample (it's already here),
+                                                  * never a note's attack met by the quiet before it, and cracked) */
+                const float ne0 = env0 + 0.01f, ne1 = env1 + 0.01f, iv0 = 1.0f / ne0, iv1 = 1.0f / ne1;
+                const float ned = (ne1 - ne0) * dk, ivd = (iv1 - iv0) * dk;
+                /* DISTORTION: unity for the quiet parts, the peaks squashed, lopsided; its curve set for the step */
+                const float am = 0.5f * (da0 + da1), g = 1.0f + 14.0f * am * am, o = 0.15f * am, so = soft_clip(o * g);
+                const float nk = am > 0.0005f ? 0.6f / (soft_clip((0.6f + o) * g) - so) : 1.0f, tc = 0.85f - 0.55f * am;
+                /* FOLD: a gentle round saturation first, then folding over and over */
+                const float fm_ = 0.5f * (fa0 + fa1), fg = 0.8f + 3.6f * fm_, fnk = 1.0f / fm_maxf(1.0f, fm_sin_turns(fm_minf(fg, 1.0f) * 0.25f)), fc = 0.8f - 0.35f * fm_;
+                const float dd = (da1 - da0) * dk, fdd = (fa1 - fa0) * dk;
+                float zl = e->ds_z[0], zr = e->ds_z[1], fl = e->fd_z[0], fr2 = e->fd_z[1], xpl = e->fd_x[0], xpr = e->fd_x[1];
+                for (int j = 0; j < BLK; j++) {
+                    float l = bl[j], r = br[j], ne = ne0 + ned * (float)j, inv = iv0 + ivd * (float)j;
+                    float a = da0 + dd * (float)j;
+                    if (a > 0.0005f) {
+                        float w = clamp01(a * 12.0f);
+                        float yl = (soft_clip((l * inv + o) * g) - so) * nk * ne, yr = (soft_clip((r * inv + o) * g) - so) * nk * ne;
+                        zl += tc * (yl - zl); zr += tc * (yr - zr);
+                        l += (zl - l) * w; r += (zr - r) * w;
+                    }
+                    float fa = fa0 + fdd * (float)j;
+                    if (fa > 0.0005f) {          /* (worked at twice the rate, the half-sample between guessed: fewer aliases) */
+                        float w = clamp01(fa * 12.0f), lm = 0.5f * (l + xpl), rm = 0.5f * (r + xpr);
+                        float yl = 0.5f * (fold(lm * inv * fg) + fold(l * inv * fg)) * fnk * ne;
+                        float yr = 0.5f * (fold(rm * inv * fg) + fold(r * inv * fg)) * fnk * ne;
+                        fl += fc * (yl - fl); fr2 += fc * (yr - fr2);
+                        xpl = l; xpr = r;
+                        l += (fl - l) * w; r += (fr2 - r) * w;
+                    } else { xpl = l; xpr = r; }
+                    bl[j] = l; br[j] = r;
+                }
+                /* (never left to fall into the tiny numbers a processor is slow with: a held DIGITAL's exact silence) */
+                zl += 1e-15f; zl -= 1e-15f; zr += 1e-15f; zr -= 1e-15f; fl += 1e-15f; fl -= 1e-15f; fr2 += 1e-15f; fr2 -= 1e-15f;
+                e->df_env += 1e-15f; e->df_env -= 1e-15f;
+                e->ds_z[0] = zl; e->ds_z[1] = zr; e->fd_z[0] = fl; e->fd_z[1] = fr2; e->fd_x[0] = xpl; e->fd_x[1] = xpr;
+            }
         }
         {   /* the FREQUENCY SHIFTER, a Bode's: every partial moved by the same few Hz, up or down (so out of their harmony:
              * metallic, or a slow barber-pole swirl near 0): the signal split in two 90 degrees apart (two chains of

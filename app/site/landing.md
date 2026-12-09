@@ -20,7 +20,7 @@ different instrument playing a different piece. Made to play with
 - **A mod matrix:** the cables and six sample-and-hold and wandering LFOs (or the sequencers' melodies), the patch
   drawn as cables.
 - **One voice, shaped:** ENV, GATE, LEGATO or DRONE; a filter envelope opened further by higher notes.
-- **Effects with character:** tape, tube, wavefolder or fuzz drive; tape or digital lo-fi; glue or pump; a fixed spread
+- **Effects with character:** tape, tube, wavefolder or fuzz drive; lo-fi from tape through digital and distortion to wavefolding; ENTROPY on every oscillator; glue or pump; a fixed spread
   or a random panner.
 - **The macros:** MOOD (darker or brighter, blurring), ACTIVITY, EVOLVE (sequences and balance) and DRIFT (an ambient
   mixer); TANGLE tangling the cables, CHAOS the pitches.

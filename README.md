@@ -54,9 +54,10 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   BRAINDANCE, FLOORS, CLOUDS, IMPLODE), and locks to its clock over USB, TRS or Bluetooth.
 - **Played and steered by hand.** The white keys play the voice in the scale; the black keys are performance effects
   while held (half and double time, reverse, freeze, stutter, ratchet, scatter, slide, octaves, a low-pass), with HOME
-  random shapes, notes and cutoffs; 303 accents and slides on any sequencer; a frequency shifter; a function generator
-  and slew as mod sources; LFOs that restart on each note, from a sixteenth to 32 bars; a chorus (JUNO I and II, ENSEMBLE, WARBLE, VHS), lo-fi (tape wow and flutter to
-  digital crunch) and compression (GLUE, SP-404 tape saturation, FOLD) on the output; panning from a fixed spread to a random panner.
+  random shapes, notes and cutoffs; ENTROPY on each oscillator (its cycle warped, its wave bent, then disordered,
+  patchable from LFOs and cables); 303 accents and slides on any sequencer; a frequency shifter; a function generator
+  and slew as mod sources; LFOs that restart on each note, from a sixteenth to 32 bars; a chorus (JUNO I and II, ENSEMBLE, WARBLE, VHS), lo-fi (tape wow and flutter, digital
+  crunch, distortion and wavefolding, blending one into the next) and compression (GLUE, SP-404 tape saturation, FOLD) on the output; panning from a fixed spread to a random panner.
 - **A mutating matrix on the screen.** Coloured lines forming circles and squares, each edged with its oscillator's
   waveform as it sounds, overlapping, splitting into smaller ones with every note, morphing into other shapes.
 

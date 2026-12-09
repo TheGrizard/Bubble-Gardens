@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: MPL-2.0
+# settings from v1.6 (settings version 6: a saved patch with A's DRIVE at 100 and LO-FI TYPE 60, the patch playing
+# the same), brought forward on power-on: every patch kept, each oscillator's DRIVE gone (its byte ENTROPY's: none),
+# LO-FI's TYPE a third (TAPE .. DIGITAL the first third now: sounding as it did); kept on the next power-on too
+flash_load app/tests/v16_flash.bin
+reboot
+wait 3000
+expect setver 7
+expect nsaved 1
+expect slofitype 20
+expect lofitype 20
+expect sent0 0
+expect sent1 0
+expect ent0 0
+expect ent1 0
+expect ent2 0
+expect ent3 0
+reboot
+wait 3000
+expect setver 7
+expect slofitype 20
+expect lofitype 20

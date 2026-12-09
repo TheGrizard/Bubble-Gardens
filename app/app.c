@@ -29,7 +29,7 @@ static Engine eng PLAT_POOL;
 
 /* ------------------------------------------------------------------ settings */
 #define SET_MAGIC 0x42474731u            /* "BGG1" */
-#define SET_VER 6                        /* the settings' version: each update that adds to them moves this on, and
+#define SET_VER 7                        /* the settings' version: each update that adds to them moves this on, and
                                           * settings_load brings an older one's forward (nothing saved is ever lost) */
 #define NSAVED 16
 typedef struct {
@@ -85,6 +85,20 @@ static int settings_ok(void)
     return 1;
 }
 
+/* (v1.7) a patch from before: each oscillator's DRIVE gone (its byte ENTROPY's now: none, the owner's), LO-FI's TYPE a
+ * third of what it was (TAPE .. DIGITAL now the first third of TAPE .. DIGITAL .. DISTORTION .. FOLD: it sounds as it
+ * did), and so a third of every LFO's, lane's and sequencer's cable's depth on it */
+static uint8_t third(uint8_t v) { return (uint8_t)((v + 1) / 3); }
+static void bring_v7(Patch *p)
+{
+    for (int s = 0; s < NSRC; s++) p->s[s].ent = 0;
+    p->lofitype = third(p->lofitype);
+    for (int i = 0; i < NLFO; i++) if (p->l[i].to == DST_LTYPE) p->l[i].depth = third(p->l[i].depth);
+    for (int q = 0; q < NSEQ; q++) if (p->q[q].lane_to == DST_LTYPE) p->q[q].lane_amt = third(p->q[q].lane_amt);
+    for (int i = 0; i < NCAB; i++) { Cable *c = pcab(p, i); if (c->from >= NSRC && c->to == DST_LTYPE) c->amt = third(c->amt); }
+}
+static void bring_all_v7(void) { bring_v7(&set.cur); for (int i = 0; i < NSAVED; i++) bring_v7(&set.saved[i]); }
+
 /* the settings kept: this version's own, or (in later versions) an older one brought forward, case by case, never
  * dropping one; or nothing usable (another firmware's, a first start): the defaults */
 static void settings_load(void)
@@ -96,12 +110,20 @@ static void settings_load(void)
     const int v4n = (int)(__builtin_offsetof(settings_t, cur) + (1 + NSAVED) * PATCH_V4_SIZE);
     const int v5n = (int)(__builtin_offsetof(settings_t, cur) + (1 + NSAVED) * PATCH_V5_SIZE);
     if (magic == SET_MAGIC && ver == SET_VER && n == (int)sizeof set) memcpy(&set, raw, sizeof set);
+    else if (magic == SET_MAGIC && ver == 6 && n == (int)sizeof set) {
+        /* v1.4-1.6's: the same size; DRIVE gone, LO-FI's TYPE a third (bring_v7); every patch kept */
+        memcpy(&set, raw, sizeof set);
+        bring_all_v7();
+        set.ver = SET_VER;
+        store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
+    }
     else if (magic == SET_MAGIC && ver == 5 && n == v5n) {
         /* v1.1-1.3's: each patch 16 bytes shorter (v1.4's PROGRESSION at its end: off); every patch kept */
         memset(&set, 0, sizeof set);
         memcpy(&set, raw, __builtin_offsetof(settings_t, cur));
         for (int i = 0; i <= NSAVED; i++)
             memcpy(i ? (void *)&set.saved[i - 1] : (void *)&set.cur, raw + __builtin_offsetof(settings_t, cur) + (uint32_t)i * (uint32_t)PATCH_V5_SIZE, PATCH_V5_SIZE);
+        bring_all_v7();
         set.ver = SET_VER;
         store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
     }
@@ -117,6 +139,7 @@ static void settings_load(void)
             set.cur.drive = 0; set.cur.drvtype = CH_JUNO1; set.cur.cmptype = CM_GLUE;
             for (int i = 0; i < NSAVED; i++) { set.saved[i].drive = 0; set.saved[i].drvtype = CH_JUNO1; set.saved[i].cmptype = CM_GLUE; }
         }
+        bring_all_v7();
         set.ver = SET_VER;
         store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
     }
@@ -134,6 +157,7 @@ static void settings_load(void)
                                                   * start, sparse, steady, a little drift; the saved ones keep theirs) */
             else set.saved[i - 1] = old;
         }
+        bring_all_v7();
         set.ver = SET_VER;
         store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
     }
@@ -356,7 +380,7 @@ typedef struct { const char *name; uint8_t kind, where; uint16_t off; } Knob;
 #define SO(f) (uint16_t)__builtin_offsetof(settings_t, f)
 static const Knob PAGES[NPAGES][4] = {
     { { "A", K_PCT, 1, SO_(level) }, { "B", K_PCT, 1, SO_(level) }, { "C", K_PCT, 1, SO_(level) }, { "D", K_PCT, 1, SO_(level) } },
-    { { "TYPE", K_TYPE, 1, SO_(type) }, { "SHAPE", K_PCT, 1, SO_(shape) }, { "RATIO", K_RATIO, 1, SO_(ratio) }, { "DRIVE", K_PCT, 1, SO_(drive) } },
+    { { "TYPE", K_TYPE, 1, SO_(type) }, { "SHAPE", K_PCT, 1, SO_(shape) }, { "RATIO", K_RATIO, 1, SO_(ratio) }, { "ENTROPY", K_PCT, 1, SO_(ent) } },
     { { "OCTAVE", K_OCT, 1, SO_(octave) }, { "GLIDE", K_PCT, 1, SO_(glide) }, { "PAN", K_PAN, 1, SO_(pan) }, { "LEVEL", K_PCT, 1, SO_(level) } },
     { { "TYPE", K_GEN, 3, QO(gen) }, { "LENGTH", K_LEN, 3, QO(len) }, { "RATE", K_RATE, 3, QO(rate) }, { "DENSITY", K_PCT, 3, QO(density) } },
     { { "PLAYS", K_OSCS, 3, QO(to) }, { "VOICING", K_VOICING, 3, QO(voicing) }, { "RANGE", K_RANGE, 3, QO(range) }, { "ROOT", K_RANGE, 3, QO(root) } },
@@ -502,9 +526,18 @@ static int slot_is_lane(void) { return ui.slot >= NCAB + NLFO; }
 static SeqP *slot_lane(void) { return &set.cur.q[(ui.slot - NCAB - NLFO) % NSEQ]; }
 static int slot_is_lfo(void) { return ui.slot >= NCAB && !slot_is_lane(); }
 static Cable *slot_cab(void) { return pcab(&set.cur, ui.slot % NCAB); }
-/* (an oscillator's cable's TO in the knob's order: its inputs and the cutoffs, then EXCITE A-D and FOLLOW A-D) */
-static int cab_pos(const Cable *c) { return c->from < NSRC && c->to >= DST_EXC ? NDST + (c->to - DST_EXC) : c->to; }
-static int cab_unpos(int v) { return v < NDST ? v : DST_EXC + (v - NDST); }
+/* (an oscillator's cable's TO in the knob's order: its inputs and the cutoffs, then EXCITE A-D, FOLLOW A-D and ENTROPY
+ * A-D; a sequencer's as an LFO's: the 55, then ENTROPY A-D) */
+static int cab_pos(const Cable *c) { return c->from < NSRC ? (c->to >= DST_EXC ? NDST + (c->to - DST_EXC) : c->to) : ldst_pos(c->to); }
+static int cab_unpos(const Cable *c, int v) { return c->from < NSRC ? (v < NDST ? v : DST_EXC + (v - NDST)) : ldst_of(v); }
+static int cab_dom(const Cable *c) { return c->from < NSRC ? NDST + 3 * NSRC : NLPOS; }
+static int no_pitch(int dst) { return !(dst < DST_LP && dst % NKINDS <= K_PM); }   /* (an LFO's, a lane's: the pitch not one) */
+static int ldst_step(int to, int d)              /* (an LFO's or a lane's TO turned: the pitch stepped over) */
+{
+    int v = ldst_pos(to);
+    for (int g = 0, n = d < 0 ? -d : d; g < n; g++) do v = (v + (d > 0 ? 1 : -1) + NLPOS) % NLPOS; while (!no_pitch(ldst_of(v)));
+    return ldst_of(v);
+}
 static LfoP *slot_lfo(void) { return &set.cur.l[(ui.slot - NCAB) % NLFO]; }
 static const uint8_t OSCS[6][2] = { { 0, 1 }, { 0, 2 }, { 0, 3 }, { 1, 2 }, { 1, 3 }, { 2, 3 } };
 static const uint8_t RANGE_H[3] = { 1, 2, 4 };   /* RANGE's three spreads, in half-octaves */
@@ -555,7 +588,7 @@ static void knob_text(int pg, int k, char *s)
     }
     case K_RATE: text_cat(s, RATE_NAME[v % NUM_RATES]); break;
     case K_VOICING: text_cat(s, VOICING_NAME[v % NUM_VOICINGS]); break;
-    case K_LDST: dst_text(v % NLDST, s); break;
+    case K_LDST: dst_text(ldst_ok(v) ? v : DST_LP, s); break;
     case K_OSCS: { int i = oscs_pos(pp); text_cat(s, SRC_NAME[OSCS[i][0]]); text_cat(s, " + "); text_cat(s, SRC_NAME[OSCS[i][1]]); break; }
     case K_VCA: text_cat(s, VCA_NAME[v % NUM_VCA]); break;
     case K_LOWCUT: text_cat(s, LOWCUT_NAME[v % NUM_LOWCUTS]); break;
@@ -567,7 +600,7 @@ static void knob_text(int pg, int k, char *s)
         else if (!slot_cab()->on) text_cat(s, "OFF");
         else text_cat(s, slot_cab()->from < NSRC ? SRC_NAME[slot_cab()->from] : slot_cab()->from == SRC_SEQ1 ? "SEQ 1" : "SEQ 2");
         break;
-    case K_TO: if (slot_is_lane()) dst_text(slot_lane()->lane_to % NLDST, s); else if (slot_is_lfo()) dst_text(slot_lfo()->to % NLDST, s); else if (slot_cab()->on) dst_text(slot_cab()->to % (slot_cab()->from < NSRC ? NCDST : NLDST), s); else text_cat(s, "-"); break;
+    case K_TO: if (slot_is_lane()) dst_text(slot_lane()->lane_to, s); else if (slot_is_lfo()) dst_text(slot_lfo()->to, s); else if (slot_cab()->on) dst_text(slot_cab()->to, s); else text_cat(s, "-"); break;
     case K_AMT: int_text(slot_is_lane() ? slot_lane()->lane_amt : slot_is_lfo() ? slot_lfo()->depth : slot_cab()->amt, s); break;
     case K_LFO: int_text(ui.lfo + 1, s); break;
     case K_LSHAPE: text_cat(s, LSHAPE_NAME[v % NUM_LSHAPES]); break;
@@ -595,7 +628,13 @@ static void knob_text(int pg, int k, char *s)
     case K_BTLINK: text_cat(s, BT_MODE != BT_HOST ? "-" : btdev_ready() ? "ON" : btdev_busy() ? "WAIT" : "OFF"); break;
     case K_DTYPE: text_cat(s, CHORUS_NAME[v % NUM_CHORUS]); break;
     case K_VMODE: text_cat(s, v == VM_PAIRS ? "PAIRS" : "ONE"); break;
-    case K_LTYPE: text_cat(s, v < 34 ? "TAPE" : v <= 66 ? "BOTH" : "DIGITAL"); break;
+    case K_LTYPE: {                              /* (v1.7: TAPE, DIGITAL, DISTORTION, FOLD; two together between) */
+        static const char *const LT[7] = { "TAPE", "TAPE+DIG", "DIGITAL", "DIG+DIST", "DISTORT", "DIST+FOLD", "FOLD" };
+        int q = (v * 12 + 50) / 100;             /* (twelfths of the knob: a name at each of the four, both a third either
+                                                  * side of the middle between) */
+        static const uint8_t QI[13] = { 0, 1, 1, 1, 2, 3, 3, 3, 4, 5, 5, 5, 6 };
+        text_cat(s, LT[QI[q > 12 ? 12 : q]]); break;
+    }
     case K_CTYPE: text_cat(s, CMODE_NAME[v % NUM_CMODES]); break;
     case K_PANNING:
         if (v < 8) text_cat(s, "SPREAD"); else if (v < 44) text_cat(s, "BLEND"); else if (v <= 56) text_cat(s, "AS SET");
@@ -623,7 +662,7 @@ static float knob_frac(int pg, int k)
     case K_RANGE: return kn->off == QO(root) ? (float)v / 14.0f : (float)range_pos(v, SCALES[set.cur.scale % NUM_SCALES].n) / 2.0f;
     case K_RATE: return (float)ord_pos(RATE_ORD, NUM_RATES, v) / (NUM_RATES - 1);
     case K_VOICING: return (float)v / (NUM_VOICINGS - 1);
-    case K_LDST: return (float)v / (NLDST - 1);
+    case K_LDST: return (float)ldst_pos(v) / (NLPOS - 1);
     case K_OSCS: return (float)oscs_pos(pp) / 5.0f;
     case K_VCA: return (float)v / (NUM_VCA - 1);
     case K_VMODE: return (float)v;
@@ -632,7 +671,7 @@ static float knob_frac(int pg, int k)
     case K_LOWCUT: return (float)v / (NUM_LOWCUTS - 1);
     case K_SLOT: return (float)ui.slot / (NSLOT - 1);
     case K_FROM: return slot_is_lane() ? 1.0f : slot_is_lfo() ? (float)slot_lfo()->shape / (NUM_LSHAPES - 1) : slot_cab()->on ? (float)(slot_cab()->from + 1) / (NSRC + NSEQ) : 0.0f;
-    case K_TO: return slot_is_lane() ? (float)slot_lane()->lane_to / (NLDST - 1) : slot_is_lfo() ? (float)slot_lfo()->to / (NLDST - 1) : (float)cab_pos(slot_cab()) / ((slot_cab()->from < NSRC ? NDST + 2 * NSRC : NLDST) - 1);
+    case K_TO: return slot_is_lane() ? (float)ldst_pos(slot_lane()->lane_to) / (NLPOS - 1) : slot_is_lfo() ? (float)ldst_pos(slot_lfo()->to) / (NLPOS - 1) : (float)cab_pos(slot_cab()) / (cab_dom(slot_cab()) - 1);
     case K_AMT: return (float)(slot_is_lane() ? slot_lane()->lane_amt : slot_is_lfo() ? slot_lfo()->depth : slot_cab()->amt) / 100.0f;
     case K_LFO: return (float)ui.lfo / (NLFO - 1);
     case K_LSHAPE: return (float)v / (NUM_LSHAPES - 1);
@@ -867,7 +906,7 @@ static void slot_turn(int kind, int d)
     if (kind == K_SLOT) { ui.slot = ((ui.slot + d) % NSLOT + NSLOT) % NSLOT; return; }
     if (slot_is_lane()) {                        /* (a lane: its source fixed, its sequencer; where it goes and how much) */
         SeqP *q = slot_lane();
-        if (kind == K_TO) { int v = q->lane_to; for (int g = 0, n = d < 0 ? -d : d; g < n; g++) do v = (v + (d > 0 ? 1 : -1) + NLDST) % NLDST; while (v < DST_LP && v % NKINDS <= K_PM); q->lane_to = (uint8_t)v; }   /* (the pitch stepped over) */
+        if (kind == K_TO) q->lane_to = (uint8_t)ldst_step(q->lane_to, d);   /* (the pitch stepped over) */
         else if (kind == K_AMT) q->lane_amt = (uint8_t)clamp(q->lane_amt + 2 * d, 0, 100);
         if (eng.pend_on) eng.pend.q[(ui.slot - NCAB - NLFO) % NSEQ].lane_to = q->lane_to, eng.pend.q[(ui.slot - NCAB - NLFO) % NSEQ].lane_amt = q->lane_amt;
         return;
@@ -875,7 +914,7 @@ static void slot_turn(int kind, int d)
     if (slot_is_lfo()) {
         LfoP *l = slot_lfo();
         if (kind == K_FROM) l->shape = (uint8_t)clamp(l->shape + d, 0, NUM_LSHAPES - 1);
-        else if (kind == K_TO) { int v = l->to; for (int g = 0, n = d < 0 ? -d : d; g < n; g++) do v = (v + (d > 0 ? 1 : -1) + NLDST) % NLDST; while (v < DST_LP && v % NKINDS <= K_PM); l->to = (uint8_t)v; }
+        else if (kind == K_TO) l->to = (uint8_t)ldst_step(l->to, d);
         else l->depth = (uint8_t)clamp(l->depth + 2 * d, 0, 100);
     } else {
         Cable *c = slot_cab();
@@ -888,9 +927,9 @@ static void slot_turn(int kind, int d)
             if (c->on && c->from >= NSRC && c->to < DST_LP && c->to % NKINDS <= K_PM) c->to = DST_LP;
         } else if (kind == K_TO) {
             if (c->on) {
-                int dom = c->from < NSRC ? NDST + 2 * NSRC : NLDST, v = c->from < NSRC ? cab_pos(c) : c->to;
-                for (int g = 0, nn = d < 0 ? -d : d; g < nn; g++) do v = (v + (d > 0 ? 1 : -1) + dom) % dom; while (c->from >= NSRC && v < DST_LP && v % NKINDS <= K_PM);
-                c->to = (uint8_t)(c->from < NSRC ? cab_unpos(v) : v);
+                int dom = cab_dom(c), v = cab_pos(c);
+                for (int g = 0, nn = d < 0 ? -d : d; g < nn; g++) do v = (v + (d > 0 ? 1 : -1) + dom) % dom; while (c->from >= NSRC && !no_pitch(cab_unpos(c, v)));
+                c->to = (uint8_t)cab_unpos(c, v);
             }
         }
         else c->amt = (uint8_t)clamp(c->amt + 2 * d, 0, 100);
@@ -971,8 +1010,7 @@ static void knob_turn(int k, int d)
     v += d * step;
     if (wrap) v = ((v - lo) % (hi - lo + 1) + (hi - lo + 1)) % (hi - lo + 1) + lo;
     else v = v < lo ? lo : v > hi ? hi : v;
-    if (kn->kind == K_LDST)                      /* (the pitch no longer a destination: stepped over) */
-        for (int g = 0; g < 8 && v < DST_LP && v % NKINDS <= K_PM; g++) { v += d > 0 ? 1 : -1; v = (v % NLDST + NLDST) % NLDST; }
+    if (kn->kind == K_LDST) v = ldst_step(*p, d);   /* (the 55 and the four ENTROPYs; the pitch stepped over) */
     if (kn->kind == K_OCT) *(int8_t *)p = (int8_t)v;
     else if (kn->kind == K_REC) *p = (uint8_t)((*p & 2u) | (unsigned)v);
     else if (kn->kind == K_ROUTE) *p = (uint8_t)((*p & 1u) | (unsigned)v << 1);
@@ -1754,6 +1792,9 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "cab0amt")) *got = set.cur.c[0].amt;
     else if (!strcmp(what, "lfo0depth")) *got = set.cur.l[0].depth;
     else if (!strncmp(what, "level", 5)) *got = set.cur.s[atoi(what + 5) & 3].level;
+    else if (!strncmp(what, "sent", 4)) *got = set.saved[0].s[atoi(what + 4) & 3].ent;   /* (the first saved patch's ENTROPY) */
+    else if (!strncmp(what, "ent", 3)) *got = set.cur.s[atoi(what + 3) & 3].ent;
+    else if (!strcmp(what, "slofitype")) *got = set.saved[0].lofitype;
     else if (!strncmp(what, "oct", 3)) *got = set.cur.s[atoi(what + 3) & 3].octave;
     else if (!strncmp(what, "events", 6)) *got = eng.events[atoi(what + 6) & 3];
     else if (!strncmp(what, "mute", 4)) *got = eng.mute[atoi(what + 4) & 3];

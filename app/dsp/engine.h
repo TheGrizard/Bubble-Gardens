@@ -32,7 +32,10 @@ typedef struct { uint8_t src, note, vel; } UiNote;   /* the screen's: a note pla
 
 typedef struct {
     /* the control values: this sub-block's start, and each sample's step to the next's */
-    float inc, inc_d, shp, shp_d, gl, gl_d, gr, gr_d, drv, drv_n;
+    float inc, inc_d, shp, shp_d, gl, gl_d, gr, gr_d, ent, ent_d;
+    float ent_j, ent_dc, ent_w, eb_g, eb_o, eb_so, eb_nk; uint32_t ent_r;   /* (eb_: the bend's, worked out once a control
+                                                  * step) */   /* (ENTROPY: its pitch's wander, the bend's offset followed out, how much
+                                                  * of that is taken out; its own dice) */
     /* its state */
     float ph, ph2, last, last2, fb, sw, hold, hcnt;
     float r1lp, r1bp, r2lp, r2bp, exc;
@@ -58,7 +61,7 @@ typedef struct {
     float rnd_shp, rnd_f; int rnd_deg;   /* the black keys': held till the next note */
     float vshp;                          /* DYNAMICS: its note's velocity in its SHAPE (harder: brighter, more complex) */
     float mute_g;                        /* muted: faded */
-    float l_semi, l_shp, l_amp, l_pan, l_lvl; int l_deg;   /* the LFOs' and lanes' sum this control step */
+    float l_semi, l_shp, l_amp, l_pan, l_lvl, l_ent; int l_deg;   /* the LFOs' and lanes' sum this control step */
     float sync_lfo;                      /* an LFO into its SYNC: its last value (a rising edge strikes it again) */
     Drift dp, dt;                        /* its pitch's wandering (CHAOS), its timbre's (DRIFT) */
     Drift dl, dn;                        /* DRIFT, the mixer: its level fading in and out, its place in the stereo */
@@ -121,6 +124,8 @@ struct Engine {
 #define TAPE_N 256
     float tp_buf[2][TAPE_N]; int tp_w;   /* LO-FI's tape: a short line, read wobbling (wow and flutter) */
     float tp_amt, tp_wow, tp_flut, tp_d;
+    float ds_a, fd_a, ds_z[2], fd_z[2], ds_x[2], fd_x[2], df_env;   /* (v1.7: LO-FI's DISTORTION and FOLD: their amounts last control step,
+                                          * their tone filters, the last input (for the half-sample between)) */
     float tp_lp[2];
     float dc_x[2], dc_y[2];              /* the DC blocker, before LOW CUT (which can be OFF) */
     float dr_lp[2];                      /* DRIVE TYPE's tone (TAPE's dulled top, TUBE's warmth) */

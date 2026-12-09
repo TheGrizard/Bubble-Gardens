@@ -95,8 +95,15 @@ extern const char *const KIND_NAME[NKINDS];
  * source's loudness, a vocoder's or a sidechain's) */
 #define DST_EXC NLDST
 #define DST_FOL (DST_EXC + NSRC)
-#define NCDST (DST_FOL + NSRC)
-static inline int cab_to_ok(int from, int to) { return from < NSRC ? (to < NDST || (to >= DST_EXC && to < NCDST)) : to < NLDST; }
+/* (v1.7) each oscillator's ENTROPY, numbered after EXCITE and FOLLOW (so no saved patch changes): a cable's, an LFO's or
+ * a lane's; to an LFO or a lane its place comes after the 55 (ldst_pos, ldst_of) */
+#define DST_ENT (DST_FOL + NSRC)
+#define NCDST (DST_ENT + NSRC)
+#define NLPOS (NLDST + NSRC)              /* an LFO's or a lane's places: the 55, then the four ENTROPYs */
+static inline int ldst_ok(int to) { return to < NLDST || (to >= DST_ENT && to < DST_ENT + NSRC); }
+static inline int ldst_pos(int to) { return to >= DST_ENT ? NLDST + (to - DST_ENT) : to; }
+static inline int ldst_of(int pos) { return pos >= NLDST ? DST_ENT + (pos - NLDST) : pos; }
+static inline int cab_to_ok(int from, int to) { return from < NSRC ? (to < NDST || (to >= DST_EXC && to < NCDST)) : ldst_ok(to); }
 
 enum { V_ENV, V_GATE, V_DRONE, V_LEGATO, NUM_VCA };
 enum { VM_ONE, VM_PAIRS, NUM_VMODES };
@@ -154,8 +161,8 @@ int algo_root(int algo, int s);                    /* the carrier at the end of 
 extern const uint8_t PERS_TEMPO[NUM_PERS];
 
 typedef struct {
-    uint8_t type, shape, drive, var;     /* EDIT: TYPE, SHAPE, DRIVE (its own saturation); var: the type's hidden variant
-                                          * (FM's ratio, BITS' wave) */
+    uint8_t type, shape, ent, var;       /* EDIT: TYPE, SHAPE, ENTROPY (v1.7, in DRIVE's byte: its cycle warped, its wave
+                                          * bent, then disordered); var: the type's hidden variant (FM's ratio, BITS' wave) */
     int8_t octave; uint8_t ratio, glide, pan;   /* OCTAVE (HOME held: -3..2), RATIO, GLIDE, PAN */
     uint8_t level, spare0, spare1, spare2;   /* LEVEL (HOME: 0 a hidden modulator, heard only through its cables) */
 } SrcP;

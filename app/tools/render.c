@@ -75,7 +75,7 @@ static uint8_t *field(Patch *p, const char *k)
     if (k[0] == 'l' && k[1] == 'v' && k[2] >= '0' && k[2] <= '3' && !k[3]) return &p->s[k[2] - '0'].level;
     if (k[0] == 'r' && k[1] == 't' && k[2] >= '0' && k[2] <= '3' && !k[3]) return &p->s[k[2] - '0'].ratio;
     if (k[0] == 'o' && k[1] == 'c' && k[2] >= '0' && k[2] <= '3' && !k[3]) return (uint8_t *)&p->s[k[2] - '0'].octave;
-    if (k[0] == 'd' && k[1] == 'r' && k[2] >= '0' && k[2] <= '3' && !k[3]) return &p->s[k[2] - '0'].drive;
+    if (k[0] == 'd' && k[1] == 'r' && k[2] >= '0' && k[2] <= '3' && !k[3]) return &p->s[k[2] - '0'].ent;
     if (k[0] == 's' && k[1] == 'h' && k[2] >= '0' && k[2] <= '3' && !k[3]) return &p->s[k[2] - '0'].shape;
     return 0;
 }
@@ -114,9 +114,9 @@ static void describe(const Patch *p)
     fprintf(stderr, "%s (%s, %s, ALGORITHM %s, PROGRESSION %s %d, ARRANGE %d, TURNS %d), %d BPM, %s %s\n", nm, PERS_NAME[p->pers % NUM_PERS], TEMPER_NAME[patch_temper % NUM_TEMPERS], ALGO_NAME[p->algo % NUM_ALGOS], PROG_NAME[p->prog % NUM_PROGS], 1 << p->prog_bars, p->arr, p->cr, p->tempo + 40, NOTE[p->key % 12], SCALES[p->scale % NUM_SCALES].name);
     for (int s = 0; s < NSRC; s++) {
         const SrcP *q = &p->s[s];
-        fprintf(stderr, "  %s %-6s shape %3d drive %3d oct %+d %s lvl %d%s\n", SRC_NAME[s], TYPE_NAME[q->type], q->shape, q->drive, q->octave, RATIO_NAME[q->ratio], q->level, q->level ? "" : " (hidden)");
+        fprintf(stderr, "  %s %-6s shape %3d ent %3d oct %+d %s lvl %d%s\n", SRC_NAME[s], TYPE_NAME[q->type], q->shape, q->ent, q->octave, RATIO_NAME[q->ratio], q->level, q->level ? "" : " (hidden)");
     }
-    fprintf(stderr, "  voice: %s %s a%d d%d squelch %d  low-pass %d reso %d high-pass %d  out: CHORUS %d LO-FI %d COMP %d DYN %d\n", VCA_NAME[p->vca], p->vmode == VM_PAIRS ? "PAIRS" : "ONE", p->attack, p->decay, p->squelch, p->lp, p->reso, p->hp, p->drive, p->lofi, p->comp, p->dyn);
+    fprintf(stderr, "  voice: %s %s a%d d%d squelch %d  low-pass %d reso %d high-pass %d  out: CHORUS %d LO-FI %d TYPE %d COMP %d DYN %d\n", VCA_NAME[p->vca], p->vmode == VM_PAIRS ? "PAIRS" : "ONE", p->attack, p->decay, p->squelch, p->lp, p->reso, p->hp, p->drive, p->lofi, p->lofitype, p->comp, p->dyn);
     for (int i = 0; i < NCAB; i++) if (pcab_c(p, i)->on) { char d[16]; dst_text(pcab_c(p, i)->to, d); fprintf(stderr, "  cable %s -> %s %d\n", pcab_c(p, i)->from < NSRC ? SRC_NAME[pcab_c(p, i)->from] : pcab_c(p, i)->from == SRC_SEQ1 ? "SEQ 1" : "SEQ 2", d, pcab_c(p, i)->amt); }
     for (int i = 0; i < NLFO; i++) { char d[16]; dst_text(p->l[i].to, d); fprintf(stderr, "  LFO %d %s %s -> %s %d\n", i + 1, LSHAPE_NAME[p->l[i].shape], LRATE_NAME[p->l[i].rate], d, p->l[i].depth); }
     for (int q = 0; q < NSEQ; q++) { const SeqP *s = &p->q[q]; char d[16]; dst_text(s->lane_to, d);
@@ -191,7 +191,7 @@ int main(int argc, char **argv)
             for (int i = 0; i < NCAB; i++) pcab(&pt, i)->on = 0;
             for (int i = 0; i < NLFO; i++) pt.l[i].depth = 0;
             for (int s = 0; s < NSRC; s++) pt.s[s].level = 0;
-            SrcP *a = &pt.s[0]; a->type = (uint8_t)t; a->level = 80; a->shape = 50; a->drive = 0; a->octave = 0; a->ratio = 0; a->glide = 0;
+            SrcP *a = &pt.s[0]; a->type = (uint8_t)t; a->level = 80; a->shape = 50; a->ent = 0; a->octave = 0; a->ratio = 0; a->glide = 0;
             pt.lp = 100; pt.reso = 0; pt.hp = 0; pt.squelch = 0; pt.vca = V_ENV; pt.attack = 2; pt.decay = 45; pt.drive = 0; pt.lofi = 0; pt.comp = 0;
             pt.q[0].to[0] = 0; pt.q[0].to[1] = 1; pt.q[1].to[0] = 2; pt.q[1].to[1] = 3; pt.drift = 0;
             pt.q[0].gen = G_ARP; pt.q[0].len = 8; pt.q[0].rate = R_8; pt.q[0].voicing = VO_UNISON; pt.q[0].lane_amt = 0;
@@ -202,6 +202,22 @@ int main(int argc, char **argv)
             fprintf(stderr, "  %-7s rms %.3f\n", TYPE_NAME[t], sqrt((w.ss - ss0) / (double)((w.frames - f0) * 2)));
         }
         wav_close(&w, argv[2]);
+        return 0;
+    }
+    if (!strcmp(argv[1], "entsweep")) {          /* (v1.7) ENTROPY 0 to 100 on one type, A alone: entsweep TYPE SECS out.wav */
+        if (argc < 5 || !wav_open(&w, argv[4])) return 1;
+        int t = atoi(argv[2]) % NUM_TYPES; double secs = atof(argv[3]);
+        patch_default(&pt); pt.tempo = 80; pt.activity = 50;
+        for (int i = 0; i < NCAB; i++) pcab(&pt, i)->on = 0;
+        for (int i = 0; i < NLFO; i++) pt.l[i].depth = 0;
+        for (int s = 0; s < NSRC; s++) pt.s[s].level = 0;
+        SrcP *a = &pt.s[0]; a->type = (uint8_t)t; a->level = 80; a->shape = (uint8_t)env_i("SHAPE", 30); a->ent = 0; a->octave = (int8_t)env_i("OCT", 0); a->ratio = 0; a->glide = 0;
+        pt.lp = 100; pt.reso = 0; pt.hp = 0; pt.squelch = 0; pt.vca = V_ENV; pt.attack = 2; pt.decay = 55; pt.drive = 0; pt.lofi = 0; pt.comp = 0;
+        pt.q[0].to[0] = 0; pt.q[0].to[1] = 1; pt.q[1].to[0] = 2; pt.q[1].to[1] = 3; pt.drift = 0;
+        pt.q[0].gen = G_ARP; pt.q[0].len = 8; pt.q[0].rate = R_8; pt.q[0].voicing = VO_UNISON; pt.q[0].lane_amt = 0; pt.q[1].lane_amt = 0;
+        start(); eng.mute[1] = eng.mute[2] = eng.mute[3] = 1;
+        for (int k = 0; k <= 20; k++) { a->ent = (uint8_t)(k * 5); run(&w, secs / 21.0); }
+        wav_close(&w, argv[4]);
         return 0;
     }
     if (!strcmp(argv[1], "bench")) {            /* the cost: rolls at their busiest (six cables, CHAOS, every ghost) */

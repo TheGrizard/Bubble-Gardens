@@ -229,6 +229,23 @@ effects) shared by all four oscillators: one voice.
   OCTAVE DOWN key a bass (oct -1) and its SUB went under it and every note stuck at the same 16 Hz rumble. Now a note
   under 20 Hz folds up by octaves (in tune). Unheld, renders byte-identical (20 rolls, all personalities). render PU=n
   holds a black key (9 OCTAVE DOWN).
+- v1.7 (the owner's): FIZZ and SWAMP "too twee/jolly": FIZZ scales Phrygian/harmonic minor most, no Dorian; its DX
+  lead var 3/5 (a half or 1.5: growl), BITS a crushed saw (never the chiptune square); a hopping lead's partner FM
+  var 5, CZ, FOLD or REESE (no bell, no PING). SWAMP no MAJOR; LO-FI CHORDS' melody in the chords' octave (partner one
+  under), PING struck softly, pad and tine in the chords' octave, FM e-piano var 0/3, lp 44-60.
+  ENTROPY (SrcP.ent, DRIVE's byte; old drive dropped, the owner's): ent_warp (twice x + k x (1 - x) on the phase, via po,
+  0..40), ent_after (bend 30..70: soft clip pushed off centre, the curve per control step in eb_*, its DC followed out
+  by ent_dc weighted ent_w; disorder 60..100: level grained by an LCG, the pitch wandering ±3 % per control step in
+  control_src). Destinations DST_ENT (after FOLLOW, so nothing renumbered): cables (CK_ENT, audio rate), LFOs and lanes
+  through ldst_pos/ldst_of (NLPOS places), ldst_ok in patch_ok and cab_to_ok. LO-FI TYPE: TAPE 0, DIGITAL 33,
+  DISTORTION 67, FOLD 100 (u3 = lty*3; tape 2-2u3, digital min(2u3, 4-2u3), distortion min(2u3-2, 6-2u3), fold 2u3-4);
+  distortion and fold normalised by a per-block peak follower (rising: the block's own peak from its first sample, or
+  an attack cracks), distortion 1x with a tone filter, fold 2x (the half-sample between). Denormals flushed per block.
+  Settings 7: bring_v7 zeroes ent, lofitype /3 and LTYPE mod depths /3 (tests/migrate6.txt, v16_flash.bin). Dealing:
+  deal_grit (FIZZ 40% distortion/fold 58-100, SWAMP 40% 45-100, TEMPLE 33% fold 88-100 at 8-22), FIZZ lead ENTROPY 45%
+  and the random LFO half the time on it, TEMPLE ENTROPY ≤ 25 on a third of sounds and a slow sine on one (33%).
+  Cost (callgrind, FIZZ at ACTIVITY 100): ENTROPY 100 on one oscillator +4 %, on all four +14 %, DISTORTION +10 %, FOLD
+  +8 % of the whole render; v1.6's oscillator DRIVE cost nothing measurable. render: entsweep TYPE SECS out.wav, PU=.
 - Lengths musical (the owner's): `poly_len` (12/6/24 mostly, 10/14, rarely 5/7/9/13) against an anchor of 8/16/32;
   FIZZ's lead, BLOOM's bass, SWAMP's chords anchor; the generic dealing (TEMPLE) remade by its own dice.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,

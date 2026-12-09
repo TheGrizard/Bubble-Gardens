@@ -31,18 +31,18 @@ static void scramble(Patch *p, int how)
     p->vca = (uint8_t)ri(NUM_VCA); p->prog = (uint8_t)ri(NUM_PROGS); p->prog_bars = (uint8_t)ri(3); p->arr = (uint8_t)ri(NUM_ARR); p->cr = (uint8_t)ri(NUM_CR); p->algo = (uint8_t)(ri(3) ? 0 : ri(NUM_ALGOS)); p->vmode = (uint8_t)ri(NUM_VMODES); p->drvtype = (uint8_t)ri(NUM_CHORUS); p->cmptype = (uint8_t)ri(NUM_CMODES);
     for (int s = 0; s < NSRC; s++) {
         SrcP *q = &p->s[s];
-        q->type = (uint8_t)ri(NUM_TYPES); q->shape = (uint8_t)ri(101); q->drive = (uint8_t)ri(101); q->var = (uint8_t)ri(256);
+        q->type = (uint8_t)ri(NUM_TYPES); q->shape = (uint8_t)ri(101); q->ent = (uint8_t)ri(101); q->var = (uint8_t)ri(256);
         q->octave = (int8_t)(ri(6) - 3); q->ratio = (uint8_t)ri(NUM_RATIOS); q->glide = (uint8_t)ri(101); q->pan = (uint8_t)ri(101);
         q->level = (uint8_t)(ri(4) ? ri(101) : 0);
     }
     for (int i = 0; i < NCAB; i++) {
         Cable *c = pcab(p, i);
-        c->on = (uint8_t)ri(2); c->from = (uint8_t)ri(NSRC + NSEQ); c->to = (uint8_t)ri(c->from < NSRC ? NDST : NLDST);
-        if (c->from < NSRC && ri(3) == 0) c->to = (uint8_t)(DST_EXC + ri(2 * NSRC));   /* (EXCITE, FOLLOW) */
+        c->on = (uint8_t)ri(2); c->from = (uint8_t)ri(NSRC + NSEQ); c->to = (uint8_t)(c->from < NSRC ? ri(NDST) : ldst_of(ri(NLPOS)));
+        if (c->from < NSRC && ri(3) == 0) c->to = (uint8_t)(DST_EXC + ri(3 * NSRC));   /* (EXCITE, FOLLOW, ENTROPY) */
         c->amt = (uint8_t)(how == 2 ? 100 : ri(101));
     }
     for (int i = 0; i < NLFO; i++) {
-        p->l[i].shape = (uint8_t)ri(NUM_LSHAPES); p->l[i].rate = (uint8_t)ri(NUM_LRATES); p->l[i].to = (uint8_t)ri(NLDST);
+        p->l[i].shape = (uint8_t)ri(NUM_LSHAPES); p->l[i].rate = (uint8_t)ri(NUM_LRATES); p->l[i].to = (uint8_t)ldst_of(ri(NLPOS));
         p->l[i].depth = (uint8_t)(how == 2 ? 100 : ri(101)); p->ltrig[i] = (uint8_t)ri(NUM_LTRIG);
     }
     for (int i = 0; i < NSEQ; i++) {
@@ -50,7 +50,7 @@ static void scramble(Patch *p, int how)
         q->gen = (uint8_t)ri(NUM_GENS); q->len = (uint8_t)(MINLEN + ri(MAXLEN - MINLEN + 1)); q->density = (uint8_t)ri(101);
         q->rate = (uint8_t)ri(NUM_RATES); q->voicing = (uint8_t)ri(NUM_VOICINGS);
         static const uint8_t RG[6] = { 3, 14, 0x81, 0x82, 0x84, 9 };
-        q->range = RG[ri(6)]; q->lane_to = (uint8_t)ri(NLDST); q->lane_amt = (uint8_t)ri(101);
+        q->range = RG[ri(6)]; q->lane_to = (uint8_t)ldst_of(ri(NLPOS)); q->lane_amt = (uint8_t)ri(101);
         q->interval = (uint8_t)ri(9); q->root = (uint8_t)ri(15); q->to[0] = (uint8_t)ri(NSRC); q->to[1] = (uint8_t)ri(NSRC);
         q->accent = (uint8_t)ri(101); q->slide = (uint8_t)ri(101);
     }

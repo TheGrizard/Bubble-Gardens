@@ -22,7 +22,7 @@ expect nsaved 1
 expect saved 0
 expect evolve 100
 expect muts >0
-expect setver 6
+expect setver 7
 tap GLO
 tap GLO
 tap GLO
