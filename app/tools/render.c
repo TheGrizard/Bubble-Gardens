@@ -216,7 +216,14 @@ int main(int argc, char **argv)
         pt.q[0].to[0] = 0; pt.q[0].to[1] = 1; pt.q[1].to[0] = 2; pt.q[1].to[1] = 3; pt.drift = 0;
         pt.q[0].gen = G_ARP; pt.q[0].len = 8; pt.q[0].rate = R_8; pt.q[0].voicing = VO_UNISON; pt.q[0].lane_amt = 0; pt.q[1].lane_amt = 0;
         start(); eng.mute[1] = eng.mute[2] = eng.mute[3] = 1;
-        for (int k = 0; k <= 20; k++) { a->ent = (uint8_t)(k * 5); run(&w, secs / 21.0); }
+        if (getenv("STEPS")) {                   /* (STEPS=1: one held note, ENTROPY 0, 25, 50, 75, 100, each secs/5) */
+            pt.vca = V_DRONE; pt.q[0].gen = G_EUCLID; pt.q[0].density = 0; pt.q[0].len = 16;
+            for (int k = 0; k <= 4; k++) { a->ent = (uint8_t)(k * 25); run(&w, secs / 5.0); }
+        } else if (getenv("SMOOTH")) {           /* (SMOOTH=1: one held note, ENTROPY swept 0 to 100 and back, a step every 10 ms) */
+            pt.vca = V_DRONE; pt.q[0].gen = G_EUCLID; pt.q[0].density = 0; pt.q[0].len = 16;
+            int n = (int)(secs * 100.0);
+            for (int k = 0; k < n; k++) { double u = (double)k / (double)n; a->ent = (uint8_t)(100.0 * (u < 0.5 ? u * 2.0 : 2.0 - u * 2.0) + 0.5); run(&w, 0.01); }
+        } else for (int k = 0; k <= 20; k++) { a->ent = (uint8_t)(k * 5); run(&w, secs / 21.0); }
         wav_close(&w, argv[4]);
         return 0;
     }

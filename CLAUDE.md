@@ -246,6 +246,11 @@ effects) shared by all four oscillators: one voice.
   and the random LFO half the time on it, TEMPLE ENTROPY ≤ 25 on a third of sounds and a slow sine on one (33%).
   Cost (callgrind, FIZZ at ACTIVITY 100): ENTROPY 100 on one oscillator +4 %, on all four +14 %, DISTORTION +10 %, FOLD
   +8 % of the whole render; v1.6's oscillator DRIVE cost nothing measurable. render: entsweep TYPE SECS out.wav, PU=.
+  Then (the owner, on the demos): ENTROPY "almost nothing happening": warp now ph / (ph + (1 - ph) q), q to 0.06 (CZ);
+  bend g to 8, offset 0.6, level held at 0.6; disorder pitch ±12 %, AM to nothing, a sample held 1-2 and quantised 64
+  to 3 steps a side (a longer hold muffled it). SINE's >3 kHz share -39 dB at 0, -11 at 100. FIZZ "dreadful, so many
+  notes so fast": lead R_8 70 %, density 25-45 (fizz_define caps 50), MUTANT/PHASE most, RATCHET/GLITCH/BOUNCE rare,
+  triplets eighth-note, RATE lurch off; bass density 20-40. render entsweep STEPS=1: a held note at 0/25/50/75/100.
 - Lengths musical (the owner's): `poly_len` (12/6/24 mostly, 10/14, rarely 5/7/9/13) against an anchor of 8/16/32;
   FIZZ's lead, BLOOM's bass, SWAMP's chords anchor; the generic dealing (TEMPLE) remade by its own dice.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,

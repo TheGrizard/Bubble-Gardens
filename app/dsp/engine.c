@@ -874,18 +874,25 @@ static void control_src(Engine *e, int s)
     float shp = clamp01((float)sp->shape * 0.01f + S->l_shp + S->rnd_shp + S->vshp);
     /* ENTROPY (v1.7, the owner's, in DRIVE's place): past 60 the pitch wandering, a new place each control step (about
      * 0.7 ms), up to ~3 % at the top, glided */
-    float ent = clamp01((float)sp->ent * 0.01f + S->l_ent);
+    /* (v1.7.1, the owner's: "the states don't fade smoothly": a turn of the knob or an LFO's step eased in over ~50 ms,
+     * not a control step's 0.7 ms, so it sweeps rather than steps; a cable's push still at audio rate) */
+    S->ent_s += (clamp01((float)sp->ent * 0.01f + S->l_ent) - S->ent_s) * 0.04f;
+    S->ent_s += 1e-15f; S->ent_s -= 1e-15f;
+    float ent = S->ent_s;
     {   float da = clamp01((ent - 0.6f) * 2.5f);
         if (da > 0.0f) {
             S->ent_r = S->ent_r * 1664525u + 1013904223u;
             float rnd = (float)(int32_t)S->ent_r * (1.0f / 2147483648.0f);
-            S->ent_j += (rnd * da * da * 0.03f - S->ent_j) * 0.5f;
+            S->ent_j += (rnd * da * da * 0.12f - S->ent_j) * 0.5f;   /* (v1.7.1: to ±12 %, the owner's: "nothing happening") */
         } else { S->ent_j *= 0.5f; if (fm_fabsf(S->ent_j) < 1e-9f) S->ent_j = 0.0f; }
         S->ent_dc += 1e-15f; S->ent_dc -= 1e-15f;
         inc *= 1.0f + S->ent_j;
         float ba = clamp01((ent - 0.3f) * 2.5f);     /* (the bend's curve, for this control step) */
-        S->eb_g = 1.0f + 2.5f * ba; S->eb_o = 0.45f * ba;
-        float og = S->eb_o * S->eb_g; S->eb_so = soft_clip(og); S->eb_nk = (1.0f + og) * (1.0f + og) / S->eb_g;
+        S->eb_g = 1.0f + 7.0f * ba; S->eb_o = 0.6f * ba;   /* (v1.7.1: pushed far harder, its peaks held to the wave's own) */
+        float og = S->eb_o * S->eb_g; S->eb_so = soft_clip(og);
+        /* (as loud as it was: a wave at 0.6 either way kept at 0.6 on average, so turning it up changes the sound, not
+         * the level) */
+        S->eb_nk = 1.2f / (fm_fabsf(soft_clip((0.6f + S->eb_o) * S->eb_g) - S->eb_so) + fm_fabsf(soft_clip((S->eb_o - 0.6f) * S->eb_g) - S->eb_so));
     }
     float lvl = (float)sp->level * 0.01f; lvl *= lvl;
     float g = lvl * TGAIN[sp->type % NUM_TYPES] * S->l_lvl * S->l_amp * S->mute_g;
@@ -1296,8 +1303,10 @@ static inline float osc_tick(Src *S, const SrcP *sp, float inc, float fmv, float
  * followed out); 60..100 disordered (its level grained by noise, and its pitch wandering, above, in control_src) */
 static inline float ent_warp(const Src *S, float en)
 {
-    float k = 0.9f * clamp01(en * 2.5f), ph = S->ph + S->inc; ph -= fm_floorf(ph);
-    float y = ph + k * ph * (1.0f - ph); y += k * y * (1.0f - y);
+    /* (v1.7.1, the owner's: "almost nothing happening": a Casio CZ's phase distortion, the cycle's first half squeezed
+     * down to 6 % of it at the top (a curve, ph / (ph + (1 - ph) q), smooth so it doesn't spit aliases)) */
+    float q = 1.0f - 0.94f * clamp01(en * 2.5f), ph = S->ph + S->inc; ph -= fm_floorf(ph);
+    float y = ph / (ph + (1.0f - ph) * q);
     return y - ph;
 }
 static inline float ent_after(Src *S, float x, float en)
@@ -1310,9 +1319,16 @@ static inline float ent_after(Src *S, float x, float en)
     }
     if (S->ent_w > 0.0001f) { S->ent_dc += (x - S->ent_dc) * 0.0008f; x -= S->ent_dc * S->ent_w; }
     float da = clamp01((en - 0.6f) * 2.5f);
-    if (da > 0.0f) {
+    if (da > 0.0f) {                             /* (v1.7.1: the level grained right down to nothing and back; the wave held
+                                                  * a sample or a few at random (a rough, aliasing grit, still bright) and its
+                                                  * steps coarsened, from 64 a side down to 3 at the top: it crackles and breaks) */
         S->ent_r = S->ent_r * 1664525u + 1013904223u;
-        x *= 1.0f + da * 0.55f * (float)(int32_t)S->ent_r * (1.0f / 2147483648.0f);
+        float rn = (float)(int32_t)S->ent_r * (1.0f / 2147483648.0f);
+        x *= 1.0f + da * rn;
+        if (--S->ent_hc <= 0) { S->ent_hv = x; S->ent_hc = 1 + (int)((float)(S->ent_r >> 30) * da); }
+        float L = 64.0f - 61.0f * da;
+        float hq = (float)(int32_t)(S->ent_hv * L + (S->ent_hv >= 0.0f ? 0.5f : -0.5f)) / L;
+        x += (hq - x) * da;
     }
     return x;
 }

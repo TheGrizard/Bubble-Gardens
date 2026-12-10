@@ -820,22 +820,26 @@ static void fizz_seqs(Patch *p, Rng *r)
          * line in eighths */
         Rng t; rng_seed(&t, rng_u32(r) ^ 0xD4C1u);
         static const uint8_t HG[8] = { G_RIFF, G_RATCHET, G_BOUNCE, G_GLITCH, G_MUTANT, G_EUCLID, G_PHASE, G_PROB };
-        static const uint8_t HW[8] = { 0, 4, 2, 4, 3, 1, 3, 1 };   /* (the owner's: the riff and the plain Euclid "generic,
+        static const uint8_t HW[8] = { 0, 1, 1, 1, 4, 3, 4, 2 };   /* (v1.7.1, the owner's: "why so many notes so fast": the
+                                                  * rolls and cut-ups rare; mutating fragments, drifting phases, a Euclid most) */   /* (the owner's: the riff and the plain Euclid "generic,
                                                   * boring"; the rolls, the cut-ups, the phases more interesting) */
         static const uint8_t OL[6] = { 5, 7, 9, 11, 13, 10 };
         a->gen = HG[pick(&t, HW, 8)]; a->root = 0; a->range = (uint8_t)(RANGE_OCT | (rng_chance(&t, 0.7f) ? 1 : 2));
-        a->rate = R_16; a->len = (uint8_t)(rng_chance(&t, 0.6f) ? 16 : 32); a->density = (uint8_t)rr(&t, 45, 75);
+        a->rate = (uint8_t)(rng_chance(&t, 0.7f) ? R_8 : R_16); a->len = (uint8_t)(rng_chance(&t, 0.6f) ? 16 : 32); a->density = (uint8_t)rr(&t, 25, 45);   /* (v1.7.1:
+                                                  * eighths half the time, and sparse: room between the notes) */
         if (a->gen == G_EUCLID || a->gen == G_PHASE) {   /* (against the bar: an odd length, or triplets, or dotted eighths) */
             int x = a->gen == G_EUCLID ? 1 + rng_int(&t, 2) : rng_int(&t, 3);   /* (a Euclid in triplets or dotted only) */
             if (x == 0) a->len = OL[rng_int(&t, 6)];
-            else { a->rate = (uint8_t)(x == 1 ? R_16T : R_8D); a->len = (uint8_t)(x == 1 ? 12 : 16); }
-            a->density = (uint8_t)rr(&t, 35, 60);
+            else { a->rate = (uint8_t)(x == 1 ? R_8T : R_8D); a->len = (uint8_t)(x == 1 ? 12 : 16); }   /* (v1.7.1: eighth-note triplets, not
+                                                  * sixteenths) */
+            a->density = (uint8_t)rr(&t, 25, 45);
         } else if (a->gen == G_GLITCH || a->gen == G_MUTANT) {
-            a->len = (uint8_t)(rng_chance(&t, 0.5f) ? 12 : 16); if (rng_chance(&t, 0.3f)) a->rate = R_16T;
-        } else if (a->gen == G_RATCHET || a->gen == G_BOUNCE) a->density = (uint8_t)rr(&t, 35, 60);
+            a->len = (uint8_t)(rng_chance(&t, 0.5f) ? 12 : 16); if (rng_chance(&t, 0.3f)) a->rate = R_8T;
+        } else if (a->gen == G_RATCHET || a->gen == G_BOUNCE) a->density = (uint8_t)rr(&t, 20, 35);
         a->slide = (uint8_t)rr(&t, 0, 12); a->accent = (uint8_t)rr(&t, 15, 35);
         if (rng_chance(&t, 0.7f)) {
-            b->gen = G_BASS; b->len = (uint8_t)(rng_chance(&t, 0.65f) ? 32 : 16); b->rate = R_16; b->density = (uint8_t)rr(&t, 40, 70);
+            b->gen = G_BASS; b->len = (uint8_t)(rng_chance(&t, 0.65f) ? 32 : 16); b->rate = R_16; b->density = (uint8_t)rr(&t, 20, 40);   /* (v1.7.1:
+                                                  * sparser) */
         } else {
             static const uint8_t SB[3] = { G_MARKOV, G_EUCLID, G_TURING };
             b->gen = SB[rng_int(&t, 3)]; b->rate = R_8; b->len = (uint8_t)(a->len % 4 ? 16 : poly_len(&t, 16));   /* (under an odd lead, the bar kept) */ b->density = (uint8_t)rr(&t, 25, 45);
@@ -917,7 +921,7 @@ static void fizz_instrument(Patch *p, Rng *r)
         } else { p->q[0].lane_to = (uint8_t)(a0 * NKINDS + K_SHAPE); p->q[0].lane_amt = (uint8_t)rr(&u, 35, 65); }
         if (rng_chance(&u, 0.45f)) p->s[a0].ent = (uint8_t)(rng_chance(&u, 0.7f) ? rr(&u, 15, 45) : rr(&u, 45, 70));   /* (v1.7: ENTROPY,
                                                   * in DRIVE's place: warped, or bent, now and then grained) */
-        if (rng_chance(&u, 0.3f)) {               /* (the lead's RATE stepping now and then, a bar or two at a time: into
+        if (rng_chance(&u, 0.0f)) {               /* (v1.7.1: off, the owner's: too fast) (the lead's RATE stepping now and then, a bar or two at a time: into
                                                   * triplets, thirty-seconds or eighths and back, braindance's lurches) */
             int i = -1; for (int k = 0; k < NLFO; k++) if (p->l[k].to != (uint8_t)(a0 * NKINDS + K_SHAPE) && (i < 0 || p->l[k].depth < p->l[i].depth)) i = k;
             if (i >= 0) { LfoP *l = &p->l[i]; l->shape = LS_RANDOM; l->rate = (uint8_t)(rng_chance(&u, 0.6f) ? 2 : 1); l->to = DST_RATE1; l->depth = (uint8_t)rr(&u, 22, 40); }
@@ -1081,7 +1085,7 @@ static void fizz_define(Patch *p, int what)   /* (what: 1 the sound, 2 the seque
     for (int q = 0; q < NSEQ; q++) if (p->q[q].lane_to == DST_LP) { p->q[q].lane_to = (uint8_t)(p->q[q].to[0] % NSRC * NKINDS + K_SHAPE); }
     if (what & 2) {
         for (int q = 0; q < NSEQ; q++) if (p->q[q].slide > 4) p->q[q].slide = (uint8_t)(p->q[q].slide % 5);
-        if (p->q[0].density < 55) p->q[0].density = (uint8_t)(55 + p->q[0].density % 25);
+        if (p->q[0].density > 50) p->q[0].density = (uint8_t)(30 + p->q[0].density % 20);   /* (v1.7.1: never busy) */
     }
     if (!(what & 1)) return;
     if (p->lp < 44) p->lp = (uint8_t)(44 + p->lp % 14);

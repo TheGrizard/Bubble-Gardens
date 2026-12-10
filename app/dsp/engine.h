@@ -33,7 +33,8 @@ typedef struct { uint8_t src, note, vel; } UiNote;   /* the screen's: a note pla
 typedef struct {
     /* the control values: this sub-block's start, and each sample's step to the next's */
     float inc, inc_d, shp, shp_d, gl, gl_d, gr, gr_d, ent, ent_d;
-    float ent_j, ent_dc, ent_w, eb_g, eb_o, eb_so, eb_nk; uint32_t ent_r;   /* (eb_: the bend's, worked out once a control
+    float ent_s, ent_j, ent_dc, ent_w, eb_g, eb_o, eb_so, eb_nk, ent_hv; int ent_hc; uint32_t ent_r;   /* (ent_hv, ent_hc: disorder's held
+                                                  * sample and how long it's held) */   /* (eb_: the bend's, worked out once a control
                                                   * step) */   /* (ENTROPY: its pitch's wander, the bend's offset followed out, how much
                                                   * of that is taken out; its own dice) */
     /* its state */
