@@ -1,5 +1,6 @@
 {
-  "what": "Turns the FM-1 into a wild modular-style synth: four oscillators cross-modulating through cables (FM, PM, ring, sync), one filter and one envelope, six random LFOs and two polymetric sequencers. REC re-patches the whole instrument. Made to play with Expectation Reality: it follows its clock and ducks under its kick. Play it on the keys.",
+  "what": "A wild generative modular-style synth: four oscillators of 23 types patched together by audio-rate cables, ENTROPY to warp and break each one, LFOs, two polymetric sequencers and lo-fi from tape to wavefolding. REC re-patches it all. Made to play with Expectation Reality, answering its drums.",
+  "displayname": "Bubble Gardens",
   "author": "TheGrizard",
   "kinds": [
     "synth"

@@ -2,7 +2,10 @@
 # Build: ./build.sh (from the repository's root; it runs base/tools/build.py app)
 name = "BUBBLE-GARDENS"
 title = "Bubble Gardens"
-id_prefix = "FM-1_80"          # package identity: dev FM-1_8000, releases FM-1_80XXYYZZ (The Outside Inside 77, After Images 78, Expectation Reality 79)
+id_prefix = "FM-1_282"         # package identity: dev FM-1_28200, releases FM-1_282XXYYZZ (since v1.8: "282" from BUBBLE on a
+                               # phone's keys; "80" was crowded: M-VAVE's Open firmware FM-1_80000nn, SQ-80 FM-1_8000nnnn, FoMni and
+                               # FiMba FM-1_800nnnn, the hub's catch-alls FM-1_\d{3,8}; nine digits stay clear of them all. The
+                               # Outside Inside 77, After Images 78, Expectation Reality 79)
 usb_manufacturer = "Bubble Gardens"
 usb_product = "Bubble Gardens FM-1"
 o2 = ["dsp/engine.c", "dsp/patch.c", "dsp/seq.c", "dsp/dsp_init.c"]   # the sound engine, at -O2
@@ -28,5 +31,5 @@ author = "TheGrizard"
 repo = "https://github.com/TheGrizard/Bubble-Gardens"
 install = "https://github.com/TheGrizard/Bubble-Gardens/releases/latest"
 screenshot = "docs/screen.png"
-description = "Bubble Gardens is a wild generative modular-style synth: four oscillators (twelve types, analogue and FM to strings and crushed bits) cross-modulating through up to six audio-rate cables (FM, PM, ring, sync, the filter), one filter and one envelope, six random and sample-and-hold LFOs, and two polymetric sequencers patched at random. REC re-patches the whole instrument; held, new sequencers; SEL held, a new instrument. Made to play with Expectation Reality: it follows its clock, ducks under its kick and answers its snare. Drive, lo-fi, compression; MIDI over USB or Bluetooth."
+description = "Bubble Gardens is a wild generative modular-style synth: four oscillators (23 types) cross-modulating through audio-rate cables, ENTROPY on each (its cycle warped, its wave bent, then broken), one filter, six LFOs and two polymetric sequencers patched at random. REC re-patches the whole instrument. Made to play with Expectation Reality: it follows its clock, ducks under its kick and answers its snare. Lo-fi from tape through digital and distortion to wavefolding; MIDI over USB or Bluetooth."
 tags = ["synth", "generative", "experimental", "fm"]

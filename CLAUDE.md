@@ -251,6 +251,14 @@ effects) shared by all four oscillators: one voice.
   to 3 steps a side (a longer hold muffled it). SINE's >3 kHz share -39 dB at 0, -11 at 100. FIZZ "dreadful, so many
   notes so fast": lead R_8 70 %, density 25-45 (fizz_define caps 50), MUTANT/PHASE most, RATCHET/GLITCH/BOUNCE rare,
   triplets eighth-note, RATE lurch off; bass density 20-40. render entsweep STEPS=1: a held note at 0/25/50/75/100.
+- The Firmware Hub (thefirmwarehub.com/submit/, the owner submits by its form; Sven reviews): fmhub.json at the root
+  (what ≤ 300 characters, plain; kinds one of synth/groove/drums/chords/tracker/other; image square 240-1024 px, ≤ 300 KB;
+  color not dark; sounds "none"; verify "hub-xxxxxxxx" from the hub's confirmation mail, new firmwares only), a GitHub
+  release with the .fwsc (the update loader inside), both flash chips (0x856014, 0xB36014: fm1-base), an FM-1_ number
+  no other firmware uses, an open licence with the source browsable at each tag, tested on a real FM-1 from V15 and
+  from another firmware, and left again. v1.8 moved the identity from FM-1_80 (M-VAVE's Open firmware FM-1_80000nn,
+  SQ-80 FM-1_8000nnnn, FoMni/FiMba FM-1_800nnnn; the hub's catch-all idents FM-1_\d{3,8} match any eight digits) to
+  FM-1_282 (nine-digit releases: FM-1_282010800), checked against the hub's whole catalog.json (December 2026).
 - Lengths musical (the owner's): `poly_len` (12/6/24 mostly, 10/14, rarely 5/7/9/13) against an anchor of 8/16/32;
   FIZZ's lead, BLOOM's bass, SWAMP's chords anchor; the generic dealing (TEMPLE) remade by its own dice.
 - Keys: white keys play the voice in the scale (OCT- / OCT+ their octave); black keys randomisers (shape, note,

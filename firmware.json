@@ -5,7 +5,7 @@
   "author": "TheGrizard",
   "license": "MPL-2.0",
   "tagline": "a wild modular synth: four oscillators tangled, one button, endless mutants",
-  "description": "Bubble Gardens is a wild generative modular-style synth: four oscillators (twelve types, analogue and FM to strings and crushed bits) cross-modulating through up to six audio-rate cables (FM, PM, ring, sync, the filter), one filter and one envelope, six random and sample-and-hold LFOs, and two polymetric sequencers patched at random. REC re-patches the whole instrument; held, new sequencers; SEL held, a new instrument. Made to play with Expectation Reality: it follows its clock, ducks under its kick and answers its snare. Drive, lo-fi, compression; MIDI over USB or Bluetooth.",
+  "description": "Bubble Gardens is a wild generative modular-style synth: four oscillators (23 types) cross-modulating through audio-rate cables, ENTROPY on each (its cycle warped, its wave bent, then broken), one filter, six LFOs and two polymetric sequencers patched at random. REC re-patches the whole instrument. Made to play with Expectation Reality: it follows its clock, ducks under its kick and answers its snare. Lo-fi from tape through digital and distortion to wavefolding; MIDI over USB or Bluetooth.",
   "tags": ["synth", "generative", "experimental", "fm"],
   "install": "https://github.com/TheGrizard/Bubble-Gardens/releases/latest",
   "source": "https://github.com/TheGrizard/Bubble-Gardens",
