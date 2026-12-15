@@ -288,3 +288,10 @@ effects) shared by all four oscillators: one voice.
 - When a change affects how it sounds, render audio examples the owner can listen to before committing to it.
 - Keep the manual, README and site up to date with every feature.
 - Explain things in plain words; the owner is a musician, not a programmer.
+- v1.8 (the owner's: "where text overlaps in the menus"): val_fit lays out every knob value in its room (56 px, 2 clear
+  of each edge; 112 beside an empty knob; never into the knob on its left): FONT_M, then FONT_B, then FONT_XS, then a
+  short name (TYPE_SHORT, an ALGO's number, RESO, WAVETBL, LP), then letters dropped. Knob names PERSONA, ALGO, CHORD
+  PROG (68, 62, 72 px ran into their neighbours); LO-FI's DST+FOLD; the focus line falls back to bold, then the value
+  alone; popups' lines to a smaller font past 208 px. The HINT table had no CHORDS line (MIDI to BLUETOOTH showed the
+  page before's). tests/text.txt: expect overlaps 0 (app.c text_check: every page, every knob turned through its values,
+  the hints, the header and the PATCHES list against 200,000 names). app/docs/shots.txt regenerated the manual's pictures.

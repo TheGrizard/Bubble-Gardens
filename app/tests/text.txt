@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: MPL-2.0
+# (v1.8) no text overlapping on any page: every knob turned through its values, each name and value inside its own
+# room, the focus line, the hints, the header and the PATCHES list inside the screen (app.c text_check, val_fit)
+wait 2000
+tap REC
+wait 500
+expect overlaps 0

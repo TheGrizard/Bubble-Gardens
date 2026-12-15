@@ -520,7 +520,7 @@ Each effect's character: the amounts stay on EFFECTS. Every change glides, never
 | Knob | Setting | Sweeps |
 |---|---|---|
 | K1 | **CHORUS**: the kind of chorus | JUNO I (one voice a side, slow, the sides opposite: a Juno's I) → JUNO II (quicker and deeper) → ENSEMBLE (three voices a side, a slow sweep and a quick shimmer: string-machine lush) → WARBLE (one slow, deep, drifting voice: seasick) → **VHS** (mostly the wobbling copy, both sides together: a gentle tape-like pitch drift, about 10 cents, slow and wandering, with a little flutter) |
-| K2 | **LO-FI**: the kind of lo-fi, four in a row, each fading into the next (both at full between two) | **TAPE** (wow and flutter: the pitch wobbling slowly and quickly, the top softened, a little squeeze) → **DIGITAL** (fewer samples and fewer bits: crunch and aliasing) → **DISTORTION** (driven into a soft, slightly lopsided clip: warm at first, a fuzz further on, its top softened as it's pushed) → **FOLD** (the wave folded back on itself, a Buchla's or a Serge's: a round warmth at a little, glassy and ringing at a lot). The screen names it: TAPE, TAPE+DIG, DIGITAL, DIG+DIST, DISTORT, DIST+FOLD, FOLD. The distortion and the fold work on the wave's shape, not on how loud it is, so they bite the same on a quiet patch as a loud one; LO-FI on EFFECTS 1 is how much. (Since v1.7: before, this went from TAPE to DIGITAL; a patch saved before comes in with its TYPE in the first third, sounding as it did) |
+| K2 | **LO-FI**: the kind of lo-fi, four in a row, each fading into the next (both at full between two) | **TAPE** (wow and flutter: the pitch wobbling slowly and quickly, the top softened, a little squeeze) → **DIGITAL** (fewer samples and fewer bits: crunch and aliasing) → **DISTORTION** (driven into a soft, slightly lopsided clip: warm at first, a fuzz further on, its top softened as it's pushed) → **FOLD** (the wave folded back on itself, a Buchla's or a Serge's: a round warmth at a little, glassy and ringing at a lot). The screen names it: TAPE, TAPE+DIG, DIGITAL, DIG+DIST, DISTORT, DST+FOLD, FOLD. The distortion and the fold work on the wave's shape, not on how loud it is, so they bite the same on a quiet patch as a loud one; LO-FI on EFFECTS 1 is how much. (Since v1.7: before, this went from TAPE to DIGITAL; a patch saved before comes in with its TYPE in the first third, sounding as it did) |
 | K3 | **COMP**: the compressor's mode | GLUE (10 ms attack, ~350 ms release, 2:1: clean, holding it together) → SP-404 (fast and squashed hard into tape saturation, its top softened: loud, dusty, crunchy) → FOLD (into a wavefolder: metallic) |
 | K4 | **PANNING**: where the oscillators sit | SPREAD → BLEND → AS SET → MOVE |
 
@@ -736,7 +736,7 @@ Choosing a personality changes what the **next** REC deals; the patch playing st
 
 Since v1.5, FIZZ's lead is a rhythmic part on a few notes (no riff), its bass a thin BASSLINE off the kick's 1 and 3 most times; BLOOM's bass a driving BASSLINE off every beat most times, its stabs sparse and polymetric; REC deals no PROGRESSION. TEMPLE's temperament keeps it gentle (no grit, no breaks, only a glassy PM), and SWAMP's LO-FI CHORDS keep their sounds clean whatever the temperament. Each personality leans its own way: FIZZ towards DX ALGORITHMS, LOGIC, CHAOS and a lead hopping between sounds, BLOOM calmer, towards in-tune FM, TEMPLE towards VECTOR morphs, SCANNED, MODAL bowls and GRAINS clouds, SWAMP towards all of the strange ones. Turn TANGLE down (MOTION) to calm a FERAL patch, or up to push a TAME one.
 
-**ALGORITHM** (K4 on this page; new in v1.2): the four oscillators as a DX100's four FM operators, A B C D as its operators 1 2 3 4, wired in one of its eight layouts:
+**ALGORITHM** (**ALGO**, K4 on this page; new in v1.2; the knob shows its number, the line above names it in full): the four oscillators as a DX100's four FM operators, A B C D as its operators 1 2 3 4, wired in one of its eight layouts:
 
 | ALGORITHM | The wiring (an arrow: modulates) | Heard |
 |---|---|---|
@@ -810,7 +810,7 @@ Stopped, REC and choosing a personality bring the personality's tempo.
 
 | Knob | Setting | Range |
 |---|---|---|
-| K1 | **PROGRESSION**: the chords the sequencers move through | OFF, I VI III VII, I IV VI V, I VII VI VII, I I VI VII, I III VII IV, I VI, I IV, I VII |
+| K1 | **CHORD PROG**: the progression, the chords the sequencers move through | OFF, I VI III VII, I IV VI V, I VII VI VII, I I VI VII, I III VII IV, I VI, I IV, I VII |
 | K2 | **EACH CHORD**: how long each chord lasts | 1 BAR, 2 BARS, 4 BARS |
 | K3 | **ARRANGE**: sections over a cycle | OFF, 16 BARS, 32 BARS, 64 BARS |
 | K4 | **TAKE TURNS**: the two sequencers answering each other (call and response) | OFF, 1/2 BAR, 1 BAR, 2 BARS |

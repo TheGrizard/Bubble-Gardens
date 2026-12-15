@@ -398,10 +398,11 @@ static const Knob PAGES[NPAGES][4] = {
     { { "LFO", K_LFO, 6, 0 }, { "SHAPE", K_LSHAPE, 6, LO(shape) }, { "RATE", K_LRATE, 6, LO(rate) }, { "RESTART", K_LTRIG, 7, 0 } },
     { { "LINK", K_PCT, 0, PO(link) }, { "TANGLE", K_PCT, 0, PO(tangle) }, { "FLOW", K_PCT, 0, PO(flow) }, { "CHAOS", K_PCT, 0, PO(chaos) } },
     { { "MOOD", K_PCT, 0, PO(mood) }, { "ACTIVITY", K_PCT, 0, PO(activity) }, { "EVOLVE", K_PCT, 0, PO(evolve) }, { "DRIFT", K_PCT, 0, PO(drift) } },
-    { { "PERSONALITY", K_PERS, 0, PO(pers) }, { "DYNAMICS", K_PCT, 0, PO(dyn) }, { "BREAKS", K_PCT, 0, PO(brk) }, { "ALGORITHM", K_ALGO, 0, PO(algo) } },
+    { { "PERSONA", K_PERS, 0, PO(pers) }, { "DYNAMICS", K_PCT, 0, PO(dyn) }, { "BREAKS", K_PCT, 0, PO(brk) }, { "ALGO", K_ALGO, 0, PO(algo) } },   /* (v1.8: shorter
+                                                  * names, the long ones ran into their neighbours) */
     { { "STYLE", K_STYLE, 2, SO(style) }, { "SPEED", K_PCT, 2, SO(speed) }, { "BRIGHT", K_PCT, 2, SO(bright) }, { "", K_NONE, 2, 0 } },
     { { "KEY", K_KEY, 0, PO(key) }, { "SCALE", K_SCALE, 0, PO(scale) }, { "SWING", K_PCT, 0, PO(swing) }, { "TEMPO", K_TEMPO, 0, PO(tempo) } },
-    { { "PROGRESSION", K_PROG, 0, PO(prog) }, { "EACH CHORD", K_PBARS, 0, PO(prog_bars) }, { "ARRANGE", K_ARR, 0, PO(arr) }, { "TAKE TURNS", K_CR, 0, PO(cr) } },
+    { { "CHORD PROG", K_PROG, 0, PO(prog) }, { "EACH CHORD", K_PBARS, 0, PO(prog_bars) }, { "ARRANGE", K_ARR, 0, PO(arr) }, { "TAKE TURNS", K_CR, 0, PO(cr) } },
     { { "CLOCK", K_CLOCK, 2, SO(sync) }, { "NOTES OUT", K_ONOFF, 2, SO(midi_on) }, { "LISTEN", K_ONOFF, 2, SO(listen) }, { "CC IN", K_ONOFF, 2, SO(cc_in) } },
     { { "LISTEN CH", K_LCH, 2, SO(listen_ch) }, { "OUT CH", K_CH, 2, SO(out_ch) }, { "", K_NONE, 2, 0 }, { "", K_NONE, 2, 0 } },
     { { "OUTPUT", K_ROUTE, 2, SO(usb_full) }, { "", K_NONE, 2, 0 }, { "CONTROL", K_REC, 2, SO(usb_full) }, { "GAIN", K_ULVL, 2, SO(usb_lvl) } },
@@ -629,7 +630,7 @@ static void knob_text(int pg, int k, char *s)
     case K_DTYPE: text_cat(s, CHORUS_NAME[v % NUM_CHORUS]); break;
     case K_VMODE: text_cat(s, v == VM_PAIRS ? "PAIRS" : "ONE"); break;
     case K_LTYPE: {                              /* (v1.7: TAPE, DIGITAL, DISTORTION, FOLD; two together between) */
-        static const char *const LT[7] = { "TAPE", "TAPE+DIG", "DIGITAL", "DIG+DIST", "DISTORT", "DIST+FOLD", "FOLD" };
+        static const char *const LT[7] = { "TAPE", "TAPE+DIG", "DIGITAL", "DIG+DIST", "DISTORT", "DST+FOLD", "FOLD" };
         int q = (v * 12 + 50) / 100;             /* (twelfths of the knob: a name at each of the four, both a third either
                                                   * side of the middle between) */
         static const uint8_t QI[13] = { 0, 1, 1, 1, 2, 3, 3, 3, 4, 5, 5, 5, 6 };
@@ -1422,14 +1423,17 @@ static void frame_box(int x, int y, int w, int h, uint16_t c)
 }
 static void draw_popup(void)
 {
-    int wt = text_w(&FONT_S, ui.pop_t), ws = text_w(&FONT_M, ui.pop_s), w3 = ui.pop_3[0] ? text_w(&FONT_S, ui.pop_3) : 0;
+    /* (v1.8: a line too wide for the box in its font drawn in a smaller one: nothing past the box's sides) */
+    const felucca_font_t *fs = text_w(&FONT_M, ui.pop_s) <= 208 ? &FONT_M : text_w(&FONT_B, ui.pop_s) <= 208 ? &FONT_B : &FONT_XS;
+    const felucca_font_t *ft = text_w(&FONT_S, ui.pop_t) <= 208 ? &FONT_S : &FONT_XS, *f3 = text_w(&FONT_S, ui.pop_3) <= 208 ? &FONT_S : &FONT_XS;
+    int wt = text_w(ft, ui.pop_t), ws = text_w(fs, ui.pop_s), w3 = ui.pop_3[0] ? text_w(f3, ui.pop_3) : 0;
     int w = wt > ws ? wt : ws; if (w3 > w) w = w3;
     w = clamp(w + 28, 120, 236);
     int h = ui.pop_3[0] ? 78 : 58, y0 = ((panel_on_() ? PANEL_TOP : VIEW_H) - h) / 2 + 4;
     frame_box(120 - w / 2, y0, w, h, ui.pop_c);
-    cv_text(120 - wt / 2, y0 + 7, &FONT_S, ui.pop_t, ui.pop_c);
-    cv_text(120 - ws / 2, y0 + 25, &FONT_M, ui.pop_s, C_TXT);
-    if (ui.pop_3[0]) cv_text(120 - w3 / 2, y0 + 54, &FONT_S, ui.pop_3, C_SUB);
+    cv_text(120 - wt / 2, y0 + 7, ft, ui.pop_t, ui.pop_c);
+    cv_text(120 - ws / 2, y0 + (fs == &FONT_M ? 25 : 29), fs, ui.pop_s, C_TXT);
+    if (ui.pop_3[0]) cv_text(120 - w3 / 2, y0 + 54, f3, ui.pop_3, C_SUB);
 }
 static void draw_list(void)
 {
@@ -1536,6 +1540,46 @@ static void draw_levels(int y0, int octaves)       /* HOME: the four levels (HOM
     if (octaves) cv_text(6, y0 + PANEL_H - 12, &FONT_T, "OCTAVES", C_SUB);
 }
 
+/* (v1.8, the owner's: "where text overlaps in the menus") a knob's value laid out in its own room: 58 px (a knob beside
+ * an empty one: 114), the first knob's from the screen's edge; the biggest font it fits, then the bold, then the small;
+ * still too wide (a WAVETABLE, a RESONANCE), its short name, then letters dropped. draw_panel_rows and the tests'
+ * text_check use it, so what is checked is what is drawn */
+static const felucca_font_t *val_fit(int pg, int k, char *v, int *x)
+{
+    int lim = k < 3 && knob_of(pg, k + 1)->kind == K_NONE ? 112 : 56, cx = 60 * k + 30;   /* (2 px clear of each edge: never touching
+                                                  * the next knob's value) */
+    const felucca_font_t *f = text_w(&FONT_M, v) <= lim - 2 ? &FONT_M : text_w(&FONT_B, v) <= lim ? &FONT_B : &FONT_XS;
+    if (text_w(f, v) > lim) {
+        const Knob *kn = knob_of(pg, k);
+        if (kn->kind == K_TYPE) { uint8_t *p = knob_ptr(pg, k); if (p) { v[0] = 0; text_cat(v, TYPE_SHORT[*p % NUM_TYPES]); } }
+        if (kn->kind == K_ALGO) for (int i = 0; v[i]; i++) if (v[i] == ' ') { v[i] = 0; break; }   /* (its number: the line above names it
+                                                  * in full) */
+        static const char *const SHORT[][2] = { { "RESONANCE", "RESO" }, { "WAVETABLE", "WAVETBL" }, { "LOW-PASS", "LP" } };
+        for (unsigned i = 0; i < sizeof SHORT / sizeof SHORT[0]; i++) {   /* (a long word in it shortened, the rest kept) */
+            const char *w0 = SHORT[i][0];
+            for (int a = 0; v[a]; a++) {
+                int m = 0; while (w0[m] && v[a + m] == w0[m]) m++;
+                if (w0[m]) continue;
+                char t[24]; int o = 0;
+                for (int j = 0; j < a && o < 23; j++) t[o++] = v[j];
+                for (int j = 0; SHORT[i][1][j] && o < 23; j++) t[o++] = SHORT[i][1][j];
+                for (int j = a + m; v[j] && o < 23; j++) t[o++] = v[j];
+                t[o] = 0;
+                for (int j = 0; j <= o; j++) v[j] = t[j];
+                break;
+            }
+        }
+        f = text_w(&FONT_B, v) <= lim ? &FONT_B : &FONT_XS;
+        int n = 0; while (v[n]) n++;
+        while (n > 1 && text_w(f, v) > lim) v[--n] = 0;
+    }
+    int w = text_w(f, v), vx = cx - w / 2;
+    if (vx < 60 * k + 2) vx = 60 * k + 2;        /* (never into the knob on the left: a wide room runs right) */
+    if (vx + w > 238) vx = 238 - w;
+    *x = vx;
+    return f;
+}
+
 static void draw_panel_rows(int y0)
 {
     int pg = ui.page, lay = page_has_osc(pg);
@@ -1552,15 +1596,20 @@ static void draw_panel_rows(int y0)
     int focus = ui.knob_at && plat_ms() - ui.knob_at < 2500u;
     if (focus) {
         char v[24]; knob_text(pg, ui.last_knob, v);
-        int x = cv_text(6, y0 + 24, &FONT_S, knob_of(pg, ui.last_knob)->name, C_SUB);
-        cv_text(x + 10, y0 + 20, &FONT_M, v, pc);
+        const char *nm = knob_of(pg, ui.last_knob)->name;
+        /* (v1.8: the name and the value in full if they fit; else the value in bold; else the value alone) */
+        int wn = text_w(&FONT_S, nm);
+        if (6 + wn + 10 + text_w(&FONT_M, v) <= 236) { int x = cv_text(6, y0 + 24, &FONT_S, nm, C_SUB); cv_text(x + 10, y0 + 20, &FONT_M, v, pc); }
+        else if (6 + wn + 10 + text_w(&FONT_B, v) <= 236) { int x = cv_text(6, y0 + 24, &FONT_S, nm, C_SUB); cv_text(x + 10, y0 + 22, &FONT_B, v, pc); }
+        else cv_text(6, y0 + 22, text_w(&FONT_B, v) <= 230 ? &FONT_B : &FONT_S, v, pc);
     } else {
         static const char *const HINT[NPAGES] = {
             "", "SELECT CHOOSES THE OSCILLATOR", "SELECT CHOOSES THE OSCILLATOR", "ITS OWN LENGTH: POLYMETERS", "WHICH TWO IT PLAYS, AND HOW",
             "ITS OWN LENGTH: POLYMETERS", "WHICH TWO IT PLAYS, AND HOW", "EACH SEQUENCER'S MODULATION LANE", "A 303'S ACCENTS AND SLIDES", "THE ONE ENVELOPE FOR ALL FOUR",
             "THE ONE FILTER FOR ALL FOUR", "EACH NOTE OPENS THE LOW PASS", "THE OUTPUT'S EFFECTS", "EACH EFFECT'S CHARACTER, PANNING", "THE FREQUENCY SHIFTER", "CABLES, LFOS, LANES: SELECT TOO", "THE LFOS' SHAPES AND RATES",
             "TANGLE: HOW HARD THE CABLES BITE", "WHERE IT GOES", "WHAT REC DEALS", "THE SCREEN", "THE NOTES, THE TEMPO",
-            "SYNC, AND EXPECTATION REALITY HEARD", "HEARD ON ONE, OUT ON THREE", "THE RECORDING'S LEVEL", "" };
+            "CHORDS, AND THE SONG'S SHAPE", "SYNC, AND EXPECTATION REALITY HEARD", "HEARD ON ONE, OUT ON THREE", "THE RECORDING'S LEVEL", "" };
+        _Static_assert(PG_CHORDS == 22 && NPAGES == 27, "a hint for every page (v1.8: CHORDS had none, the rest a page late)");
         const char *h = pg == PG_BT ? bt_hint() : HINT[pg];
         cv_text(6, y0 + 26, &FONT_XS, h, dim(C_SUB, 0.8f));
     }
@@ -1577,10 +1626,7 @@ static void draw_panel_rows(int y0)
             } else { int tx2 = cx - text_w(&FONT_XS, nm) / 2; cv_text(tx2 < 4 ? 4 : tx2, y, &FONT_XS, nm, hot ? pc : C_SUB); }
         }
         char v[24]; knob_text(pg, k, v);
-        int room = k < 3 && knob_of(pg, k + 1)->kind == K_NONE ? 112 : 56;
-        const felucca_font_t *f = text_w(&FONT_M, v) <= room ? &FONT_M : text_w(&FONT_B, v) <= room + 2 ? &FONT_B : &FONT_XS;
-        if (text_w(f, v) > room + 2) v[9] = 0;
-        int vx = cx - text_w(f, v) / 2; if (vx < 4) vx = 4;
+        int vx; const felucca_font_t *f = val_fit(pg, k, v, &vx);
         if (knob_of(pg, k)->kind == K_BTDEV) vx = cx - 26;
         cv_text(vx, y + (f == &FONT_M ? 14 : 18), f, v, hot ? C_WHITE : C_TXT);
         if (knob_of(pg, k)->kind == K_NONE) continue;
@@ -1708,8 +1754,80 @@ void app_frame(void)
 static uint32_t mark_seed_v; static Patch mark_p;   /* (the tests': a seed noted, to see that it stays) */
 
 #ifdef PLAT_HOST
+/* (the host's only: __builtin_printf, the device never builds this) (the tests': every page's text measured as draw_panel lays it out, every knob turned through its values (on a copy of
+ * the settings, put back), each name and value against its own room, the header, the hints and the focus line against
+ * the screen's edge; each overlap printed, their count returned) */
+static int text_check(void)
+{
+    static settings_t keep; static int n; n = 0;
+    keep = set; int kp = ui.page, ks = ui.sel, kslot = ui.slot, klfo = ui.lfo;
+    for (int pg = 1; pg < NPAGES; pg++) {
+        ui.page = pg;
+        int hw = 6 + text_w(&FONT_B, PAGE_NAME[pg]) + 8 + 4 * 8;   /* (the name, then up to four page dots) */
+        if (page_has_osc(pg)) { int rw = 234 - text_w(&FONT_B, "D"); if (hw > rw - 4) { __builtin_printf("OVERLAP %s: the page name runs into the oscillator's letter\n", PAGE_NAME[pg]); n++; } }
+        else if (hw > 238) { __builtin_printf("OVERLAP %s: the page name past the edge\n", PAGE_NAME[pg]); n++; }
+        for (int k = 0; k < 4; k++) {
+            const Knob *kn = knob_of(pg, k);
+            const char *nm = kn->name;
+            int cx = 60 * k + 30, sp = -1;
+            for (int j = 0; nm[j] && j < 15; j++) if (nm[j] == ' ') { sp = j; break; }
+            if (sp > 0 && text_w(&FONT_XS, nm) > 56) {
+                char w1[16]; for (int j = 0; j < sp; j++) w1[j] = nm[j];
+                w1[sp] = 0;
+                int a1 = text_w(&FONT_XS, w1), a2 = text_w(&FONT_XS, nm + sp + 1);
+                if (a1 > 56 || a2 > 56) { __builtin_printf("OVERLAP %s K%d: the name \"%s\" (%d, %d px over two lines; 58 fit)\n", PAGE_NAME[pg], k + 1, nm, a1, a2); n++; }
+            } else {
+                int w = text_w(&FONT_XS, nm), x0 = cx - w / 2; if (x0 < 4) x0 = 4;
+                if ((k < 3 && x0 + w > 60 * k + 58 && knob_of(pg, k + 1)->kind != K_NONE) || x0 + w > 238 || (k > 0 && x0 < 60 * k + 2)) {
+                    __builtin_printf("OVERLAP %s K%d: the name \"%s\" (%d px; 58 fit)\n", PAGE_NAME[pg], k + 1, nm, w); n++; }
+            }
+            if (kn->kind == K_NONE || kn->kind >= K_BT || kn->kind == K_REC) continue;
+            int room = k < 3 && knob_of(pg, k + 1)->kind == K_NONE ? 112 : 56, worst = 0, slots = kn->where == 5 ? NCAB + NLFO + 2 : 1;
+            char wv[24] = "", fv[24] = "";
+            int fworst = 0;
+            for (int sl = 0; sl < slots; sl++) {
+                set = keep; ui.page = pg; ui.sel = 0; ui.lfo = 0; ui.slot = sl;
+                for (int g = 0; g < 400; g++) knob_turn(k, -1);
+                for (int g = 0; g < 400; g++) {
+                    char v[24]; knob_text(pg, k, v);
+                    int x0; const felucca_font_t *ft = val_fit(pg, k, v, &x0);
+                    int w = text_w(ft, v), over = x0 + w - (60 * k + (room > 56 ? 118 : 58));
+                    if (k > 0 && 60 * k + 2 - x0 > over) over = 60 * k + 2 - x0;
+                    if (x0 + w > 238 && x0 + w - 238 > over) over = x0 + w - 238;
+                    if (over > worst) { worst = over; { int j = 0; do wv[j] = v[j]; while (v[j++]); } }
+                    knob_text(pg, k, v);                 /* (the focus line: at least the value alone fits) */
+                    int fw = 6 + text_w(&FONT_B, v);
+                    if (fw - 236 > fworst) { fworst = fw - 236; { int j = 0; do fv[j] = v[j]; while (v[j++]); } }
+                    knob_turn(k, 1);
+                }
+            }
+            if (worst > 0) { __builtin_printf("OVERLAP %s K%d %s: the value \"%s\" %d px past its room\n", PAGE_NAME[pg], k + 1, nm, wv, worst); n++; }
+            if (fworst > 0) { __builtin_printf("OVERLAP %s K%d %s: turned, \"%s %s\" %d px past the edge\n", PAGE_NAME[pg], k + 1, nm, nm, fv, fworst); n++; }
+        }
+    }
+    set = keep; ui.page = kp; ui.sel = ks; ui.slot = kslot; ui.lfo = klfo; ui.knob_at = 0;
+    {   int worst = 0; uint32_t ws = 0;          /* (the header: every patch name, with its *, clear of the beat's box) */
+        for (uint32_t sd = 0; sd < 200000u; sd++) { char t[40]; patch_name(sd * 2654435761u, t); text_cat(t, "*"); int w = text_w(&FONT_B, t); if (w > worst) { worst = w; ws = sd * 2654435761u; } }
+        if (4 + worst > BEAT_X - 4) { char t[40]; patch_name(ws, t); __builtin_printf("OVERLAP the header: the name \"%s*\" %d px, into the beat's box\n", t, worst); n++; }
+    }
+    {   int worst = 0; uint32_t ws = 0;          /* (the PATCHES list: "99  NAME" inside its box) */
+        for (uint32_t sd = 0; sd < 200000u; sd++) { char t[40] = "99  ", nm[32]; patch_name(sd * 2654435761u, nm); text_cat(t, nm); int w = text_w(&FONT_S, t); if (w > worst) { worst = w; ws = sd * 2654435761u; } }
+        if (16 + worst > 228) { char t[40]; patch_name(ws, t); __builtin_printf("OVERLAP the PATCHES list: \"99  %s\" %d px, past its box\n", t, worst); n++; }
+    }
+    return n;
+}
+
 int app_expect(const char *what, int *got)
 {
+    if (!strcmp(what, "overlaps")) { *got = text_check(); return 1; }
+    if (!strncmp(what, "tw", 2) && strchr(what, ':')) {   /* (tw:TEXT the small font's width, twb: the bold's, twm: the
+                                                  * medium's, tws: the S; _ for a space) */
+        char t[40]; int i = 0; const char *q = strchr(what, ':') + 1;
+        for (; q[i] && i < 39; i++) t[i] = q[i] == '_' ? ' ' : q[i];
+        t[i] = 0;
+        const felucca_font_t *ft = what[2] == 'b' ? &FONT_B : what[2] == 'm' ? &FONT_M : what[2] == 's' ? &FONT_S : &FONT_XS;
+        *got = text_w(ft, t); return 1;
+    }
     if (!strcmp(what, "page")) *got = ui.page;
     else if (!strcmp(what, "sel")) *got = ui.sel;
     else if (!strcmp(what, "slot")) *got = ui.slot;
