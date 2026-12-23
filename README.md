@@ -40,10 +40,10 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   even stopped). A filter envelope wired
   to the low-pass, opened further by higher and harder notes (KEY).
 - **Personalities.** FIZZ (since v1.9, after Autechre and Richard Devine: bright, grainy and detailed, every sound its own
-  filter, a metallic lead hopping onto small struck details, a bass line, and a churning bed that never falls silent), BLOOM (dark techno:
-  a driving bassline under sparse polymetric dub-techno stabs or plucked lines), TEMPLE (slow, ambient, meditative drones on
-  FALL, the home chord's notes) and SWAMP (fresh lo-fi 7th chords on KEYS with a simple plucked melody, and now and then its
-  experimental side: slow bowed and breathy tones against fast broken glitches), each balanced against pink
+  filter, a metallic lead hopping onto small struck details, a bass line, and a churning bed that never falls silent), BLOOM (peak-time hypnotic
+  techno: a rolling bassline under stabs on lengths against the bar, the filter swept over bars), TEMPLE (modern ambient
+  drone after Tim Hecker and Oneohtrix Point Never: saturated swelling drones under glassy arpeggios) and SWAMP (lo-fi hip
+  hop and Burial: e-piano 7th chords, a sub, a sliding voice, record crackle, worn tape, swung), each balanced against pink
   noise, with a gentle automatic tilt.
 - **The macros, as on its siblings.** MOOD (12 o'clock as set, darker or brighter either way, the notes blurring
   longer), ACTIVITY, EVOLVE (the sequences rewriting themselves, the balance shifting in sections) and DRIFT (After

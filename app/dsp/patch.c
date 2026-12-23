@@ -1161,71 +1161,263 @@ static void temple_calm(Patch *p, int all)
 }
 
 
-/* FIZZ remade (v1.9 draft, the owner's references: Autechre and Richard Devine). Measured against them the old FIZZ had
- * no top (0.2 % above 3 kHz, theirs 7-30 %), was notes in silence (over half its moments near silent, theirs ~2 %), clean
- * tones (their noise and grain several times more), few edges, and loops too regular. So: VOICES EACH (every sound its own
- * filter and envelope), the top left open (AIR), four roles: a LEAD of detailed, metallic or digital tone; DETAIL, small
- * struck, grained or whistling sounds an octave up that the lead's notes hop onto; a BASS line an octave down; a BED
- * held open under everything (HOLD), slowly churning, so it never falls silent. ENTROPY on all four for grain; the
- * sequencers on odd lengths, cut up and mutating; wider, each note placed */
-int patch_fizz2 = 1;                     /* (on: the new FIZZ; the renderer's FIZZ2=0 the old, for comparing) */
-static void fizz2(Patch *p, uint32_t seed)
+/* ------------------------------------------------------------------ v1.9: the personalities remade (the owner's)
+ * FIZZ after his references (Autechre, Richard Devine), measured: it had no top, was mostly silence between notes,
+ * clean tones, loops too regular. BLOOM peak-time hypnotic techno; TEMPLE a facelift toward Tim Hecker and Oneohtrix
+ * Point Never, modern ambient drone; SWAMP lo-fi hip hop and Burial. Every one: VOICES EACH (each oscillator its own
+ * envelope and filter, never blurring into one), four fixed roles, a BED held open (HOLD) so it never falls silent,
+ * grain where it belongs. Each in parts, so REC's partial rolls deal only theirs: 1 the instrument (the sounds, the
+ * envelope and filter), 2 the sequencers, 4 the LFOs and lanes, 8 the effects. Rolls before v1.9 (saved patches) are
+ * untouched: these only deal */
+static void lfo(Patch *p, int i, int shape, int rate, int to, int depth);
+int patch_new = 15;                       /* (the personalities remade, a bit each: the renderer's NEW=0 the old, for comparing) */
+static int is_new(const Patch *p) { return (patch_new >> (p->pers % NUM_PERS)) & 1; }
+
+static void src_set(Patch *p, int s, Rng *z, const uint8_t *types, const uint8_t *w, int n, int sh_lo, int sh_hi, int ent_lo, int ent_hi, int lv_lo, int lv_hi, int oct, int glide)
 {
-    Rng z; rng_seed(&z, seed ^ 0xF1220u);
-    p->algo = 0; p->vmode = VM_EACH;
+    int t = types[pick(z, w, n)];
+    set_src(&p->s[s], t, rr(z, sh_lo, sh_hi), rr(z, ent_lo, ent_hi), rr(z, lv_lo, lv_hi), oct, glide);
+    p->s[s].ratio = 0; p->s[s].sflags = 0; p->s[s].var = (uint8_t)rng_int(z, 4);
+    if (t == T_BITS) p->s[s].var |= 1;           /* (a crushed saw, never the chiptune square: twee) */
+}
+
+static void new_voice(Patch *p, Rng *z, int vca, int dec_lo, int dec_hi, int lp_lo, int lp_hi, int rs_lo, int rs_hi, int sq_lo, int sq_hi, int fd_lo, int fd_hi, int air)
+{
+    p->algo = 0; p->vmode = VM_EACH; p->vca = (uint8_t)vca; p->hp = 0;
+    p->decay = (uint8_t)rr(z, dec_lo, dec_hi); p->lp = (uint8_t)rr(z, lp_lo, lp_hi); p->reso = (uint8_t)rr(z, rs_lo, rs_hi);
+    p->squelch = (uint8_t)rr(z, sq_lo, sq_hi); p->fdecay = (uint8_t)rr(z, fd_lo, fd_hi);
+    if (air) p->s[0].sflags |= SX_AIR;
+}
+
+static void roles(Patch *p, int a0, int a1, int b0, int b1) { p->q[0].to[0] = (uint8_t)a0; p->q[0].to[1] = (uint8_t)a1; p->q[1].to[0] = (uint8_t)b0; p->q[1].to[1] = (uint8_t)b1; }
+static void lanes_off(Patch *p) { for (int q = 0; q < NSEQ; q++) { p->q[q].lane_to = 0; p->q[q].lane_amt = 0; } }
+static void lfos_off(Patch *p) { for (int i = 0; i < NLFO; i++) { p->l[i].depth = 0; p->ltrig[i] = 0; } }
+
+/* FIZZ: a LEAD of detailed metallic or digital tone whose notes hop onto the DETAIL (small struck, grained or whistling
+ * sounds an octave up), a BASS line an octave down, and a BED held open underneath, churning */
+static void new_fizz(Patch *p, Rng *z, int what)
+{
     SeqP *a = &p->q[0], *b = &p->q[1];
-    a->to[0] = 0; a->to[1] = 1; b->to[0] = 2; b->to[1] = 3;
-    {   static const uint8_t LT[7] = { T_FM, T_CZ, T_BITS, T_LOGIC, T_SYNC, T_TERRAIN, T_WAVE }, LW[7] = { 4, 3, 2, 2, 2, 2, 1 };
-        int t = LT[pick(&z, LW, 7)];
-        set_src(&p->s[0], t, rr(&z, 30, 80), rr(&z, 30, 65), rr(&z, 74, 82), rng_chance(&z, 0.4f) ? 0 : 1, 0);
-        p->s[0].var = (uint8_t)(t == T_FM ? (rng_chance(&z, 0.5f) ? 5 : 6) : t == T_CZ ? 1 : t == T_BITS ? (1 | rng_int(&z, 4)) : rng_int(&z, 4));
+    roles(p, 0, 1, 2, 3);
+    if (what & 1) {
+        static const uint8_t LT[7] = { T_FM, T_CZ, T_BITS, T_LOGIC, T_SYNC, T_TERRAIN, T_WAVE }, LW[7] = { 4, 3, 2, 2, 2, 2, 1 };
+        src_set(p, 0, z, LT, LW, 7, 30, 80, 30, 65, 74, 82, rng_chance(z, 0.4f) ? 0 : 1, 0);
+        if (p->s[0].type == T_FM) p->s[0].var = (uint8_t)(rng_chance(z, 0.5f) ? 5 : 6); else if (p->s[0].type == T_CZ) p->s[0].var = 1;
+        static const uint8_t DT[6] = { T_MODAL, T_PING, T_GRAINS, T_NOISE, T_BITS, T_LOGIC }, DW[6] = { 3, 2, 3, 3, 3, 3 };
+        src_set(p, 1, z, DT, DW, 6, 25, 75, 30, 75, 60, 72, 1, 0);
+        if (p->s[1].type == T_NOISE) p->s[1].shape = (uint8_t)(rng_chance(z, 0.5f) ? rr(z, 5, 30) : rr(z, 70, 95));
+        if (p->s[1].type == T_MODAL) p->s[1].var = (uint8_t)(rng_chance(z, 0.5f) ? 1 : 2);
+        static const uint8_t BT[5] = { T_FM, T_CZ, T_REESE, T_SYNC, T_ANALOG }, BW[5] = { 4, 2, 2, 1, 1 };
+        src_set(p, 2, z, BT, BW, 5, 25, 65, 10, 35, 64, 72, -1, rng_chance(z, 0.3f) ? rr(z, 3, 8) : 0);
+        if (p->s[2].type == T_FM) p->s[2].var = (uint8_t)(rng_chance(z, 0.5f) ? 0 : 3); else p->s[2].var = 0;
+        static const uint8_t ET[7] = { T_GRAINS, T_CHAOS, T_TERRAIN, T_SCANNED, T_NOISE, T_BOWED, T_WAVE }, EW[7] = { 3, 3, 3, 2, 2, 2, 1 };
+        src_set(p, 3, z, ET, EW, 7, 20, 70, 40, 75, 26, 36, rng_chance(z, 0.5f) ? 0 : 1, 30);
+        for (int s = 0; s < NSRC; s++) p->s[s].pan = (uint8_t)rr(z, 25, 75);
+        p->s[3].sflags = SX_HOLD;
+        new_voice(p, z, rng_chance(z, 0.6f) ? V_ENV : V_GATE, 25, 55, 78, 96, 10, 35, 25, 50, 10, 30, 1);
+        p->attack = (uint8_t)rr(z, 0, 2); p->fattack = 0; p->keytrk = (uint8_t)rr(z, 50, 75);
     }
-    {   static const uint8_t DT[6] = { T_MODAL, T_PING, T_GRAINS, T_NOISE, T_BITS, T_LOGIC }, DW[6] = { 3, 2, 3, 3, 3, 3 };
-        int t = DT[pick(&z, DW, 6)];
-        set_src(&p->s[1], t, t == T_NOISE ? (rng_chance(&z, 0.5f) ? rr(&z, 5, 30) : rr(&z, 70, 95)) : rr(&z, 25, 75), rr(&z, 30, 75), rr(&z, 60, 72), 1, 0);
-        p->s[1].var = (uint8_t)(t == T_MODAL ? (rng_chance(&z, 0.5f) ? 1 : 2) : t == T_BITS ? (1 | rng_int(&z, 4)) : rng_int(&z, 4));
+    if (what & 2) {
+        static const uint8_t AG[6] = { G_GLITCH, G_MUTANT, G_PHASE, G_EUCLID, G_TURING, G_RATCHET }, AW[6] = { 3, 3, 2, 2, 2, 1 };
+        static const uint8_t OL[7] = { 12, 16, 10, 14, 9, 11, 16 };   /* (a loop to hear, a little against the bar) */
+        a->gen = AG[pick(z, AW, 6)]; a->len = OL[rng_int(z, 7)]; a->rate = (uint8_t)(rng_chance(z, 0.85f) ? R_16 : R_8T);
+        a->density = (uint8_t)rr(z, 40, 60); a->range = (uint8_t)(RANGE_OCT | (rng_chance(z, 0.5f) ? 1 : 2)); a->root = 0;
+        a->accent = (uint8_t)rr(z, 20, 40); a->slide = (uint8_t)rr(z, 0, 8);
+        a->voicing = (uint8_t)(rng_chance(z, 0.5f) ? VO_RANDOM : VO_CYCLE);
+        static const uint8_t BG2[4] = { G_EUCLID, G_TURING, G_MARKOV, G_PHASE }, BW2[4] = { 4, 2, 2, 1 };
+        b->gen = BG2[pick(z, BW2, 4)]; b->len = (uint8_t)poly_len(z, a->len < 8 ? 16 : a->len); b->rate = (uint8_t)(rng_chance(z, 0.5f) ? R_8 : R_16);
+        b->density = (uint8_t)rr(z, 20, 35); b->range = (uint8_t)(RANGE_OCT | 1); b->root = 0; b->voicing = VO_UNISON;
+        b->accent = (uint8_t)rr(z, 10, 25); b->slide = (uint8_t)rr(z, 0, 15);
     }
-    {   static const uint8_t BT[5] = { T_FM, T_CZ, T_REESE, T_SYNC, T_ANALOG }, BW[5] = { 4, 2, 2, 1, 1 };
-        int t = BT[pick(&z, BW, 5)];
-        set_src(&p->s[2], t, rr(&z, 25, 65), rr(&z, 10, 35), rr(&z, 64, 72), -1, rng_chance(&z, 0.3f) ? rr(&z, 3, 8) : 0);
-        p->s[2].var = (uint8_t)(t == T_FM ? (rng_chance(&z, 0.5f) ? 0 : 3) : 0);
+    if (what & 4) {   /* (the lead's timbre thrown each step; the bed churning slowly, its grain breathing; the detail moving) */
+        lfos_off(p); lanes_off(p);
+        a->lane_to = (uint8_t)(rng_chance(z, 0.5f) ? DST_ENT + 0 : 0 * NKINDS + K_SHAPE); a->lane_amt = (uint8_t)rr(z, 30, 60);
+        lfo(p, 0, LS_RANDOM, rng_chance(z, 0.6f) ? 6 : 5, 0 * NKINDS + K_SHAPE, rr(z, 20, 40));
+        lfo(p, 1, LS_SMOOTH, rr(z, 10, 12), 3 * NKINDS + K_SHAPE, rr(z, 30, 60));
+        lfo(p, 2, LS_SMOOTH, rr(z, 10, 12), DST_ENT + 3, rr(z, 25, 50));
+        lfo(p, 3, LS_RANDOM, 6, DST_ENT + 1, rr(z, 15, 35));
+        lfo(p, 4, LS_SINE, rr(z, 1, 2), DST_PAN + 3, rr(z, 30, 60));
+        lfo(p, 5, LS_RANDOM, rr(z, 5, 6), 1 * NKINDS + K_SHAPE, rr(z, 15, 35));
     }
-    {   static const uint8_t ET[7] = { T_GRAINS, T_CHAOS, T_TERRAIN, T_SCANNED, T_NOISE, T_BOWED, T_WAVE }, EW[7] = { 3, 3, 3, 2, 2, 2, 1 };
-        int t = ET[pick(&z, EW, 7)];
-        set_src(&p->s[3], t, rr(&z, 20, 70), rr(&z, 40, 75), rr(&z, 26, 36), rng_chance(&z, 0.5f) ? 0 : 1, 30);
-        p->s[3].var = (uint8_t)rng_int(&z, 4);
+    if (what & 8) {
+        p->panning = (uint8_t)rr(z, 55, 80);
+        if (rng_chance(z, 0.4f)) { p->lofitype = (uint8_t)rr(z, 28, 40); p->lofi = (uint8_t)rr(z, 15, 40); }   /* (a digital crush's grain) */
     }
-    for (int k = 0; k < NSRC; k++) { p->s[k].ratio = 0; p->s[k].sflags = 0; p->s[k].pan = (uint8_t)rr(&z, 25, 75); }
-    p->s[3].sflags = SX_HOLD; p->s[0].sflags |= SX_AIR;
-    /* the voice */
-    p->vca = (uint8_t)(rng_chance(&z, 0.6f) ? V_ENV : V_GATE); p->attack = (uint8_t)rr(&z, 0, 2); p->decay = (uint8_t)rr(&z, 25, 55);
-    p->lp = (uint8_t)rr(&z, 78, 96); p->reso = (uint8_t)rr(&z, 10, 35); p->squelch = (uint8_t)rr(&z, 25, 50);
-    p->fattack = 0; p->fdecay = (uint8_t)rr(&z, 10, 30); p->keytrk = (uint8_t)rr(&z, 50, 75); p->hp = 0;
-    p->panning = (uint8_t)rr(&z, 55, 80);   /* (WIDTH yours: capped at 45 below, not 20) */
-    if (rng_chance(&z, 0.4f)) { p->lofitype = (uint8_t)rr(&z, 28, 40); p->lofi = (uint8_t)rr(&z, 15, 40); }   /* (a digital crush's grain) */
-    /* the sequencers: the lead cut up and mutating on an odd length, hopping between the lead and the detail; the bass
-     * sparse against it */
-    static const uint8_t AG[6] = { G_GLITCH, G_MUTANT, G_PHASE, G_EUCLID, G_TURING, G_RATCHET }, AW[6] = { 3, 3, 2, 2, 2, 1 };
-    static const uint8_t OL[7] = { 12, 16, 10, 14, 9, 11, 16 };   /* (a loop to hear, a little against the bar) */
-    a->gen = AG[pick(&z, AW, 6)]; a->len = OL[rng_int(&z, 7)]; a->rate = (uint8_t)(rng_chance(&z, 0.85f) ? R_16 : R_8T);
-    a->density = (uint8_t)rr(&z, 40, 60); a->range = (uint8_t)(RANGE_OCT | (rng_chance(&z, 0.5f) ? 1 : 2)); a->root = 0;
-    a->accent = (uint8_t)rr(&z, 20, 40); a->slide = (uint8_t)rr(&z, 0, 8);
-    a->voicing = (uint8_t)(rng_chance(&z, 0.5f) ? VO_RANDOM : VO_CYCLE);
-    a->lane_to = (uint8_t)(rng_chance(&z, 0.5f) ? DST_ENT + 0 : 0 * NKINDS + K_SHAPE); a->lane_amt = (uint8_t)rr(&z, 30, 60);
-    static const uint8_t BG2[4] = { G_EUCLID, G_TURING, G_MARKOV, G_PHASE }, BW2[4] = { 4, 2, 2, 1 };
-    b->gen = BG2[pick(&z, BW2, 4)]; b->len = (uint8_t)poly_len(&z, a->len < 8 ? 16 : a->len); b->rate = (uint8_t)(rng_chance(&z, 0.5f) ? R_8 : R_16);
-    b->density = (uint8_t)rr(&z, 20, 35); b->range = (uint8_t)(RANGE_OCT | 1); b->root = 0; b->voicing = VO_UNISON;
-    b->accent = (uint8_t)rr(&z, 10, 25); b->slide = (uint8_t)rr(&z, 0, 15);
-    /* the LFOs: the lead's timbre thrown each step; the bed churning slowly, its grain breathing; the detail moving */
-    LfoP *l = p->l;
-    l[0].shape = LS_RANDOM; l[0].rate = (uint8_t)(rng_chance(&z, 0.6f) ? 6 : 5); l[0].to = (uint8_t)(0 * NKINDS + K_SHAPE); l[0].depth = (uint8_t)rr(&z, 20, 40);
-    l[1].shape = LS_SMOOTH; l[1].rate = (uint8_t)rr(&z, 10, 12); l[1].to = (uint8_t)(3 * NKINDS + K_SHAPE); l[1].depth = (uint8_t)rr(&z, 30, 60);
-    l[2].shape = LS_SMOOTH; l[2].rate = (uint8_t)rr(&z, 10, 12); l[2].to = (uint8_t)(DST_ENT + 3); l[2].depth = (uint8_t)rr(&z, 25, 50);
-    l[3].shape = LS_RANDOM; l[3].rate = 6; l[3].to = (uint8_t)(DST_ENT + 1); l[3].depth = (uint8_t)rr(&z, 15, 35);
-    l[4].shape = LS_SINE; l[4].rate = (uint8_t)rr(&z, 1, 2); l[4].to = (uint8_t)(DST_PAN + 3); l[4].depth = (uint8_t)rr(&z, 30, 60);
-    l[5].shape = LS_RANDOM; l[5].rate = (uint8_t)rr(&z, 5, 6); l[5].to = (uint8_t)(1 * NKINDS + K_SHAPE); l[5].depth = (uint8_t)rr(&z, 15, 35);
-    for (int i = 0; i < NLFO; i++) p->ltrig[i] = 0;
-    clean_cables(p);
+}
+
+/* BLOOM: peak-time hypnotic techno. A rolling BASS off the kick, the STABS on a length against the bar (a fifth, or
+ * the sound alone), their filter snapping, slowly swept; a BED of dark hiss or air held under it all */
+static void new_bloom(Patch *p, Rng *z, int what)
+{
+    SeqP *a = &p->q[0], *b = &p->q[1];
+    roles(p, 0, 3, 1, 2);
+    if (what & 1) {
+        static const uint8_t BT[4] = { T_FM, T_REESE, T_ANALOG, T_SUB }, BW[4] = { 4, 3, 2, 1 };
+        src_set(p, 0, z, BT, BW, 4, 15, 50, 0, 20, 76, 84, -1, 0);
+        if (p->s[0].type == T_FM) p->s[0].var = 0; else if (p->s[0].type == T_ANALOG) p->s[0].shape = (uint8_t)rr(z, 0, 20);
+        static const uint8_t ST[5] = { T_REESE, T_KEYS, T_WAVE, T_FM, T_ANALOG }, SW[5] = { 3, 2, 2, 2, 1 };
+        src_set(p, 1, z, ST, SW, 5, 15, 45, 0, 25, 62, 72, 0, 0);
+        if (p->s[1].type == T_FM) p->s[1].var = (uint8_t)(rng_chance(z, 0.5f) ? 3 : 5);
+        if (p->s[1].type == T_ANALOG) p->s[1].shape = (uint8_t)rr(z, 50, 70);
+        p->s[2] = p->s[1]; p->s[2].level = (uint8_t)(p->s[1].level - 6);   /* (its partner: a fifth up, a little under it) */
+        if (rng_chance(z, 0.25f)) { set_src(&p->s[2], T_FM, rr(z, 30, 60), rr(z, 10, 30), rr(z, 52, 60), 1, 0); p->s[2].var = 5; p->s[2].ratio = 0; }   /* (or a metal ping over it) */
+        static const uint8_t ET[4] = { T_NOISE, T_WAVE, T_BOWED, T_GRAINS }, EW[4] = { 4, 2, 1, 2 };
+        src_set(p, 3, z, ET, EW, 4, 10, 40, 20, 50, 22, 32, rng_chance(z, 0.5f) ? 0 : 1, 40);
+        p->s[3].sflags = SX_HOLD;
+        p->s[0].pan = 50; p->s[1].pan = (uint8_t)rr(z, 35, 50); p->s[2].pan = (uint8_t)rr(z, 50, 65); p->s[3].pan = 50;
+        new_voice(p, z, V_GATE, 25, 45, 50, 70, 15, 45, 30, 60, 8, 25, 1);
+        p->attack = 0; p->fattack = 0; p->keytrk = (uint8_t)rr(z, 60, 80);
+    }
+    if (what & 2) {
+        a->gen = G_BASS; a->len = (uint8_t)(rng_chance(z, 0.65f) ? 16 : 32); a->rate = R_16; a->density = (uint8_t)rr(z, 80, 96);
+        a->range = (uint8_t)(RANGE_OCT | 1); a->root = 0; a->voicing = VO_UNISON; a->accent = (uint8_t)rr(z, 15, 35); a->slide = (uint8_t)rr(z, 0, 10);
+        static const uint8_t SG[4] = { G_EUCLID, G_PHASE, G_MARKOV, G_RIFF }, SGW[4] = { 4, 2, 2, 1 };
+        static const uint8_t SL[6] = { 3, 5, 6, 7, 12, 10 };   /* (hypnotic: a length against the bar's 16) */
+        b->gen = SG[pick(z, SGW, 4)]; b->len = SL[rng_int(z, 6)];
+        { int x = rng_int(z, 100); b->rate = (uint8_t)(x < 45 ? R_16 : x < 80 ? R_8 : R_8D); }
+        b->density = (uint8_t)rr(z, 18, 34); b->range = (uint8_t)(RANGE_OCT | 1); b->root = (uint8_t)(rng_chance(z, 0.6f) ? 0 : rr(z, 2, 4));
+        if (rng_chance(z, 0.6f)) { b->voicing = VO_HARMONY; b->interval = 4; } else b->voicing = VO_UNISON;
+        b->accent = (uint8_t)rr(z, 15, 35); b->slide = 0;
+        p->swing = (uint8_t)rr(z, 0, 12);
+    }
+    if (what & 4) {   /* (the filter swept over bars, each stab brighter or darker, the stabs' colour and the bed breathing) */
+        lfos_off(p); lanes_off(p);
+        b->lane_to = (uint8_t)DST_LP; b->lane_amt = (uint8_t)rr(z, 20, 40);
+        lfo(p, 0, LS_SINE, rng_chance(z, 0.5f) ? 20 : 0, DST_LP, rr(z, 20, 40));
+        lfo(p, 1, LS_SMOOTH, rr(z, 1, 2), 1 * NKINDS + K_SHAPE, rr(z, 20, 40));
+        lfo(p, 2, LS_SMOOTH, rr(z, 10, 11), DST_LEVEL + 3, rr(z, 20, 40));
+        lfo(p, 3, LS_SMOOTH, rr(z, 0, 1), 0 * NKINDS + K_SHAPE, rr(z, 15, 30));
+        lfo(p, 4, LS_RANDOM, 5, DST_PAN + 1, rr(z, 15, 35));
+        lfo(p, 5, LS_SINE, 21, DST_RESO, rr(z, 10, 25));
+    }
+    if (what & 8) {
+        p->drive = (uint8_t)rr(z, 0, 25); p->drvtype = (uint8_t)(rng_chance(z, 0.5f) ? CH_JUNO1 : CH_JUNO2);
+        if (rng_chance(z, 0.4f)) { p->lofitype = (uint8_t)rr(z, 67, 80); p->lofi = (uint8_t)rr(z, 10, 25); } else p->lofi = 0;   /* (driven, now and then) */
+        p->cmptype = CM_GLUE; p->comp = (uint8_t)rr(z, 40, 60); p->panning = (uint8_t)rr(z, 30, 50);
+    }
+}
+
+/* TEMPLE: modern ambient drone (Tim Hecker, Oneohtrix Point Never). Two DRONES held open on a slow line of chord tones,
+ * swelling and saturating; over them an ARP or glints (OPN's loops), and a TEXTURE of hiss or grains, all held */
+static void new_temple(Patch *p, Rng *z, int what)
+{
+    SeqP *a = &p->q[0], *b = &p->q[1];
+    roles(p, 0, 1, 2, 3);
+    if (what & 1) {
+        static const uint8_t DT[5] = { T_BOWED, T_WAVE, T_SCANNED, T_REESE, T_VOICE }, DW[5] = { 3, 2, 2, 1, 1 };
+        src_set(p, 0, z, DT, DW, 5, 20, 70, 30, 65, 60, 72, rng_chance(z, 0.5f) ? -1 : 0, rr(z, 30, 60));
+        static const uint8_t D2[5] = { T_GRAINS, T_VOICE, T_WAVE, T_BOWED, T_CHAOS }, D2W[5] = { 3, 2, 2, 1, 1 };
+        src_set(p, 1, z, D2, D2W, 5, 20, 60, 20, 60, 48, 60, rng_chance(z, 0.6f) ? 0 : 1, rr(z, 30, 60));
+        if (p->s[1].type == T_CHAOS) p->s[1].shape = (uint8_t)rr(z, 10, 35);
+        static const uint8_t AT[5] = { T_WAVE, T_ANALOG, T_MODAL, T_FM, T_PING }, AW[5] = { 2, 2, 2, 1, 1 };
+        src_set(p, 2, z, AT, AW, 5, 20, 70, 0, 30, 50, 62, rng_chance(z, 0.7f) ? 1 : 0, 0);
+        if (p->s[2].type == T_MODAL) p->s[2].var = 1; else if (p->s[2].type == T_FM) p->s[2].var = 2;
+        static const uint8_t TT[3] = { T_NOISE, T_GRAINS, T_CHAOS }, TW[3] = { 3, 2, 1 };
+        src_set(p, 3, z, TT, TW, 3, 5, 30, 40, 80, 30, 40, 1, 40);
+        p->s[0].sflags = SX_HOLD; p->s[1].sflags = SX_HOLD; p->s[3].sflags = SX_HOLD;
+        for (int s = 0; s < NSRC; s++) p->s[s].pan = (uint8_t)rr(z, 25, 75);
+        new_voice(p, z, V_ENV, 45, 75, 45, 70, 10, 30, 10, 30, 30, 60, 1);
+        p->attack = (uint8_t)rr(z, 0, 10); p->fattack = (uint8_t)rr(z, 0, 20); p->keytrk = (uint8_t)rr(z, 40, 60);
+    }
+    if (what & 2) {
+        static const uint8_t DG[3] = { G_FALL, G_DRUNK, G_MELODY }, DGW[3] = { 3, 2, 1 };
+        a->gen = DG[pick(z, DGW, 3)]; a->rate = (uint8_t)(rng_chance(z, 0.5f) ? R_1B : R_2B); a->len = (uint8_t)rr(z, 4, 8);
+        a->density = (uint8_t)rr(z, 60, 90); a->range = (uint8_t)(RANGE_OCT | 1); a->root = 0;
+        a->voicing = VO_HARMONY; a->interval = (uint8_t)(rng_chance(z, 0.5f) ? 2 : 4);   /* (the two drones a third or a fifth apart) */
+        a->accent = 0; a->slide = 0;
+        int sparse = rng_chance(z, 0.3f);         /* (three rolls in ten no arp: glints, Hecker's) */
+        static const uint8_t BG2[3] = { G_ARP, G_TURING, G_MUTANT }, BW2[3] = { 4, 2, 1 };
+        static const uint8_t BL[4] = { 8, 12, 16, 16 };
+        b->gen = BG2[pick(z, BW2, 3)]; b->len = BL[rng_int(z, 4)];
+        b->rate = (uint8_t)(sparse ? R_8D : rng_chance(z, 0.5f) ? R_8 : R_16);
+        b->density = (uint8_t)(sparse ? rr(z, 15, 25) : rr(z, 40, 75)); b->range = (uint8_t)(RANGE_OCT | 2); b->root = 0;
+        b->voicing = VO_UNISON; b->accent = (uint8_t)rr(z, 0, 20); b->slide = 0;
+        p->swing = 0;
+    }
+    if (what & 4) {   /* (the drones swelling and saturating over many seconds, the filter breathing, the arp drifting across) */
+        lfos_off(p); lanes_off(p);
+        lfo(p, 0, LS_SMOOTH, 10, DST_LEVEL + 0, rr(z, 35, 60));
+        lfo(p, 1, LS_SMOOTH, 11, DST_ENT + 0, rr(z, 25, 50));
+        lfo(p, 2, LS_SMOOTH, 10, DST_LEVEL + 1, rr(z, 40, 65));
+        lfo(p, 3, LS_SINE, 20, DST_LP, rr(z, 15, 30));
+        lfo(p, 4, LS_SMOOTH, 11, DST_ENT + 3, rr(z, 30, 50));
+        lfo(p, 5, LS_SINE, 12, DST_PAN + 2, rr(z, 30, 50));
+    }
+    if (what & 8) {
+        p->drvtype = CH_ENSEMBLE; p->drive = (uint8_t)rr(z, 25, 50);
+        if (rng_chance(z, 0.6f)) { p->lofitype = (uint8_t)rr(z, 67, 85); p->lofi = (uint8_t)rr(z, 25, 50); }   /* (Hecker's saturation) */
+        else { p->lofitype = (uint8_t)rr(z, 0, 10); p->lofi = (uint8_t)rr(z, 30, 55); }   /* (or worn tape) */
+        if (rng_chance(z, 0.5f)) { p->cmptype = CM_SP404; p->comp = (uint8_t)rr(z, 40, 65); } else { p->cmptype = CM_GLUE; p->comp = (uint8_t)rr(z, 25, 45); }
+        if (rng_chance(z, 0.25f)) { p->shift = (uint8_t)rr(z, 52, 58); p->shmix = (uint8_t)rr(z, 10, 25); } else p->shmix = 0;   /* (a shimmer) */
+        p->panning = (uint8_t)rr(z, 40, 70); p->brk = 0;
+    }
+}
+
+/* SWAMP: lo-fi hip hop and Burial. 7th CHORDS on an e-piano (or, a roll in three, Burial's ghostly pad drifting) with
+ * a SUB on their roots; a VOICE singing a few notes (or a pluck), sliding; the crackle and rain of an old record held
+ * under it; worn tape, swung */
+static void new_swamp(Patch *p, Rng *z, int what)
+{
+    SeqP *a = &p->q[0], *b = &p->q[1];
+    roles(p, 0, 1, 2, 3);
+    int ghost = ((p->seed * 2654435761u) >> 28) % 3u == 0;   /* (Burial's: the pad and the ghost voice; the same for each part's roll) */
+    if (what & 1) {
+        if (ghost) { static const uint8_t GT[2] = { T_WAVE, T_BOWED }, GW[2] = { 1, 1 }; src_set(p, 0, z, GT, GW, 2, 15, 45, 0, 20, 58, 68, 0, 20); }
+        else { static const uint8_t KT[2] = { T_KEYS, T_WAVE }, KW[2] = { 3, 1 }; src_set(p, 0, z, KT, KW, 2, 20, 50, 0, 15, 60, 70, 0, 0); }
+        static const uint8_t ST[1] = { T_SUB }, SW[1] = { 1 };
+        src_set(p, 1, z, ST, SW, 1, 50, 90, 0, 0, 62, 72, -1, 0);
+        static const uint8_t VT[5] = { T_VOICE, T_PING, T_KEYS, T_WAVE, T_BOWED }, VW[5] = { 4, 2, 1, 1, 1 };
+        src_set(p, 2, z, VT, VW, 5, 20, 60, 0, 20, 56, 66, rng_chance(z, ghost ? 0.7f : 0.4f) ? 1 : 0, 0);
+        if (p->s[2].type == T_VOICE) p->s[2].glide = (uint8_t)rr(z, 5, 15);
+        static const uint8_t NT[1] = { T_NOISE }, NW[1] = { 1 };
+        src_set(p, 3, z, NT, NW, 1, 0, 20, 50, 80, 18, 28, 1, 0);   /* (hiss: the record's crackle, the rain) */
+        p->s[3].sflags = SX_HOLD;
+        p->s[0].pan = (uint8_t)rr(z, 40, 60); p->s[1].pan = 50; p->s[2].pan = (uint8_t)rr(z, 30, 70); p->s[3].pan = 50;
+        new_voice(p, z, V_GATE, 40, 65, 64, 82, 5, 20, 5, 20, 30, 55, 0);
+        p->attack = (uint8_t)rr(z, 2, 10); p->fattack = (uint8_t)rr(z, 5, 15); p->keytrk = (uint8_t)rr(z, 40, 60);
+    }
+    if (what & 2) {
+        if (ghost) { a->gen = G_FALL; a->rate = R_2B; a->len = (uint8_t)rr(z, 4, 6); a->density = (uint8_t)rr(z, 70, 90); }
+        else { a->gen = G_CHORDS; a->rate = R_1B; a->len = (uint8_t)(rng_chance(z, 0.5f) ? 4 : 8); a->density = (uint8_t)rr(z, 70, 95); }
+        a->range = (uint8_t)(RANGE_OCT | 1); a->root = 0; a->voicing = VO_UNISON; a->accent = 0; a->slide = 0;
+        static const uint8_t MG[3] = { G_MELODY, G_MARKOV, G_DRUNK }, MW[3] = { 3, 2, 1 };
+        b->gen = MG[pick(z, MW, 3)]; b->len = (uint8_t)(rng_chance(z, 0.5f) ? 8 : 16);
+        b->rate = (uint8_t)(ghost ? R_16 : R_8); b->density = (uint8_t)(ghost ? rr(z, 20, 35) : rr(z, 25, 45));
+        b->range = (uint8_t)(RANGE_OCT | 1); b->root = (uint8_t)rr(z, 0, 4); b->voicing = VO_UNISON; b->accent = (uint8_t)rr(z, 5, 20); b->slide = (uint8_t)(ghost ? rr(z, 10, 30) : 0);
+        p->swing = (uint8_t)rr(z, 55, 70);
+    }
+    if (what & 4) {   /* (the voice's vowel moving, the crackle swelling, the filter and the tape drifting) */
+        lfos_off(p); lanes_off(p);
+        lfo(p, 0, LS_SMOOTH, 12, DST_PAN + 2, rr(z, 25, 45));
+        lfo(p, 1, LS_SMOOTH, 11, DST_LP, rr(z, 10, 20));
+        lfo(p, 2, LS_SMOOTH, 10, DST_LEVEL + 3, rr(z, 20, 40));
+        lfo(p, 3, LS_RANDOM, 5, 2 * NKINDS + K_SHAPE, rr(z, 15, 30));
+        lfo(p, 4, LS_SMOOTH, 11, DST_ENT + 3, rr(z, 20, 40));
+        lfo(p, 5, LS_SINE, 13, DST_PAN + 0, rr(z, 10, 20));
+    }
+    if (what & 8) {
+        p->drvtype = (uint8_t)(rng_chance(z, 0.5f) ? CH_VHS : CH_WARBLE); p->drive = (uint8_t)rr(z, 25, 50);   /* (the tape's wow) */
+        p->lofitype = (uint8_t)rr(z, 0, 15); p->lofi = (uint8_t)rr(z, 25, 45);
+        if (rng_chance(z, 0.6f)) { p->cmptype = CM_SP404; p->comp = (uint8_t)rr(z, 40, 65); } else { p->cmptype = CM_GLUE; p->comp = (uint8_t)rr(z, 30, 50); }
+        p->panning = (uint8_t)rr(z, 30, 50); p->shmix = 0; p->brk = 0;
+    }
+}
+
+/* the parts dealt (what: 1 the instrument, 2 the sequencers, 4 the LFOs, 8 the effects) on a seed of their own */
+static void new_part(Patch *p, uint32_t seed, int what)
+{
+    if (!is_new(p)) return;
+    for (int k = 0; k < 4; k++) {
+        if (!(what >> k & 1)) continue;
+        Rng z; rng_seed(&z, seed ^ 0xF1220u ^ ((uint32_t)k * 0x9E3779B1u));
+        switch (p->pers) {
+        case PERS_FIZZ: new_fizz(p, &z, 1 << k); break;
+        case PERS_BLOOM: new_bloom(p, &z, 1 << k); break;
+        case PERS_TEMPLE: new_temple(p, &z, 1 << k); break;
+        default: new_swamp(p, &z, 1 << k); break;
+        }
+    }
+    if (what & 1) clean_cables(p);
 }
 
 void patch_roll(Patch *p, uint32_t seed, int all)
@@ -1240,7 +1432,7 @@ void patch_roll(Patch *p, uint32_t seed, int all)
     if (p->pers == PERS_SWAMP) { int dy = rng_chance(&r, 0.5f), bass = rng_chance(&r, 0.3f); dy = swamp_lofi_dice(seed, dy); swamp_seqs(p, &r, dy, bass); swamp_instrument(p, &r, dy, bass); }
     if (p->pers == PERS_BLOOM) { int st = rng_chance(&r, 0.6f); bloom_seqs(p, &r, st); bloom_instrument(p, &r, st); }
     if (p->pers == PERS_FIZZ) { fizz_seqs(p, &r); fizz_instrument(p, &r); }
-    {   int wmax = p->pers == PERS_FIZZ && patch_fizz2 ? 45 : 20;   /* (v1.9: the new FIZZ wider, as its references) */
+    {   int wmax = p->pers == PERS_FIZZ && is_new(p) ? 45 : 20;   /* (v1.9: the new FIZZ wider, as its references) */
         if ((p->pers == PERS_FIZZ || p->pers == PERS_BLOOM) && p->width > wmax) p->width = (uint8_t)wmax; }   /* (WIDTH, otherwise yours through a
                                                   * roll: FIZZ and BLOOM never wider than 20, near mono, the owner's) */
     {   /* DYNAMICS (its own dice: nothing else dealt moves) */
@@ -1260,7 +1452,7 @@ void patch_roll(Patch *p, uint32_t seed, int all)
     }
     if (p->pers == PERS_TEMPLE) temple_calm(p, 1);
     if (p->pers == PERS_FIZZ) fizz_define(p, 3);
-    if (p->pers == PERS_FIZZ && patch_fizz2) fizz2(p, seed);
+    new_part(p, seed, 15);                        /* (v1.9: the personalities remade) */
     deal_prog(p, seed); deal_form(p, seed);
 }
 
@@ -1275,6 +1467,7 @@ void patch_roll_fx(Patch *p, uint32_t seed)
     if (q.pers == PERS_FIZZ && q.lofitype < 50) q.lofi = 0;   /* (FIZZ: a distortion or fold, or nothing) */
     p->drive = q.drive; p->drvtype = q.drvtype; p->lofi = q.lofi; p->lofitype = q.lofitype;
     p->comp = q.comp; p->cmptype = q.cmptype; p->panning = q.panning;
+    new_part(p, seed ^ 0xEFFu, 8);
 }
 
 /* ENV held + REC (the owner's): the ENVELOPE, FILTER and FILTER ENV pages dealt anew, as this personality's rolls deal
@@ -1300,6 +1493,7 @@ void patch_roll_lfos(Patch *p, uint32_t seed)
     if (p->pers == PERS_TEMPLE) temple_calm(p, 0);
     if (p->pers == PERS_FIZZ) fizz_define(p, 0);
     if (p->pers == PERS_SWAMP && swamp_dyads(p) == 2) swamp_fresh(p, 0);
+    new_part(p, seed ^ 0x1F05u, 4);
 }
 
 /* EDIT held + REC (the owner's): the oscillators kept, what they are, their octaves, ratios, levels and pans (the
@@ -1310,7 +1504,7 @@ void patch_roll_timbres(Patch *p, uint32_t seed)
 {
     Rng r; rng_seed(&r, seed ^ 0x7B12u);
     const Prof *pf = prof_of(p);
-    int clean = p->pers == PERS_FIZZ || p->pers == PERS_BLOOM;
+    int clean = (p->pers == PERS_FIZZ || p->pers == PERS_BLOOM) && !is_new(p);
     for (int s = 0; s < NSRC; s++) {
         SrcP *q = &p->s[s];
         int sh = (int)q->shape + (rng_chance(&r, 0.5f) ? 1 : -1) * rr(&r, 18, 40);
@@ -1430,6 +1624,7 @@ void patch_roll_patterns(Patch *p, uint32_t seed)
         for (int i = 0; i < NSEQ; i++) { p->q[i].to[0] = to[i][0]; p->q[i].to[1] = to[i][1]; }
         if (p->pers == PERS_BLOOM) bloom_seqs(p, &r, st); else { fizz_seqs(p, &r); fizz_define(p, 2); }
     }
+    new_part(p, seed ^ 0x5EEDu, 2);
     deal_prog(p, seed ^ 0x5EEDu); deal_form(p, seed ^ 0x5EEDu);   /* (new sequencers: a new progression under them, a new form) */
 
 }
@@ -1460,6 +1655,7 @@ void patch_roll_instrument(Patch *p, uint32_t seed)
     }
     if (p->pers == PERS_TEMPLE) temple_calm(p, 1);
     if (p->pers == PERS_FIZZ) fizz_define(p, 1);
+    new_part(p, seed ^ 0x1257u, 1);
 }
 
 void patch_roll_cables(Patch *p, uint32_t seed)
@@ -1471,6 +1667,7 @@ void patch_roll_cables(Patch *p, uint32_t seed)
     if (p->pers == PERS_TEMPLE) temple_calm(p, 0);
     if (p->pers == PERS_FIZZ) fizz_define(p, 0);
     if (p->pers == PERS_SWAMP && swamp_dyads(p) == 2) swamp_fresh(p, 0);
+    new_part(p, seed ^ 0xCAB1Eu, 4);
 }
 
 void patch_type_changed(Patch *p, int src) { p->s[src].var = (uint8_t)((p->seed >> (src * 3)) & 7u); }

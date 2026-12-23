@@ -159,7 +159,7 @@ extern const uint8_t ALGO_MODS[NUM_ALGOS][NSRC];   /* each oscillator's modulato
 int algo_is_mod(int algo, int s);                  /* s modulates another (so isn't heard: its LEVEL its depth) */
 int algo_root(int algo, int s);                    /* the carrier at the end of s's chain (s itself, a carrier) */
 extern const uint8_t PERS_TEMPO[NUM_PERS];
-extern int patch_fizz2;                  /* (v1.9 draft: FIZZ remade, for the demos) */
+extern int patch_new;                    /* (v1.9: the personalities remade, a bit each: 15 all) */
 
 typedef struct {
     uint8_t type, shape, ent, var;       /* EDIT: TYPE, SHAPE, ENTROPY (v1.7, in DRIVE's byte: its cycle warped, its wave
