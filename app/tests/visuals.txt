@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: MPL-2.0
+# VISUALS' STYLE: MATRIX, PATCH, VENN, SIERPINSKI (v1.9: the last two in their own byte, STYLE left on MATRIX for an
+# older firmware); each drawn; kept through a reboot
+wait 6000
+tap GLO
+tap GLO
+tap GLO
+wait 200
+expect page 20
+expect style 0
+turn K1 2
+wait 200
+expect style 2
+expect vis 1
+tap HOME
+wait 2000
+shot venn.png
+tap GLO
+tap GLO
+tap GLO
+wait 200
+turn K1 1
+wait 200
+expect style 3
+expect vis 2
+turn K1 5
+wait 200
+expect style 3
+tap HOME
+wait 2000
+shot sierpinski.png
+tap PLAY
+wait 9500
+reboot
+wait 3500
+expect style 3
+expect vis 2
+tap GLO
+tap GLO
+tap GLO
+wait 200
+turn K1 -1
+wait 200
+expect style 2
+turn K1 -1
+wait 200
+expect style 1
+expect vis 0
+turn K1 -1
+wait 200
+expect style 0
+expect vis 0

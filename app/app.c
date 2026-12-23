@@ -40,7 +40,8 @@ typedef struct {
                                           * three); the screen's palette and STYLE */
     uint8_t usb_full, usb_lvl, bright, bt_on;   /* USB AUDIO's CONTROL (bit 0: FIXED) and OUTPUT (bit 1: CLEAN), GAIN;
                                           * VISUALS' BRIGHT; BT MIDI (bits 0-1: OFF, FIND ME, HOST; bit 2 CLOCK THRU) */
-    uint8_t speed, spare0, spare1, spare2;   /* VISUALS' SPEED */
+    uint8_t speed, vis, spare1, spare2;  /* VISUALS' SPEED; vis (v1.9, in a spare byte): 1 VENN, 2 SIERPINSKI, with STYLE
+                                          * left on MATRIX (so an older firmware, going back, shows its MATRIX and keeps the settings) */
     Patch cur;
     Patch saved[NSAVED];
 } settings_t;
@@ -557,6 +558,9 @@ static int oscs_pos(const uint8_t *to)
     return 0;
 }
 
+/* STYLE: MATRIX, PATCH, VENN, SIERPINSKI (the last two in their own byte: see settings_t.vis) */
+static int style_val(void) { return set.vis == 1 || set.vis == 2 ? 1 + set.vis : set.style ? 1 : 0; }
+
 static void knob_text(int pg, int k, char *s)
 {
     const Knob *kn = knob_of(pg, k); uint8_t *pp = knob_ptr(pg, k); uint8_t v = pp ? *pp : 0;
@@ -565,7 +569,7 @@ static void knob_text(int pg, int k, char *s)
     case K_NONE: break;
     case K_REC: text_cat(s, v & 1 ? "FIXED" : "MASTER"); break;
     case K_ROUTE: text_cat(s, v >> 1 & 1 ? "CLEAN" : "MIX"); break;
-    case K_STYLE: text_cat(s, v ? "PATCH" : "MATRIX"); break;
+    case K_STYLE: { static const char *const SN[4] = { "MATRIX", "PATCH", "VENN", "SIERPINSKI" }; text_cat(s, SN[style_val() & 3]); break; }
     case K_TYPE: text_cat(s, TYPE_NAME[v % NUM_TYPES]); break;
     case K_RATIO: text_cat(s, RATIO_NAME[v % NUM_RATIOS]); break;
     case K_OCT: { int o = (int8_t)v; if (o > 0) text_cat(s, "+"); int_text(o, s + strlen_(s)); break; }
@@ -654,7 +658,7 @@ static float knob_frac(int pg, int k)
     case K_NONE: return 0.0f;
     case K_REC: return (float)(v & 1);
     case K_ROUTE: return (float)(v >> 1 & 1);
-    case K_STYLE: return (float)v;
+    case K_STYLE: return (float)style_val() / 3.0f;
     case K_TYPE: return (float)v / (NUM_TYPES - 1);
     case K_RATIO: return (float)v / (NUM_RATIOS - 1);
     case K_OCT: return ((float)(int8_t)v + 3.0f) / 5.0f;
@@ -967,9 +971,10 @@ static void knob_turn(int k, int d)
     int v = kn->kind == K_OCT ? (int8_t)*p : kn->kind == K_REC ? *p & 1 : kn->kind == K_ROUTE ? *p >> 1 & 1 : kn->kind == K_CLOCK && CLK_THRU ? NSYNC
           : kn->kind == K_OSCS ? oscs_pos(p) : kn->kind == K_RATE ? ord_pos(RATE_ORD, NUM_RATES, *p)
           : kn->kind == K_LRATE ? ord_pos(LRATE_ORD, NUM_LRATES, *p)
-          : kn->kind == K_RANGE && kn->off == QO(range) ? range_pos(*p, SCALES[set.cur.scale % NUM_SCALES].n) : *p, lo = 0, hi = 100, step = 2, wrap = 0;
+          : kn->kind == K_RANGE && kn->off == QO(range) ? range_pos(*p, SCALES[set.cur.scale % NUM_SCALES].n) : kn->kind == K_STYLE ? style_val() : *p, lo = 0, hi = 100, step = 2, wrap = 0;
     switch (kn->kind) {
-    case K_REC: case K_ROUTE: case K_STYLE: hi = 1; step = 1; break;
+    case K_REC: case K_ROUTE: hi = 1; step = 1; break;
+    case K_STYLE: hi = 3; step = 1; break;
     case K_ULVL: step = 5; break;
     case K_TYPE: hi = NUM_TYPES - 1; step = 1; wrap = 1; break;
     case K_RATIO: hi = NUM_RATIOS - 1; step = 1; break;
@@ -1019,6 +1024,7 @@ static void knob_turn(int k, int d)
     else if (kn->kind == K_RATE) *p = RATE_ORD[v];
     else if (kn->kind == K_LRATE) *p = LRATE_ORD[v];
     else if (kn->kind == K_RANGE && kn->off == QO(range)) *p = (uint8_t)(RANGE_OCT | RANGE_H[v]);
+    else if (kn->kind == K_STYLE) { set.style = (uint8_t)(v == 1); set.vis = (uint8_t)(v >= 2 ? v - 1 : 0); }
     else if (kn->kind == K_CLOCK) { set.sync = (uint8_t)(v == NSYNC ? SYNC_IN : v); set.bt_on = (uint8_t)((set.bt_on & 3u) | (v == NSYNC ? 4u : 0u)); }
     else *p = (uint8_t)v;
     if (kn->kind == K_TYPE) patch_type_changed(&set.cur, ui.sel);
@@ -1264,8 +1270,12 @@ static uint16_t dim(uint16_t c, float k)
     return (uint16_t)(((uint32_t)((float)r * k) << 11) | ((uint32_t)((float)g * k) << 5) | (uint32_t)((float)b * k));
 }
 
+static void venn_deal(void); static void sierp_deal(void);
+static void venn_step(float dt, float sp); static void sierp_step(float dt, float sp);
+static float vn_p[NSRC];
 static void vis_deal(void)
 {
+    venn_deal(); sierp_deal();
     for (int y = 0; y < VG; y++)
         for (int x = 0; x < VG; x++) {
             VCell *c = &vg[y][x];
@@ -1276,8 +1286,11 @@ static void vis_deal(void)
         }
 }
 
+static void sierp_note(const UiNote *u);
 static void vis_note(const UiNote *u)
 {
+    if (set.vis == 1) vn_p[u->src % NSRC] = fm_minf(1.0f, vn_p[u->src % NSRC] + 0.4f + 0.6f * (float)u->vel / 127.0f);
+    if (set.vis == 2) sierp_note(u);
     VCell *c = &vg[jr() % VG][jr() % VG];
     c->osc = u->src % NSRC;
     c->split[jr() % 4u] = 0.6f + 0.4f * (float)u->vel / 127.0f;   /* a quarter split: the fractal */
@@ -1291,6 +1304,7 @@ static void vis_step(float dt)
     if (head - ui.uiq_tail > UI_Q) ui.uiq_tail = head - UI_Q;
     while (ui.uiq_tail != head) { UiNote u = eng.uiq[ui.uiq_tail % UI_Q]; ui.uiq_tail++; if (set.playing) vis_note(&u); }
     float sp = 0.2f + (float)set.speed * 0.02f;  /* SPEED: how fast it all mutates */
+    venn_step(dt, sp); sierp_step(dt, sp);
     float fall = fm_expf(-dt * (1.2f + 0.6f * sp));
     for (int y = 0; y < VG; y++)
         for (int x = 0; x < VG; x++) {
@@ -1414,6 +1428,169 @@ static void draw_patch(int bx, int by, int bw, int bh)
     }
 }
 
+/* ------------------------------------------------------------------ STYLE VENN and SIERPINSKI (v1.9, the owner's)
+ * VENN: a fan of eight translucent circles round the middle, two for each oscillator in its colour, the two rings of
+ * them turning against each other; each swells with its oscillator's sound and is pushed out by its notes, so they
+ * overlap, part and blend (where they cross their colours add, brighter). SIERPINSKI: the triangle of triangles, its
+ * recursion going deeper as the music gets busier and louder and shallower as it calms, turning slowly and breathing;
+ * each note lights a path down into it in its oscillator's colour. Both follow SPEED and BRIGHT, and REC deals them anew */
+static float vn_rot, vn_ph[8], sp_rot, sp_depth = 2.0f, sp_glow[364]; static uint8_t sp_col[364];
+
+/* (a colour's channels spread apart in a word, its green in the top half, so one addition adds all three, and each
+ * overflow saturates its own channel: a pixel's colour plus another's in a dozen operations) */
+static uint32_t spread565(uint16_t col, float a)
+{
+    uint32_t r = (uint32_t)((float)((col >> 11) & 31u) * a), g = (uint32_t)((float)((col >> 5) & 63u) * a), b = (uint32_t)((float)(col & 31u) * a);
+    return r << 11 | b | g << 21;
+}
+static inline uint32_t add565(uint32_t c, uint32_t add)
+{
+    uint32_t s = ((c & 0xF81Fu) | (c & 0x07E0u) << 16) + add;
+    uint32_t mrb = s & (1u << 16 | 1u << 5), mg = s & 1u << 27;   /* (the three channels' overflow bits) */
+    s |= (mrb - (mrb >> 5)) | (mg - (mg >> 6));
+    return (s & 0xF81Fu) | (s >> 16 & 0x07E0u);
+}
+
+/* a disc added to the canvas (each pixel's colour plus the disc's, clipped: overlaps blend brighter), row by row */
+static void disc_add(int cx, int cy, float r, uint16_t col, float a)
+{
+    if (r < 1.0f || a <= 0.0f) return;
+    int y0 = cy - (int)r, y1 = cy + (int)r;
+    if (y0 + cv_oy < cv_y0) y0 = cv_y0 - cv_oy;
+    if (y1 + cv_oy >= cv_y1) y1 = cv_y1 - cv_oy - 1;
+    const uint32_t add = spread565(col, a);
+    if (!add) return;
+    const float r2 = r * r;
+    for (int y = y0; y <= y1; y++) {
+        float dy = (float)(y - cy), h2 = r2 - dy * dy;
+        if (h2 <= 0.0f) continue;
+        int hw = (int)fm_sqrtf(h2), xa = cx - hw, xb = cx + hw;
+        if (xa < 0) xa = 0;
+        if (xb >= (int)cv_w) xb = (int)cv_w - 1;
+        uint16_t *row = cv_px + (uint32_t)(y + cv_oy) * cv_w;
+        for (int x = xa; x <= xb; x++) row[x] = swap16(add565(swap16(row[x]), add));
+    }
+}
+
+static void venn_deal(void) { vn_rot = jf(); for (int k = 0; k < 8; k++) vn_ph[k] = jf(); for (int s = 0; s < NSRC; s++) vn_p[s] = 0; }
+
+static void venn_step(float dt, float sp)
+{
+    vn_rot += dt * 0.025f * sp;
+    if (vn_rot >= 1.0f) vn_rot -= 1.0f;
+    for (int k = 0; k < 8; k++) { vn_ph[k] += dt * (0.05f + 0.013f * (float)k) * sp; if (vn_ph[k] >= 1.0f) vn_ph[k] -= 1.0f; }
+    for (int s = 0; s < NSRC; s++) vn_p[s] *= fm_expf(-dt * 2.2f);
+}
+
+static void draw_venn(int bx, int by, int bw, int bh)
+{
+    float br = 0.35f + 0.65f * (float)set.bright * 0.01f;
+    int cx = bx + bw / 2, cy = by + bh / 2;
+    float m = (float)(bw < bh ? bw : bh) * 0.5f;
+    for (int k = 0; k < 8; k++) {
+        int s = k % NSRC, outer = k >= NSRC;
+        float lv = clamp01(eng.meter[s] * 1.4f), en = eng.env_s[s], pu = vn_p[s];
+        int heard = set.cur.s[s].level != 0;
+        /* (the inner ring turning one way, the outer the other; each circle wandering a little round its place) */
+        float a = (float)(k % NSRC) / (float)NSRC + (outer ? 0.125f - vn_rot : vn_rot) + 0.03f * sine_c(vn_ph[k]);
+        float d = m * (0.28f + 0.08f * en + 0.14f * pu + 0.05f * sine_c(vn_ph[k] * 2.0f + 0.25f));   /* (one ring, a rosette: the
+                                                  * two sets passing through each other as they turn) */
+        float r = m * (0.38f + 0.1f * lv + 0.06f * pu);   /* (each reaching past the middle: all of them meeting there) */
+        int x = cx + (int)(d * sine_c(a + 0.25f)), y = cy + (int)(d * sine_c(a));
+        float al = br * (heard ? 0.2f + 0.3f * lv + 0.25f * pu : 0.07f);
+        if (!outer) disc_add(x, y, r, OSC_C[s], al);   /* (the four filled, blending; the other four their echoes in line) */
+        shape(x, y, r, 0.0f, 0.0f, dim(OSC_C[s], br * (heard ? 0.35f + 0.5f * lv : 0.15f)));   /* (its edge, drawn) */
+    }
+}
+
+static void sierp_deal(void) { sp_rot = jf(); for (int i = 0; i < 364; i++) { sp_glow[i] = 0; sp_col[i] = (uint8_t)(jr() % NSRC); } }
+
+static void sierp_note(const UiNote *u)
+{
+    int lvl = (int)sp_depth; if (lvl > 5) lvl = 5;
+    int i = 0;                                   /* (a path down the tree: node i's children 3i+1 .. 3i+3) */
+    float v = 0.5f + 0.5f * (float)u->vel / 127.0f;
+    for (int l = 0; l <= lvl; l++) {
+        sp_glow[i] = fm_maxf(sp_glow[i], v * (l == lvl ? 1.0f : 0.5f)); sp_col[i] = u->src % NSRC;
+        int c = 3 * i + 1 + (int)(jr() % 3u); if (c >= 364) break; i = c;
+    }
+}
+
+static void sierp_step(float dt, float sp)
+{
+    float act = 0.0f; for (int s = 0; s < NSRC; s++) act += eng.meter[s];
+    float want = 2.3f + clampf(act * 2.0f, 0.0f, 3.6f);   /* (deeper as it gets busier and louder) */
+    sp_depth += (want - sp_depth) * clamp01(dt * 0.9f);
+    sp_rot += dt * 0.012f * sp; if (sp_rot >= 1.0f) sp_rot -= 1.0f;
+    float f = fm_expf(-dt * 2.0f);
+    for (int i = 0; i < 364; i++) sp_glow[i] *= f;
+}
+
+static void tri_lines(int x0, int y0, int x1, int y1, int x2, int y2, uint16_t c)
+{
+    int lo = y0 < y1 ? y0 : y1, hi = y0 > y1 ? y0 : y1; lo = lo < y2 ? lo : y2; hi = hi > y2 ? hi : y2;
+    if (hi + cv_oy < cv_y0 || lo + cv_oy >= cv_y1) return;   /* (outside this band: nothing) */
+    cv_line(x0, y0, x1, y1, c); cv_line(x1, y1, x2, y2, c); cv_line(x2, y2, x0, y0, c);
+}
+
+/* a triangle added to the canvas (as disc_add: overlaps blend brighter), row by row */
+static void tri_add(float x0, float y0, float x1, float y1, float x2, float y2, uint16_t col, float a)
+{
+    const uint32_t add = spread565(col, a);
+    if (!add) return;
+    int ya = (int)fm_minf(y0, fm_minf(y1, y2)), yb = (int)fm_maxf(y0, fm_maxf(y1, y2));
+    if (ya + cv_oy < cv_y0) ya = cv_y0 - cv_oy;
+    if (yb + cv_oy >= cv_y1) yb = cv_y1 - cv_oy - 1;
+    const float ex[3][4] = { { x0, y0, x1, y1 }, { x1, y1, x2, y2 }, { x2, y2, x0, y0 } };
+    for (int y = ya; y <= yb; y++) {
+        float fy = (float)y + 0.5f, xl = 1e9f, xr = -1e9f;
+        for (int k = 0; k < 3; k++) {            /* (where the row crosses each edge) */
+            float ay = ex[k][1], by = ex[k][3];
+            if ((fy < ay) == (fy < by)) continue;
+            float x = ex[k][0] + (fy - ay) * (ex[k][2] - ex[k][0]) / (by - ay);
+            xl = fm_minf(xl, x); xr = fm_maxf(xr, x);
+        }
+        int xa = (int)(xl + 0.5f), xb = (int)(xr - 0.5f);
+        if (xa < 0) xa = 0;
+        if (xb >= (int)cv_w) xb = (int)cv_w - 1;
+        uint16_t *row = cv_px + (uint32_t)(y + cv_oy) * cv_w;
+        for (int x = xa; x <= xb; x++) row[x] = swap16(add565(swap16(row[x]), add));
+    }
+}
+
+/* a node: its middle triangle (the hole) drawn, then its three corners' nodes, down to the depth; a lit node filled */
+static void sierp_node(int i, int l, float ax, float ay, float bx_, float by_, float cx, float cy, float br, int top)
+{
+    float lo = fm_minf(ay, fm_minf(by_, cy)), hi = fm_maxf(ay, fm_maxf(by_, cy));
+    if (hi + (float)cv_oy < (float)cv_y0 - 1.0f || lo + (float)cv_oy >= (float)cv_y1 + 1.0f) return;   /* (the whole branch outside the band) */
+    float g = i < 364 ? sp_glow[i] : 0.0f;
+    int s = i < 364 ? sp_col[i] : 0;
+    if (g > 0.04f) tri_add(ax, ay, bx_, by_, cx, cy, OSC_C[s], br * 0.45f * g);
+    if (l >= top) return;
+    float frac = clamp01(sp_depth - (float)l - 1.0f + 1.0f);   /* (its hole fading in as the depth reaches it) */
+    if (l + 1 > (int)sp_depth) frac = sp_depth - (float)(int)sp_depth;
+    float abx = (ax + bx_) * 0.5f, aby = (ay + by_) * 0.5f, bcx = (bx_ + cx) * 0.5f, bcy = (by_ + cy) * 0.5f, cax = (cx + ax) * 0.5f, cay = (cy + ay) * 0.5f;
+    float k = br * frac * (0.45f + 0.4f * clamp01(eng.env_s[s]) / (1.0f + 0.2f * (float)l) + 0.6f * g);
+    tri_lines((int)abx, (int)aby, (int)bcx, (int)bcy, (int)cax, (int)cay, dim(OSC_C[s], fm_minf(k, 1.0f)));
+    sierp_node(3 * i + 1, l + 1, ax, ay, abx, aby, cax, cay, br, top);
+    sierp_node(3 * i + 2, l + 1, abx, aby, bx_, by_, bcx, bcy, br, top);
+    sierp_node(3 * i + 3, l + 1, cax, cay, bcx, bcy, cx, cy, br, top);
+}
+
+static void draw_sierp(int bx, int by, int bw, int bh)
+{
+    float br = 0.35f + 0.65f * (float)set.bright * 0.01f;
+    float act = 0.0f; for (int s = 0; s < NSRC; s++) act += eng.env_s[s];
+    float cx = (float)(bx + bw / 2), cy = (float)(by + bh / 2) + (float)bh * 0.06f;
+    float R = (float)(bw < bh ? bw : bh) * (0.5f + 0.03f * clamp01(act * 0.5f));   /* (breathing with the sound) */
+    float a0 = -0.25f + 0.04f * sine_c(sp_rot);   /* (turning slowly, a little either way of upright) */
+    float x[3], y[3];
+    for (int k = 0; k < 3; k++) { float a = a0 + (float)k / 3.0f; x[k] = cx + R * sine_c(a + 0.25f); y[k] = cy + R * sine_c(a); }
+    int top = (int)sp_depth + 1; if (top > 6) top = 6;
+    tri_lines((int)x[0], (int)y[0], (int)x[1], (int)y[1], (int)x[2], (int)y[2], dim(OSC_C[3], br * 0.7f));   /* (the outline) */
+    sierp_node(0, 0, x[0], y[0], x[1], y[1], x[2], y[2], br, top);
+}
+
 /* ------------------------------------------------------------------ the panel, the header, the popups */
 static int panel_on_(void) { return ui.page != PG_HOME || plat_ms() < ui.panel_until; }
 static void frame_box(int x, int y, int w, int h, uint16_t c)
@@ -1462,6 +1639,8 @@ static void draw_view(void)
         cv_oy = -top; cv_y0 = 0; cv_y1 = h;
         if (top < vh) {
             if (set.style || ui.page == PG_MATRIX) draw_patch(4, 4, 232, vh - 8);
+            else if (set.vis == 1) draw_venn(0, 0, 240, vh);
+            else if (set.vis == 2) draw_sierp(0, 0, 240, vh);
             else draw_matrix(0, 0, 240, vh);
         }
         if (!set.playing) { int w = text_w(&FONT_M, "STOPPED"); int yy = vh / 2 - 12; cv_rect(120 - w / 2 - 6, yy - 3, w + 12, 28, C_BLACK); cv_text(120 - w / 2, yy, &FONT_M, "STOPPED", C_SUB); }
@@ -1886,7 +2065,8 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "lane1amt")) *got = set.cur.q[1].lane_amt;
     else if (!strcmp(what, "pers")) *got = set.cur.pers;
     else if (!strcmp(what, "clean")) *got = eng.clean;
-    else if (!strcmp(what, "style")) *got = set.style;
+    else if (!strcmp(what, "style")) *got = style_val();
+    else if (!strcmp(what, "vis")) *got = set.vis;
     else if (!strcmp(what, "sync")) *got = set.sync;
     else if (!strcmp(what, "thru")) *got = CLK_THRU;
     else if (!strcmp(what, "bt_on")) *got = (int)BT_MODE;

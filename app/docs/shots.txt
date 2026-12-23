@@ -125,7 +125,21 @@ shot home_patch.png
 tap GLO
 tap GLO
 tap GLO
-turn K1 -1
+turn K1 1
+tap HOME
+wait 3000
+shot home_venn.png
+tap GLO
+tap GLO
+tap GLO
+turn K1 1
+tap HOME
+wait 3000
+shot home_sierpinski.png
+tap GLO
+tap GLO
+tap GLO
+turn K1 -3
 tap HOME
 wait 1500
 tap PLAY
