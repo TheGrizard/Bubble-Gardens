@@ -75,10 +75,10 @@ expect page 19
 tap GLO
 wait 200
 expect page 20
-turn K1 1
+turn K1 -2
 wait 300
 shot patchview.png
-turn K1 -1
+turn K1 2
 tap GLO
 wait 200
 expect page 21

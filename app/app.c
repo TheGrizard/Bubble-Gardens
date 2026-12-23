@@ -40,7 +40,8 @@ typedef struct {
                                           * three); the screen's palette and STYLE */
     uint8_t usb_full, usb_lvl, bright, bt_on;   /* USB AUDIO's CONTROL (bit 0: FIXED) and OUTPUT (bit 1: CLEAN), GAIN;
                                           * VISUALS' BRIGHT; BT MIDI (bits 0-1: OFF, FIND ME, HOST; bit 2 CLOCK THRU) */
-    uint8_t speed, vis, spare1, spare2;  /* VISUALS' SPEED; vis (v1.9, in a spare byte): 1 VENN, 2 SIERPINSKI, with STYLE
+    uint8_t speed, vis, once, spare2;    /* VISUALS' SPEED; once: what an update did once (bit 0: v1.9's SIERPINSKI);
+                                          * vis (v1.9, in a spare byte): 1 VENN, 2 SIERPINSKI, with STYLE
                                           * left on MATRIX (so an older firmware, going back, shows its MATRIX and keeps the settings) */
     Patch cur;
     Patch saved[NSAVED];
@@ -68,7 +69,7 @@ static void settings_defaults(void)
     memset(&set, 0, sizeof set);
     set.magic = SET_MAGIC; set.ver = SET_VER; set.slot = 255;
     set.midi_on = 1; set.listen = 1; set.cc_in = 1; set.sync = SYNC_INT;
-    set.listen_ch = 9; set.out_ch = 0; set.palette = 9; set.style = 0;
+    set.listen_ch = 9; set.out_ch = 0; set.palette = 9; set.style = 0; set.vis = 2; set.once = 1;   /* (v1.9: SIERPINSKI the main one, the owner's) */
     set.usb_full = 0; set.usb_lvl = 80; set.bright = 80; set.speed = 50;
     patch_default(&set.cur);
 }
@@ -166,6 +167,12 @@ static void settings_load(void)
     if (set.bt_on > 7u || (set.bt_on & 3u) > 2u) set.bt_on = 0;
     if (n < 0 || !settings_ok()) {
         settings_defaults();
+        store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
+    }
+    if (!(set.once & 1u)) {                      /* (v1.9, once: SIERPINSKI the main view now, the owner's, for anyone on the old
+                                                  * MATRIX; PATCH or a choice kept) */
+        if (!set.style && !set.vis) set.vis = 2;
+        set.once |= 1u;
         store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
     }
     {   /* power-on: an oscillator turned right down was a mute of the moment (unless it was dealt hidden) */

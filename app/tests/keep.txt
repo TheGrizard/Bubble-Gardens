@@ -28,7 +28,7 @@ tap GLO
 tap GLO
 wait 100
 expect page 20
-turn K1 1
+turn K1 -2
 wait 100
 expect style 1
 tap PLAY

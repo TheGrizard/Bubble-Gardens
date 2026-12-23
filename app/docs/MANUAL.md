@@ -149,9 +149,14 @@ its cables (HID on the home levels). The roll deals one now and then.
 
 ## 5. The screen
 
-![Home: the matrix](img/home.png)
+![Home: SIERPINSKI](img/home.png)
 
-At home the whole screen is a **matrix of coloured lines**: a grid of shapes, each drawn in lines and joined to its
+At home the whole screen is the visuals. Since v1.9 they start on **SIERPINSKI**, the triangle of triangles always
+zooming in (VISUALS' STYLE, below, has the others). On STYLE **MATRIX** it's a **matrix of coloured lines**:
+
+![STYLE MATRIX](img/home_matrix.png)
+
+a grid of shapes, each drawn in lines and joined to its
 neighbours, in the four oscillators' colours (A, B, C, D, as on the header's four lights).
 
 - Each shape morphs between a **circle** and a **square**, and turns into a **diamond** and back.
@@ -183,9 +188,13 @@ Since v1.9 two more:
 
 ![STYLE VENN](img/home_venn.png) ![STYLE SIERPINSKI](img/home_sierpinski.png)
 
-(Going back to a firmware before v1.9 shows MATRIX for these two, and keeps every setting and patch.)
+(Going back to a firmware before v1.9 shows MATRIX for these two, and keeps every setting and patch. Since v1.9 a new
+FM-1, or one on MATRIX before, starts on SIERPINSKI.)
 
-On the other pages the top of the screen keeps the matrix, small; above it the **header**: the patch's name (a star
+Since v1.9 every personality's sounds have a **bed** or texture held underneath; one roll in four deals none, two in
+five a quieter one, and one roll in three keeps ENTROPY's grain nearly clean.
+
+On the other pages the top of the screen keeps the visuals, small; above it the **header**: the patch's name (a star
 when you've changed it since saving), its tempo (BPM IN when following a clock), four lights (the oscillators as they
 sound), and in the top right corner a square that flashes on every beat (in A's colour on the bar). The bottom shows
 the page's four settings, a bar under each; the one you turned last shows big.
