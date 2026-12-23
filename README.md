@@ -60,8 +60,8 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   crunch, distortion and wavefolding, blending one into the next) and compression (GLUE, SP-404 tape saturation, FOLD) on the output; panning from a fixed spread to a random panner.
 - **A mutating matrix on the screen.** Coloured lines forming circles and squares, each edged with its oscillator's
   waveform as it sounds, overlapping, splitting into smaller ones with every note, morphing into other shapes. Or (since
-  v1.9) a Venn fan of translucent circles overlapping and blending, or a Sierpinski triangle whose recursion deepens as
-  the music gets busier.
+  v1.9) a Venn fan of translucent circles overlapping and blending, or a Sierpinski triangle endlessly zooming in, finer
+  as the music gets busier.
 
 ## Building
 

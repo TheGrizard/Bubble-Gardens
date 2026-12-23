@@ -176,9 +176,10 @@ Since v1.9 two more:
 - **VENN**: a fan of translucent circles round the middle, one for each oscillator in its colour, with an outline
   echo of each turning the other way. Each circle swells with its oscillator's sound and is pushed out by its notes,
   so they overlap, part and blend: where they cross, their colours add up, brighter.
-- **SIERPINSKI**: the triangle of triangles. Its recursion goes deeper as the music gets busier and louder and
-  shallower as it calms; it turns slowly and breathes, and each note lights a path down into it, filling a triangle in
-  its oscillator's colour.
+- **SIERPINSKI**: the triangle of triangles, **always zooming in** toward one of its corners (whose triangle, at twice
+  the size, is the whole again: an endless dive, a new corner each time), quicker as the music gets busier. Finer
+  triangles appear as the music gets busier and louder, and fade as it calms; it sways a little, and each note lights a
+  path down into it, filling a triangle in its oscillator's colour.
 
 ![STYLE VENN](img/home_venn.png) ![STYLE SIERPINSKI](img/home_sierpinski.png)
 
@@ -796,7 +797,7 @@ Whatever the personality, every roll starts **gentle**, for you to push:
 
 | Knob | Setting |
 |---|---|
-| K1 | **STYLE**: MATRIX (the lines, circles and squares), PATCH (the patch, as on the MATRIX page), VENN (overlapping circles, blending) or SIERPINSKI (the triangle of triangles, deeper as the music gets busier) |
+| K1 | **STYLE**: MATRIX (the lines, circles and squares), PATCH (the patch, as on the MATRIX page), VENN (overlapping circles, blending) or SIERPINSKI (the triangle of triangles, always zooming in, finer as the music gets busier) |
 | K2 | **SPEED**: how fast the shapes mutate and the splits fall back |
 | K3 | **BRIGHT** |
 

@@ -1434,7 +1434,8 @@ static void draw_patch(int bx, int by, int bw, int bh)
  * overlap, part and blend (where they cross their colours add, brighter). SIERPINSKI: the triangle of triangles, its
  * recursion going deeper as the music gets busier and louder and shallower as it calms, turning slowly and breathing;
  * each note lights a path down into it in its oscillator's colour. Both follow SPEED and BRIGHT, and REC deals them anew */
-static float vn_rot, vn_ph[8], sp_rot, sp_depth = 2.0f, sp_glow[364]; static uint8_t sp_col[364];
+static float vn_rot, vn_ph[8], sp_rot, sp_fine = 12.0f, sp_zoom, sp_glow[364]; static uint8_t sp_col[364], sp_corner;
+static int sp_levels = 3;                /* (the levels seen at the moment: a note's path goes that deep) */
 
 /* (a colour's channels spread apart in a word, its green in the top half, so one addition adds all three, and each
  * overflow saturates its own channel: a pixel's colour plus another's in a dozen operations) */
@@ -1503,11 +1504,11 @@ static void draw_venn(int bx, int by, int bw, int bh)
     }
 }
 
-static void sierp_deal(void) { sp_rot = jf(); for (int i = 0; i < 364; i++) { sp_glow[i] = 0; sp_col[i] = (uint8_t)(jr() % NSRC); } }
+static void sierp_deal(void) { sp_rot = jf(); sp_zoom = jf(); sp_corner = (uint8_t)(jr() % 3u); for (int i = 0; i < 364; i++) { sp_glow[i] = 0; sp_col[i] = (uint8_t)(jr() % NSRC); } }
 
 static void sierp_note(const UiNote *u)
 {
-    int lvl = (int)sp_depth; if (lvl > 5) lvl = 5;
+    int lvl = sp_levels; if (lvl > 5) lvl = 5;
     int i = 0;                                   /* (a path down the tree: node i's children 3i+1 .. 3i+3) */
     float v = 0.5f + 0.5f * (float)u->vel / 127.0f;
     for (int l = 0; l <= lvl; l++) {
@@ -1519,9 +1520,24 @@ static void sierp_note(const UiNote *u)
 static void sierp_step(float dt, float sp)
 {
     float act = 0.0f; for (int s = 0; s < NSRC; s++) act += eng.meter[s];
-    float want = 2.3f + clampf(act * 2.0f, 0.0f, 3.6f);   /* (deeper as it gets busier and louder) */
-    sp_depth += (want - sp_depth) * clamp01(dt * 0.9f);
+    /* the finest triangle drawn: finer as the music gets busier and louder (more of the recursion seen) */
+    float want = 14.0f - clampf(act * 6.0f, 0.0f, 10.0f);
+    sp_fine += (want - sp_fine) * clamp01(dt * 0.9f);
     sp_rot += dt * 0.012f * sp; if (sp_rot >= 1.0f) sp_rot -= 1.0f;
+    /* ZOOMING in, always, toward one corner: at twice the size that corner's triangle is the whole again, so the tree
+     * moves down one (its lit triangles with it) and the next corner is chosen; quicker as the music gets busier */
+    sp_zoom += dt * (0.08f + 0.1f * clamp01(act)) * sp;
+    if (sp_zoom >= 1.0f) {
+        sp_zoom -= 1.0f;
+        static float g2[364]; static uint8_t c2[364]; static int map[364];
+        map[0] = 1 + sp_corner;                  /* (the new tree's node j was the old's map[j]) */
+        for (int j = 0; j < 364; j++) {
+            if (j) { int pm = map[(j - 1) / 3]; map[j] = pm < 121 ? 3 * pm + 1 + (j - 1) % 3 : 364; }
+            if (map[j] < 364) { g2[j] = sp_glow[map[j]]; c2[j] = sp_col[map[j]]; } else { g2[j] = 0.0f; c2[j] = (uint8_t)(jr() % NSRC); }
+        }
+        for (int i = 0; i < 364; i++) { sp_glow[i] = g2[i]; sp_col[i] = c2[i]; }
+        sp_corner = (uint8_t)(jr() % 3u);
+    }
     float f = fm_expf(-dt * 2.0f);
     for (int i = 0; i < 364; i++) sp_glow[i] *= f;
 }
@@ -1558,37 +1574,44 @@ static void tri_add(float x0, float y0, float x1, float y1, float x2, float y2, 
     }
 }
 
-/* a node: its middle triangle (the hole) drawn, then its three corners' nodes, down to the depth; a lit node filled */
-static void sierp_node(int i, int l, float ax, float ay, float bx_, float by_, float cx, float cy, float br, int top)
+/* a node: its middle triangle (the hole) drawn, then its three corners' nodes, down to the finest size (the smallest
+ * fading in as they grow past it); a lit node filled. side: its side in pixels; s its colour (a deep node its parent's) */
+static void sierp_node(int i, int l, float ax, float ay, float bx_, float by_, float cx, float cy, float side, int s, float br)
 {
     float lo = fm_minf(ay, fm_minf(by_, cy)), hi = fm_maxf(ay, fm_maxf(by_, cy));
     if (hi + (float)cv_oy < (float)cv_y0 - 1.0f || lo + (float)cv_oy >= (float)cv_y1 + 1.0f) return;   /* (the whole branch outside the band) */
+    if (fm_maxf(ax, fm_maxf(bx_, cx)) < -1.0f || fm_minf(ax, fm_minf(bx_, cx)) > 241.0f) return;   /* (or off the screen) */
     float g = i < 364 ? sp_glow[i] : 0.0f;
-    int s = i < 364 ? sp_col[i] : 0;
+    if (i < 364) s = sp_col[i];
     if (g > 0.04f) tri_add(ax, ay, bx_, by_, cx, cy, OSC_C[s], br * 0.45f * g);
-    if (l >= top) return;
-    float frac = clamp01(sp_depth - (float)l - 1.0f + 1.0f);   /* (its hole fading in as the depth reaches it) */
-    if (l + 1 > (int)sp_depth) frac = sp_depth - (float)(int)sp_depth;
+    float half = side * 0.5f;
+    if (half < sp_fine) return;
+    if (l + 1 > sp_levels) sp_levels = l + 1;
+    float frac = clamp01((half - sp_fine) / sp_fine);   /* (the hole fading in as it grows past the finest size) */
     float abx = (ax + bx_) * 0.5f, aby = (ay + by_) * 0.5f, bcx = (bx_ + cx) * 0.5f, bcy = (by_ + cy) * 0.5f, cax = (cx + ax) * 0.5f, cay = (cy + ay) * 0.5f;
     float k = br * frac * (0.45f + 0.4f * clamp01(eng.env_s[s]) / (1.0f + 0.2f * (float)l) + 0.6f * g);
     tri_lines((int)abx, (int)aby, (int)bcx, (int)bcy, (int)cax, (int)cay, dim(OSC_C[s], fm_minf(k, 1.0f)));
-    sierp_node(3 * i + 1, l + 1, ax, ay, abx, aby, cax, cay, br, top);
-    sierp_node(3 * i + 2, l + 1, abx, aby, bx_, by_, bcx, bcy, br, top);
-    sierp_node(3 * i + 3, l + 1, cax, cay, bcx, bcy, cx, cy, br, top);
+    int c0 = i < 121 ? 3 * i + 1 : 364;          /* (past the kept levels: no glow, the colour handed down) */
+    sierp_node(c0, l + 1, ax, ay, abx, aby, cax, cay, half, s, br);
+    sierp_node(c0 < 364 ? c0 + 1 : 364, l + 1, abx, aby, bx_, by_, bcx, bcy, half, s, br);
+    sierp_node(c0 < 364 ? c0 + 2 : 364, l + 1, cax, cay, bcx, bcy, cx, cy, half, s, br);
 }
 
 static void draw_sierp(int bx, int by, int bw, int bh)
 {
     float br = 0.35f + 0.65f * (float)set.bright * 0.01f;
-    float act = 0.0f; for (int s = 0; s < NSRC; s++) act += eng.env_s[s];
     float cx = (float)(bx + bw / 2), cy = (float)(by + bh / 2) + (float)bh * 0.06f;
-    float R = (float)(bw < bh ? bw : bh) * (0.5f + 0.03f * clamp01(act * 0.5f));   /* (breathing with the sound) */
-    float a0 = -0.25f + 0.04f * sine_c(sp_rot);   /* (turning slowly, a little either way of upright) */
+    float R = (float)(bw < bh ? bw : bh) * 0.5f;
+    float a0 = -0.25f + 0.04f * sine_c(sp_rot);   /* (swaying a little either way of upright) */
     float x[3], y[3];
     for (int k = 0; k < 3; k++) { float a = a0 + (float)k / 3.0f; x[k] = cx + R * sine_c(a + 0.25f); y[k] = cy + R * sine_c(a); }
-    int top = (int)sp_depth + 1; if (top > 6) top = 6;
+    /* zoomed in about the corner it's heading for: 1 to 2 times, then the tree moves down one (sierp_step) */
+    float z = fm_exp2f(sp_zoom); int c = sp_corner % 3;
+    for (int k = 0; k < 3; k++) { x[k] = x[c] + (x[k] - x[c]) * z; y[k] = y[c] + (y[k] - y[c]) * z; }
+    float side = R * 1.732f * z;
+    if (cv_oy == 0) sp_levels = 0;            /* (the top band first: the deepest of all four bands kept) */
     tri_lines((int)x[0], (int)y[0], (int)x[1], (int)y[1], (int)x[2], (int)y[2], dim(OSC_C[3], br * 0.7f));   /* (the outline) */
-    sierp_node(0, 0, x[0], y[0], x[1], y[1], x[2], y[2], br, top);
+    sierp_node(0, 0, x[0], y[0], x[1], y[1], x[2], y[2], side, 0, br);
 }
 
 /* ------------------------------------------------------------------ the panel, the header, the popups */
