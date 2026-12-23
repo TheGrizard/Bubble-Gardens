@@ -628,7 +628,7 @@ static void knob_text(int pg, int k, char *s)
     case K_BTDEV: bt_dev_text(s); break;
     case K_BTLINK: text_cat(s, BT_MODE != BT_HOST ? "-" : btdev_ready() ? "ON" : btdev_busy() ? "WAIT" : "OFF"); break;
     case K_DTYPE: text_cat(s, CHORUS_NAME[v % NUM_CHORUS]); break;
-    case K_VMODE: text_cat(s, v == VM_PAIRS ? "PAIRS" : "ONE"); break;
+    case K_VMODE: text_cat(s, v == VM_EACH ? "EACH" : v == VM_PAIRS ? "PAIRS" : "ONE"); break;
     case K_LTYPE: {                              /* (v1.7: TAPE, DIGITAL, DISTORTION, FOLD; two together between) */
         static const char *const LT[7] = { "TAPE", "TAPE+DIG", "DIGITAL", "DIG+DIST", "DISTORT", "DST+FOLD", "FOLD" };
         int q = (v * 12 + 50) / 100;             /* (twelfths of the knob: a name at each of the four, both a third either

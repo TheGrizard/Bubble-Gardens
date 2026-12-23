@@ -44,7 +44,7 @@ expect vmode 0
 turn K4 1
 expect vmode 1
 turn K4 5
-expect vmode 1
+expect vmode 2
 tap LFO
 wait 200
 expect page 15

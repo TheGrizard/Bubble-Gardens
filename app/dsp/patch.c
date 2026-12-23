@@ -306,7 +306,7 @@ static void deal_source(Patch *p, Rng *r, int s, int as_mod)
     q->var = (uint8_t)rng_int(r, 8);
     { int o = rng_int(r, 100); q->octave = (int8_t)(o < 70 ? 0 : o < 85 ? -1 : 1); }
     q->glide = (uint8_t)(rng_chance(r, 0.08f) ? rr(r, 3, 15) : 0);   /* (a slide is rare and short) */
-    q->spare0 = q->spare1 = q->spare2 = 0;
+    q->sflags = q->spare1 = q->spare2 = 0;
     if (as_mod) {
         q->level = 0;
         static const uint8_t HARM[NUM_RATIOS - 5] = { 5, 1, 2, 0, 1, 3, 4 };   /* (the old dice kept, but only harmonic ratios:
@@ -1160,6 +1160,74 @@ static void temple_calm(Patch *p, int all)
     p->brk = 0;
 }
 
+
+/* FIZZ remade (v1.9 draft, the owner's references: Autechre and Richard Devine). Measured against them the old FIZZ had
+ * no top (0.2 % above 3 kHz, theirs 7-30 %), was notes in silence (over half its moments near silent, theirs ~2 %), clean
+ * tones (their noise and grain several times more), few edges, and loops too regular. So: VOICES EACH (every sound its own
+ * filter and envelope), the top left open (AIR), four roles: a LEAD of detailed, metallic or digital tone; DETAIL, small
+ * struck, grained or whistling sounds an octave up that the lead's notes hop onto; a BASS line an octave down; a BED
+ * held open under everything (HOLD), slowly churning, so it never falls silent. ENTROPY on all four for grain; the
+ * sequencers on odd lengths, cut up and mutating; wider, each note placed */
+int patch_fizz2 = 1;                     /* (on: the new FIZZ; the renderer's FIZZ2=0 the old, for comparing) */
+static void fizz2(Patch *p, uint32_t seed)
+{
+    Rng z; rng_seed(&z, seed ^ 0xF1220u);
+    p->algo = 0; p->vmode = VM_EACH;
+    SeqP *a = &p->q[0], *b = &p->q[1];
+    a->to[0] = 0; a->to[1] = 1; b->to[0] = 2; b->to[1] = 3;
+    {   static const uint8_t LT[7] = { T_FM, T_CZ, T_BITS, T_LOGIC, T_SYNC, T_TERRAIN, T_WAVE }, LW[7] = { 4, 3, 2, 2, 2, 2, 1 };
+        int t = LT[pick(&z, LW, 7)];
+        set_src(&p->s[0], t, rr(&z, 30, 80), rr(&z, 30, 65), rr(&z, 74, 82), rng_chance(&z, 0.4f) ? 0 : 1, 0);
+        p->s[0].var = (uint8_t)(t == T_FM ? (rng_chance(&z, 0.5f) ? 5 : 6) : t == T_CZ ? 1 : t == T_BITS ? (1 | rng_int(&z, 4)) : rng_int(&z, 4));
+    }
+    {   static const uint8_t DT[6] = { T_MODAL, T_PING, T_GRAINS, T_NOISE, T_BITS, T_LOGIC }, DW[6] = { 3, 2, 3, 3, 3, 3 };
+        int t = DT[pick(&z, DW, 6)];
+        set_src(&p->s[1], t, t == T_NOISE ? (rng_chance(&z, 0.5f) ? rr(&z, 5, 30) : rr(&z, 70, 95)) : rr(&z, 25, 75), rr(&z, 30, 75), rr(&z, 60, 72), 1, 0);
+        p->s[1].var = (uint8_t)(t == T_MODAL ? (rng_chance(&z, 0.5f) ? 1 : 2) : t == T_BITS ? (1 | rng_int(&z, 4)) : rng_int(&z, 4));
+    }
+    {   static const uint8_t BT[5] = { T_FM, T_CZ, T_REESE, T_SYNC, T_ANALOG }, BW[5] = { 4, 2, 2, 1, 1 };
+        int t = BT[pick(&z, BW, 5)];
+        set_src(&p->s[2], t, rr(&z, 25, 65), rr(&z, 10, 35), rr(&z, 64, 72), -1, rng_chance(&z, 0.3f) ? rr(&z, 3, 8) : 0);
+        p->s[2].var = (uint8_t)(t == T_FM ? (rng_chance(&z, 0.5f) ? 0 : 3) : 0);
+    }
+    {   static const uint8_t ET[7] = { T_GRAINS, T_CHAOS, T_TERRAIN, T_SCANNED, T_NOISE, T_BOWED, T_WAVE }, EW[7] = { 3, 3, 3, 2, 2, 2, 1 };
+        int t = ET[pick(&z, EW, 7)];
+        set_src(&p->s[3], t, rr(&z, 20, 70), rr(&z, 40, 75), rr(&z, 26, 36), rng_chance(&z, 0.5f) ? 0 : 1, 30);
+        p->s[3].var = (uint8_t)rng_int(&z, 4);
+    }
+    for (int k = 0; k < NSRC; k++) { p->s[k].ratio = 0; p->s[k].sflags = 0; p->s[k].pan = (uint8_t)rr(&z, 25, 75); }
+    p->s[3].sflags = SX_HOLD; p->s[0].sflags |= SX_AIR;
+    /* the voice */
+    p->vca = (uint8_t)(rng_chance(&z, 0.6f) ? V_ENV : V_GATE); p->attack = (uint8_t)rr(&z, 0, 2); p->decay = (uint8_t)rr(&z, 25, 55);
+    p->lp = (uint8_t)rr(&z, 78, 96); p->reso = (uint8_t)rr(&z, 10, 35); p->squelch = (uint8_t)rr(&z, 25, 50);
+    p->fattack = 0; p->fdecay = (uint8_t)rr(&z, 10, 30); p->keytrk = (uint8_t)rr(&z, 50, 75); p->hp = 0;
+    p->panning = (uint8_t)rr(&z, 55, 80);   /* (WIDTH yours: capped at 45 below, not 20) */
+    if (rng_chance(&z, 0.4f)) { p->lofitype = (uint8_t)rr(&z, 28, 40); p->lofi = (uint8_t)rr(&z, 15, 40); }   /* (a digital crush's grain) */
+    /* the sequencers: the lead cut up and mutating on an odd length, hopping between the lead and the detail; the bass
+     * sparse against it */
+    static const uint8_t AG[6] = { G_GLITCH, G_MUTANT, G_PHASE, G_EUCLID, G_TURING, G_RATCHET }, AW[6] = { 3, 3, 2, 2, 2, 1 };
+    static const uint8_t OL[7] = { 12, 16, 10, 14, 9, 11, 16 };   /* (a loop to hear, a little against the bar) */
+    a->gen = AG[pick(&z, AW, 6)]; a->len = OL[rng_int(&z, 7)]; a->rate = (uint8_t)(rng_chance(&z, 0.85f) ? R_16 : R_8T);
+    a->density = (uint8_t)rr(&z, 40, 60); a->range = (uint8_t)(RANGE_OCT | (rng_chance(&z, 0.5f) ? 1 : 2)); a->root = 0;
+    a->accent = (uint8_t)rr(&z, 20, 40); a->slide = (uint8_t)rr(&z, 0, 8);
+    a->voicing = (uint8_t)(rng_chance(&z, 0.5f) ? VO_RANDOM : VO_CYCLE);
+    a->lane_to = (uint8_t)(rng_chance(&z, 0.5f) ? DST_ENT + 0 : 0 * NKINDS + K_SHAPE); a->lane_amt = (uint8_t)rr(&z, 30, 60);
+    static const uint8_t BG2[4] = { G_EUCLID, G_TURING, G_MARKOV, G_PHASE }, BW2[4] = { 4, 2, 2, 1 };
+    b->gen = BG2[pick(&z, BW2, 4)]; b->len = (uint8_t)poly_len(&z, a->len < 8 ? 16 : a->len); b->rate = (uint8_t)(rng_chance(&z, 0.5f) ? R_8 : R_16);
+    b->density = (uint8_t)rr(&z, 20, 35); b->range = (uint8_t)(RANGE_OCT | 1); b->root = 0; b->voicing = VO_UNISON;
+    b->accent = (uint8_t)rr(&z, 10, 25); b->slide = (uint8_t)rr(&z, 0, 15);
+    /* the LFOs: the lead's timbre thrown each step; the bed churning slowly, its grain breathing; the detail moving */
+    LfoP *l = p->l;
+    l[0].shape = LS_RANDOM; l[0].rate = (uint8_t)(rng_chance(&z, 0.6f) ? 6 : 5); l[0].to = (uint8_t)(0 * NKINDS + K_SHAPE); l[0].depth = (uint8_t)rr(&z, 20, 40);
+    l[1].shape = LS_SMOOTH; l[1].rate = (uint8_t)rr(&z, 10, 12); l[1].to = (uint8_t)(3 * NKINDS + K_SHAPE); l[1].depth = (uint8_t)rr(&z, 30, 60);
+    l[2].shape = LS_SMOOTH; l[2].rate = (uint8_t)rr(&z, 10, 12); l[2].to = (uint8_t)(DST_ENT + 3); l[2].depth = (uint8_t)rr(&z, 25, 50);
+    l[3].shape = LS_RANDOM; l[3].rate = 6; l[3].to = (uint8_t)(DST_ENT + 1); l[3].depth = (uint8_t)rr(&z, 15, 35);
+    l[4].shape = LS_SINE; l[4].rate = (uint8_t)rr(&z, 1, 2); l[4].to = (uint8_t)(DST_PAN + 3); l[4].depth = (uint8_t)rr(&z, 30, 60);
+    l[5].shape = LS_RANDOM; l[5].rate = (uint8_t)rr(&z, 5, 6); l[5].to = (uint8_t)(1 * NKINDS + K_SHAPE); l[5].depth = (uint8_t)rr(&z, 15, 35);
+    for (int i = 0; i < NLFO; i++) p->ltrig[i] = 0;
+    clean_cables(p);
+}
+
 void patch_roll(Patch *p, uint32_t seed, int all)
 {
     Rng r; rng_seed(&r, seed);
@@ -1172,7 +1240,8 @@ void patch_roll(Patch *p, uint32_t seed, int all)
     if (p->pers == PERS_SWAMP) { int dy = rng_chance(&r, 0.5f), bass = rng_chance(&r, 0.3f); dy = swamp_lofi_dice(seed, dy); swamp_seqs(p, &r, dy, bass); swamp_instrument(p, &r, dy, bass); }
     if (p->pers == PERS_BLOOM) { int st = rng_chance(&r, 0.6f); bloom_seqs(p, &r, st); bloom_instrument(p, &r, st); }
     if (p->pers == PERS_FIZZ) { fizz_seqs(p, &r); fizz_instrument(p, &r); }
-    if ((p->pers == PERS_FIZZ || p->pers == PERS_BLOOM) && p->width > 20) p->width = 20;   /* (WIDTH, otherwise yours through a
+    {   int wmax = p->pers == PERS_FIZZ && patch_fizz2 ? 45 : 20;   /* (v1.9: the new FIZZ wider, as its references) */
+        if ((p->pers == PERS_FIZZ || p->pers == PERS_BLOOM) && p->width > wmax) p->width = (uint8_t)wmax; }   /* (WIDTH, otherwise yours through a
                                                   * roll: FIZZ and BLOOM never wider than 20, near mono, the owner's) */
     {   /* DYNAMICS (its own dice: nothing else dealt moves) */
         static const uint8_t DY[NUM_PERS][2] = { { 50, 75 }, { 40, 60 }, { 20, 40 }, { 40, 65 } };
@@ -1191,6 +1260,7 @@ void patch_roll(Patch *p, uint32_t seed, int all)
     }
     if (p->pers == PERS_TEMPLE) temple_calm(p, 1);
     if (p->pers == PERS_FIZZ) fizz_define(p, 3);
+    if (p->pers == PERS_FIZZ && patch_fizz2) fizz2(p, seed);
     deal_prog(p, seed); deal_form(p, seed);
 }
 

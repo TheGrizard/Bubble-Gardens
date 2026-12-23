@@ -148,7 +148,7 @@ struct Engine {
     float la[2][BLK], la_pk;             /* (the leveller's look ahead: the block before, waiting, and its peak) */
     /* the voice: one filter, one envelope */
     float att_k, dec_k, fatt_k, fdec_k;  /* the envelopes' rates (ENVELOPE's and FILTER ENV's, MOOD's), shared */
-    Voice V[2]; int nv, grp[NSRC];       /* the voices: one (VOICES ONE) or each sequencer's pair's (PAIRS); each oscillator's */
+    Voice V[NSRC]; int nv, grp[NSRC];       /* the voices: one (VOICES ONE) or each sequencer's pair's (PAIRS); each oscillator's */
     float qv[NSEQ], qv_s[NSEQ];          /* each sequencer's melody now (and slid), -1..1: SEQ 1, SEQ 2 as LFO shapes */
     float lpq, lk, lcomp; int lp_open, hp_on; float lp_ow, hp_w;   /* (lk: the ladder's feedback, RESO; lcomp its level
                                                   * made up) */   /* the filters' resonance and their fading in and out, shared */

@@ -116,7 +116,7 @@ static void describe(const Patch *p)
         const SrcP *q = &p->s[s];
         fprintf(stderr, "  %s %-6s shape %3d ent %3d oct %+d %s lvl %d%s\n", SRC_NAME[s], TYPE_NAME[q->type], q->shape, q->ent, q->octave, RATIO_NAME[q->ratio], q->level, q->level ? "" : " (hidden)");
     }
-    fprintf(stderr, "  voice: %s %s a%d d%d squelch %d  low-pass %d reso %d high-pass %d  out: CHORUS %d LO-FI %d TYPE %d COMP %d DYN %d\n", VCA_NAME[p->vca], p->vmode == VM_PAIRS ? "PAIRS" : "ONE", p->attack, p->decay, p->squelch, p->lp, p->reso, p->hp, p->drive, p->lofi, p->lofitype, p->comp, p->dyn);
+    fprintf(stderr, "  voice: %s %s a%d d%d squelch %d  low-pass %d reso %d high-pass %d  out: CHORUS %d LO-FI %d TYPE %d COMP %d DYN %d\n", VCA_NAME[p->vca], p->vmode == VM_EACH ? "EACH" : p->vmode == VM_PAIRS ? "PAIRS" : "ONE", p->attack, p->decay, p->squelch, p->lp, p->reso, p->hp, p->drive, p->lofi, p->lofitype, p->comp, p->dyn);
     for (int i = 0; i < NCAB; i++) if (pcab_c(p, i)->on) { char d[16]; dst_text(pcab_c(p, i)->to, d); fprintf(stderr, "  cable %s -> %s %d\n", pcab_c(p, i)->from < NSRC ? SRC_NAME[pcab_c(p, i)->from] : pcab_c(p, i)->from == SRC_SEQ1 ? "SEQ 1" : "SEQ 2", d, pcab_c(p, i)->amt); }
     for (int i = 0; i < NLFO; i++) { char d[16]; dst_text(p->l[i].to, d); fprintf(stderr, "  LFO %d %s %s -> %s %d\n", i + 1, LSHAPE_NAME[p->l[i].shape], LRATE_NAME[p->l[i].rate], d, p->l[i].depth); }
     for (int q = 0; q < NSEQ; q++) { const SeqP *s = &p->q[q]; char d[16]; dst_text(s->lane_to, d);
@@ -178,6 +178,7 @@ int main(int argc, char **argv)
     if (getenv("NOTELOG")) engine_note_hook = note_log;
     if (getenv("CAP")) patch_cab_max = atoi(getenv("CAP"));
     if (getenv("TEMPER")) patch_temper_force = atoi(getenv("TEMPER"));   /* (0 TAME, 1 ALIVE, 2 FERAL: a roll made so) */   /* (the cables' greatest dealt AMOUNT) */
+    if (getenv("FIZZ2")) patch_fizz2 = atoi(getenv("FIZZ2"));   /* (v1.9 draft: FIZZ remade) */
     if (getenv("RAW")) { extern int engine_raw; engine_raw = 1; }   /* (RAW=1: the leveller off, for measuring levels) */
     dsp_init();
     if (argc < 2) { fprintf(stderr, "render SEED|default|types|bench ...\n"); return 1; }

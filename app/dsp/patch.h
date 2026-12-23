@@ -106,7 +106,7 @@ static inline int ldst_of(int pos) { return pos >= NLDST ? DST_ENT + (pos - NLDS
 static inline int cab_to_ok(int from, int to) { return from < NSRC ? (to < NDST || (to >= DST_EXC && to < NCDST)) : ldst_ok(to); }
 
 enum { V_ENV, V_GATE, V_DRONE, V_LEGATO, NUM_VCA };
-enum { VM_ONE, VM_PAIRS, NUM_VMODES };
+enum { VM_ONE, VM_PAIRS, VM_EACH, NUM_VMODES };   /* (EACH, v1.9: every oscillator its own envelope and filter) */
 enum { CH_JUNO1, CH_JUNO2, CH_ENSEMBLE, CH_WARBLE, CH_VHS, NUM_CHORUS };   /* CHORUS's types (Patch.drvtype; its amount Patch.drive) */
 enum { CM_GLUE, CM_SP404, CM_FOLD, NUM_CMODES };                     /* COMP's modes (Patch.cmptype) */
 extern const char *const CHORUS_NAME[NUM_CHORUS], *const CMODE_NAME[NUM_CMODES];   /* LEGATO: as GATE, but a note while one sounds doesn't restart it */        /* ENV's VCA: a note's envelope, held as long as the note, always on */
@@ -159,13 +159,18 @@ extern const uint8_t ALGO_MODS[NUM_ALGOS][NSRC];   /* each oscillator's modulato
 int algo_is_mod(int algo, int s);                  /* s modulates another (so isn't heard: its LEVEL its depth) */
 int algo_root(int algo, int s);                    /* the carrier at the end of s's chain (s itself, a carrier) */
 extern const uint8_t PERS_TEMPO[NUM_PERS];
+extern int patch_fizz2;                  /* (v1.9 draft: FIZZ remade, for the demos) */
 
 typedef struct {
     uint8_t type, shape, ent, var;       /* EDIT: TYPE, SHAPE, ENTROPY (v1.7, in DRIVE's byte: its cycle warped, its wave
                                           * bent, then disordered); var: the type's hidden variant (FM's ratio, BITS' wave) */
     int8_t octave; uint8_t ratio, glide, pan;   /* OCTAVE (HOME held: -3..2), RATIO, GLIDE, PAN */
-    uint8_t level, spare0, spare1, spare2;   /* LEVEL (HOME: 0 a hidden modulator, heard only through its cables) */
+    uint8_t level, sflags, spare1, spare2;   /* LEVEL (HOME: 0 a hidden modulator, heard only through its cables); sflags
+                                          * (v1.9, in a spare byte, 0 in every patch saved before): SX_HOLD */
 } SrcP;
+#define SX_HOLD 1u                       /* (VOICES EACH: its voice held open, a drone, the others still playing notes: FIZZ's bed) */
+#define SX_AIR 2u                        /* (the first oscillator's only, for the patch: the top left open to ~12 kHz, FIZZ's air) */
+
 
 typedef struct { uint8_t from, to, amt, on; } Cable;   /* from: a source; to: a destination (NDST's); amt 0..100 */
 typedef struct { uint8_t shape, rate, to, depth; } LfoP;   /* to: NLDST's; depth 0..100 */

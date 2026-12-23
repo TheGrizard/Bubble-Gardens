@@ -39,8 +39,8 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   each other; ONE: all four through one (ENV, GATE, LEGATO: a mono synth's, tied notes gliding, or DRONE: always open,
   even stopped). A filter envelope wired
   to the low-pass, opened further by higher and harder notes (KEY).
-- **Personalities.** FIZZ (dark braindance: a lead on a few notes that lives in its rhythm, rolls, cut-ups and drifting
-  phases, hopping between sounds and lurching in speed, over a thin DX, Reese or SH-101 bass off the kick), BLOOM (dark techno:
+- **Personalities.** FIZZ (since v1.9, after Autechre and Richard Devine: bright, grainy and detailed, every sound its own
+  filter, a metallic lead hopping onto small struck details, a bass line, and a churning bed that never falls silent), BLOOM (dark techno:
   a driving bassline under sparse polymetric dub-techno stabs or plucked lines), TEMPLE (slow, ambient, meditative drones on
   FALL, the home chord's notes) and SWAMP (fresh lo-fi 7th chords on KEYS with a simple plucked melody, and now and then its
   experimental side: slow bowed and breathy tones against fast broken glitches), each balanced against pink
