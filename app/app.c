@@ -1115,10 +1115,13 @@ static void keys_input(uint32_t keys, int home, int sel)
             int deg = i + ui.oct * sn;
             ui.key_deg[kk] = (int8_t)deg; ui.note_keys |= b; ui.home_used = 1;
             engine_key(&eng, 1, deg, vel); key_events++;
-        } else if (down) {                       /* CLIPS: this one next, when the playing one ends */
-            engine_clip(&eng, i); key_events++;
+        } else if (down) {                       /* CLIPS: this one next, when the playing one ends; OCT+ held, ARRANGE latched on
+                                                  * from it (as a black key latches); alone, ARRANGE let go */
+            int lat = ui.oct_held[1]; if (lat) ui.oct_used[1] = 1;
+            int was = eng.arr_latch;
+            engine_clip_arrange(&eng, i, lat); key_events++;
             char t[16]; t[0] = 0; int_text(i + 1, t); text_cat(t, " "); text_cat(t, CLIP_NAME[i]);
-            pop(i == eng.clip ? "CLIP, AGAIN" : "NEXT CLIP", t, C_TXT); ui.pop_until = plat_ms() + 900u;
+            pop(lat ? "ARRANGE, FROM" : was ? "ARRANGE LET GO, NEXT" : i == eng.clip ? "CLIP, AGAIN" : "NEXT CLIP", t, C_TXT); ui.pop_until = plat_ms() + 900u;
         } else if (up && (ui.note_keys & b)) { engine_key(&eng, 0, ui.key_deg[kk], 0); ui.note_keys &= ~b; }
     }
     /* the black keys: PERFORMANCE EFFECTS while held (the last pressed wins), as Expectation Reality's; with HOME held,
@@ -1195,8 +1198,17 @@ static void input(void)
     if ((up >> B_HOME & 1u) && !ui.home_used) info();
     if (down >> B_SEL & 1u) ui.sel_used = 0;
     if ((up >> B_SEL & 1u) && !ui.sel_used) select_osc(ui.sel + 1);
+    int held_clip = -1;                          /* (a white key held, not HOME's or SEL's: its clip) */
+    if (!home && !(btn >> B_SEL & 1u)) { static const uint8_t WKH[16] = PLAT_WHITE_KEYS; for (int i = 0; i < 16; i++) if (WKH[i] < NKEYS && (keys >> WKH[i] & 1u)) { held_clip = i; break; } }
     if (down >> B_REC & 1u) {
-        if (btn >> B_SEL & 1u) { roll(ROLL_INSTRUMENT); ui.sel_used = 1; ui.rec_t = 0; }
+        if (held_clip >= 0) {                    /* (v1.9, the owner's) a white key held + REC: that clip alone re-rolled, new
+                                                  * patterns of its kind (kept with the patch; sixteen re-rolls and it's back) */
+            uint8_t *x = &set.cur.ext[1 + held_clip / 2]; int sh = (held_clip & 1) * 4, v = (*x >> sh & 15) + 1;
+            *x = (uint8_t)((*x & ~(15 << sh)) | (v & 15) << sh); changed(); ui.rec_t = 0;
+            char t[16]; t[0] = 0; int_text(held_clip + 1, t); text_cat(t, " "); text_cat(t, CLIP_NAME[held_clip]);
+            pop("CLIP RE-ROLLED", t, C_TXT); ui.pop_until = plat_ms() + 900u;
+        }
+        else if (btn >> B_SEL & 1u) { roll(ROLL_INSTRUMENT); ui.sel_used = 1; ui.rec_t = 0; }
         else if (home) { roll(ROLL_CABLES); ui.home_used = 1; ui.rec_t = 0; }
         else if (btn >> B_FX & 1u) { roll(ROLL_FX); ui.rec_t = 0; }   /* (FX held: the effects only) */
         else if (btn >> B_ENV & 1u) { roll(ROLL_ENV); ui.rec_t = 0; }   /* (ENV held: the envelopes and filter only) */
@@ -2117,6 +2129,10 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "kicks")) *got = (int)eng.er_kick;
     else if (!strcmp(what, "keysdown")) *got = eng.keys_down;
     else if (!strcmp(what, "clip")) *got = eng.clip + 1;
+    else if (!strcmp(what, "arrlatch")) *got = eng.arr_latch;
+    else if (!strcmp(what, "clipmoved")) *got = eng.clip_ord > 3;
+    else if (!strncmp(what, "clipvar", 7)) *got = (set.cur.ext[1 + (atoi(what + 7) & 15) / 2] >> ((atoi(what + 7) & 1) * 4)) & 15;
+    else if (!strcmp(what, "arr")) *got = set.cur.arr;
     else if (!strcmp(what, "clipnext")) *got = eng.clip_next + 1;
     else if (!strcmp(what, "cmute")) *got = eng.cmute[0] | eng.cmute[1] << 1 | eng.cmute[2] << 2 | eng.cmute[3] << 3;
     else if (!strcmp(what, "ext0")) *got = set.cur.ext[0];

@@ -339,18 +339,20 @@ const char *const CLIP_NAME[NCLIP] = { "INTRO", "MAIN", "MAIN 2", "MAIN 3", "BUI
 static const uint8_t CLIP_ORD[] = { 0, 1, 2, 4, 5, 8, 6, 7, 9, 5, 3, 12, 11, 10, 13, 14, 1, 15 };
 #define NORD (int)(sizeof CLIP_ORD / sizeof CLIP_ORD[0])
 
-static int clip_arr(const Patch *p) { return p->arr && p->arr < NUM_ARR && (p->ext[0] & EXT_CLIPS); }
+static int clip_arr_on(const Engine *e) { const Patch *p = e->p; return (p->ext[0] & EXT_CLIPS) && ((p->arr && p->arr < NUM_ARR) || e->arr_latch); }
 static uint32_t clip_len(const Patch *p, int k)   /* (ticks: ARRANGE's 16, 32, 64 bars: 4, 8, 16 a clip; OFF 4; a FILL a quarter) */
 {
     uint32_t bars = p->arr && p->arr < NUM_ARR ? 2u << p->arr : 4u;
     if (CLIP[k].fill) bars = bars / 4u ? bars / 4u : 1u;
     return bars * (uint32_t)(4 * TPB);
 }
+static int clip_var_of(const Patch *p, int k) { return (p->ext[1 + (k & 15) / 2] >> ((k & 1) * 4)) & 15; }   /* (its re-rolls) */
 static void clip_apply(Engine *e, int k)
 {
     const Patch *p = e->p; k = (k % NCLIP + NCLIP) % NCLIP;
-    e->clip = k;
-    cl_salt = CLIP[k].salt ? (uint32_t)CLIP[k].salt * 0x9E3779B1u : 0u;
+    e->clip = k; e->clip_var = (uint8_t)clip_var_of(p, k);
+    {   uint32_t sl = (uint32_t)CLIP[k].salt + 16u * e->clip_var;   /* (re-rolled: a seed of its own again) */
+        cl_salt = sl ? sl * 0x9E3779B1u : 0u; }
     cl_dens = CLIP[k].dens; e->clip_act = (float)CLIP[k].act * 0.01f; e->clip_root = CLIP[k].root; e->clip_rate = CLIP[k].rate;
     int bq = bass_seq(p), low = 0, lead = 0, bed = 0, heard = 0;
     for (int i = 0; i < 2; i++) { low |= 1 << (p->q[bq].to[i] % NSRC); lead |= 1 << (p->q[!bq].to[i] % NSRC); }
@@ -367,6 +369,7 @@ static void clip_apply(Engine *e, int k)
     for (int s = 0; s < NSRC; s++) e->cmute[s] = (uint8_t)!(m >> s & 1);
 }
 void engine_clip(Engine *e, int k) { if (k >= 0 && k < NCLIP) e->clip_next = k; }
+void engine_clip_arrange(Engine *e, int k, int on) { engine_clip(e, k); e->arr_latch = (uint8_t)(on != 0); }
 /* each block: a new patch starts its clips over; a clip's end: the one picked, else ARRANGE's next, else the same again */
 static void clip_step(Engine *e)
 {
@@ -374,16 +377,17 @@ static void clip_step(Engine *e)
     if (p->seed != e->clip_seed || e->tick < e->clip_t0) {
         e->clip_seed = p->seed; e->clip_next = -1; e->clip_ord = 0;
         e->clip_t0 = e->tick / (uint32_t)(4 * TPB) * (uint32_t)(4 * TPB);
-        clip_apply(e, clip_arr(p) ? CLIP_ORD[0] : 1);
+        clip_apply(e, clip_arr_on(e) ? CLIP_ORD[0] : 1);
         return;
     }
+    if (clip_var_of(p, e->clip) != e->clip_var) clip_apply(e, e->clip);   /* (the playing one re-rolled: its new patterns at once) */
     if (e->tick - e->clip_t0 < clip_len(p, e->clip)) return;
     e->clip_t0 += clip_len(p, e->clip);
     int k = e->clip;
     if (e->clip_next >= 0) {
         k = e->clip_next; e->clip_next = -1;
         for (int i = 0; i < NORD; i++) if (CLIP_ORD[i] == k) { e->clip_ord = i; break; }   /* (ARRANGE carries on from it) */
-    } else if (clip_arr(p)) { e->clip_ord = e->clip_ord + 1 >= NORD ? 1 : e->clip_ord + 1; k = CLIP_ORD[e->clip_ord]; }
+    } else if (clip_arr_on(e)) { e->clip_ord = e->clip_ord + 1 >= NORD ? 1 : e->clip_ord + 1; k = CLIP_ORD[e->clip_ord]; }
     clip_apply(e, k);
 }
 
@@ -659,12 +663,14 @@ static void start_note(Engine *e, const Ev *v)
     if (together && !V->on_tie) slide = 0;      /* (its partner opened the envelope: this one with it) */
     if (together && V->on_tie) slide = 1;
     float gl = (float)sp->glide * 0.01f;
-    if (tie) {                                   /* (LEGATO: the pitch glides to the new note, ~80 ms, or the oscillator's own
+    /* (v1.9, the owner's: "any glide or portamento very short": GLIDE 0 to ~30 ms (it was to ~0.4 s), a slide or a tie
+     * ~10 ms (it was 15)) */
+    if (tie) {                                   /* (LEGATO: the pitch glides to the new note, ~10 ms, or the oscillator's own
                                                   * GLIDE if that's slower) */
-        float k = 1.0f - fm_expf(-(float)BLK / (0.015f * SR));   /* (~15 ms: a quick slide, the owner's) */
-        if (gl > 0.0f) k = fm_minf(k, clampf(1.0f - fm_expf(-1.0f / (gl * gl * 0.4f * SR / (float)BLK + 1.0f)), 0.002f, 1.0f));
+        float k = 1.0f - fm_expf(-(float)BLK / (0.010f * SR));
+        if (gl > 0.0f) k = fm_minf(k, clampf(1.0f - fm_expf(-1.0f / (gl * gl * 0.03f * SR / (float)BLK + 1.0f)), 0.002f, 1.0f));
         S->glide_k = k;
-    } else if (gl > 0.0f) S->glide_k = clampf(1.0f - fm_expf(-1.0f / (gl * gl * 0.4f * SR / (float)BLK + 1.0f)), 0.002f, 1.0f);
+    } else if (gl > 0.0f) S->glide_k = clampf(1.0f - fm_expf(-1.0f / (gl * gl * 0.03f * SR / (float)BLK + 1.0f)), 0.002f, 1.0f);
     else { S->glide_k = 1.0f; S->note = S->note_t; }
     float v1 = 1.0f - (1.0f - vel) * (0.65f + 0.3f * (float)p->dyn * 0.01f);   /* (DYNAMICS widening the soft end too) */
     int acc = (v->flags & SF_ACCENT) != 0;       /* ACCENT, a 303's: louder, the filter envelope opening further and quicker */

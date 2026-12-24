@@ -1474,6 +1474,7 @@ void patch_roll(Patch *p, uint32_t seed, int all)
     new_part(p, seed, 15);                        /* (v1.9: the personalities remade) */
     deal_prog(p, seed); deal_form(p, seed);
     p->ext[0] |= EXT_CLIPS;                       /* (v1.9: ARRANGE plays through the clips) */
+    if (is_new(p)) p->arr = 0;                   /* (v1.9, the owner's: ARRANGE off from REC; latched on from the keys) */
 }
 
 /* FX held + REC (the owner's): new effects for the patch playing, all else as it is: the CHORUS, LO-FI and COMP, their
@@ -1646,6 +1647,7 @@ void patch_roll_patterns(Patch *p, uint32_t seed)
     }
     new_part(p, seed ^ 0x5EEDu, 2);
     deal_prog(p, seed ^ 0x5EEDu); deal_form(p, seed ^ 0x5EEDu);   /* (new sequencers: a new progression under them, a new form) */
+    if (is_new(p)) p->arr = 0;
 
 }
 

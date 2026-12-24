@@ -181,6 +181,7 @@ struct Engine {
      * a clip picked starts when the playing one ends; ARRANGE (a v1.9 patch's) plays through them by itself */
     int clip, clip_next, clip_ord; uint32_t clip_t0, clip_seed; uint8_t cmute[NSRC];
     int8_t clip_root, clip_rate; float clip_act;
+    uint8_t arr_latch, clip_var;                   /* (v1.9, the owner's: ARRANGE latched on from the keys, OCT+ held + a white key) */
     /* the FM-1's keys: notes played on the whole voice (a ring from the UI loop to the render: on, degree, velocity) */
     volatile uint32_t kq[16]; volatile uint32_t kq_w, kq_r; int keys_down;
     int frozen_pos[NSEQ];
@@ -205,6 +206,7 @@ void engine_block_mix(Engine *e, float *outL, float *outR);   /* the output's ef
                                                   * core, beside engine_block_patch) */
 void engine_block_end(Engine *e);               /* after both: the voice's two blocks swapped */
 void engine_clip(Engine *e, int k);             /* a white key: clip k (0..15) next, when the playing one ends */
+void engine_clip_arrange(Engine *e, int k, int on);   /* OCT+ held + a white key: ARRANGE latched on from clip k; a key alone: off */
 extern const char *const CLIP_NAME[16];
 #define NCLIP 16
 void engine_key(Engine *e, int on, int deg, int vel);   /* a key: the whole voice plays a scale degree (from the UI loop) */

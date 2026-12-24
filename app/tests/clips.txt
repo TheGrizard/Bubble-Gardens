@@ -29,3 +29,40 @@ key w0 up
 wait 16000
 expect clip 1
 shot clip_intro.png
+# ARRANGE off from REC (v1.9, the owner's); latched on from the keys: OCT+ held + a white key, ARRANGE from that clip
+# on; a white key alone lets it go
+expect arr 0
+expect arrlatch 0
+press OCT+
+key w4 down 100
+wait 100
+key w4 up
+release OCT+
+wait 200
+expect arrlatch 1
+expect clipnext 5
+expect kbdoct 0
+wait 16000
+wait 16000
+expect clipmoved 1
+key w1 down 100
+wait 100
+key w1 up
+wait 200
+expect arrlatch 0
+wait 16000
+expect clip 2
+wait 16000
+expect clip 2
+# a white key held + REC: that clip alone re-rolled (its own count, kept with the patch); the patch not rolled
+expect clipvar1 0
+key w1 down 100
+wait 100
+tap REC
+wait 100
+key w1 up
+wait 300
+expect clipvar1 1
+expect clipvar2 0
+expect arrlatch 0
+expect clip 2

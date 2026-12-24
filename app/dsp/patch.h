@@ -239,7 +239,8 @@ typedef struct {
                                           * break, rise), from tick 0 (Expectation Reality's bar) */
     uint8_t cr;                          /* (v1.5) TAKE TURNS: 0 OFF, the sequencers answering each other every half
                                           * bar, bar or two bars (call and response) */
-    uint8_t ext[12];                     /* (room for what comes later: zero) ext[0]: EXT_CLIPS */
+    uint8_t ext[12];                     /* (room for what comes later: zero) ext[0]: EXT_CLIPS; ext[1..8] (v1.9): each
+                                          * clip's re-rolls, four bits a clip (a white key held + REC), 0 as dealt */
 } Patch;
 #define PATCH_V5_SIZE (sizeof(Patch) - 16)   /* a patch as v1.1-1.3 saved it: all but the last 16 bytes */
 #define PATCH_V4_SIZE (PATCH_V5_SIZE - 4 * (NCAB - NCAB0))   /* a patch as v0.3-1.0 saved it: all but the last cables */

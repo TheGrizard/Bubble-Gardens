@@ -60,6 +60,8 @@ under the kick and answers the snare, and the drums play in the garden's key.
 | SEL, or the SELECT knob | choose the oscillator (on the MATRIX page: the slot) |
 | PRESET knob | the chosen oscillator's type, from any page |
 | white keys | the sixteen **CLIPS** (since v1.9): each next when the playing one ends |
+| OCT+ held + a white key | ARRANGE latched on from that clip (a white key alone: let go) |
+| a white key held + REC | that clip alone re-rolled |
 | HOME held + white keys | play the voice in the scale |
 | black keys | performance effects, held (HOME held: randomisers) |
 | SEL held + the bottom four white keys | mute and unmute A, B, C, D (HOME held before v1.9) |
@@ -312,7 +314,7 @@ fifth (so they stay in key); the inharmonic ones go mostly to hidden modulators,
 | Knob | Setting | Range |
 |---|---|---|
 | K1 | **OCTAVE** (also HOME held + its knob) | -3 to +2 |
-| K2 | **GLIDE**: sliding from note to note | 0 (none) to 100 (about half a second) |
+| K2 | **GLIDE**: sliding from note to note | 0 (none) to 100 (about 30 ms since v1.9: always quick; about half a second before) |
 | K3 | **PAN** | L50, C, R50 |
 | K4 | **LEVEL** (as at home) | 0 to 100 |
 
@@ -486,7 +488,7 @@ the roll marks as the **bed** stays open all the time, a drone under the others'
   fade is a short one when DRONE is first switched on. Stop with PLAY and it keeps sounding: play the keys over it.
 - **LEGATO**: a mono synth's single trigger, as on a Bass Station: a note that comes while the last one is still held
   (its gate long enough to reach it, or a SLIDE step's) ties on: no new attack, no new filter envelope, nothing struck
-  again, the pitch gliding there (about 15 ms, or slower if that oscillator's GLIDE is). Otherwise each note starts
+  again, the pitch gliding there (about 10 ms since v1.9, or slower if that oscillator's GLIDE is). Otherwise each note starts
   fresh. On the keys: hold one, press another, and it glides there; let go of all of them and it releases. For
   303-style ties, turn up SLIDE on the ACCENTS page.
 
@@ -864,7 +866,9 @@ OUT still sends the key's root each bar (so Expectation Reality's FOLLOW keeps t
 **ARRANGE** turns the patch into a track. **Since v1.9, on a v1.9 roll, it plays through the sixteen CLIPS by itself**
 (section 15): INTRO, MAIN, MAIN 2, BUILD, PEAK, BREAK, B, B 2, a FILL, PEAK, MAIN 3, GROOVE, SOLO, HALF, B 3, FILL 2,
 round again from MAIN, OUTRO; each clip 4, 8 or 16 bars (ARRANGE's 16, 32 or 64), a fill a quarter of that. A white key
-pressed picks the next one, and ARRANGE carries on from there. On a patch saved before v1.9 it moves in its old
+pressed picks the next one, and ARRANGE carries on from there. REC leaves ARRANGE off since v1.9 (the owner's): turn it
+on here for good, or **latch** it from the keys: **OCT+ held + a white key** starts ARRANGE from that clip (4 bars a clip
+with the knob at OFF), a white key alone lets it go and stays on the clip pressed. On a patch saved before v1.9 it moves in its old
 sections, round and round, over 16, 32 or 64 bars counted from the first beat (Expectation Reality's bar):
 
 | Part of the cycle | Section | What happens |
@@ -882,7 +886,7 @@ a section's edge never clicks. The automatic leveller evens the loudness out ove
 **TAKE TURNS** is call and response: the first sequencer plays for a half bar, bar or two bars, then rests while the
 second answers, and so on. While ARRANGE has one of them out (GROOVE, BREAK), the other plays on alone.
 
-REC deals ARRANGE on about half of BLOOM's rolls and a quarter of FIZZ's (16 or 32 bars; BLOOM sometimes 64), on some of TEMPLE's
+Before v1.9 REC dealt ARRANGE on about half of BLOOM's rolls and a quarter of FIZZ's (16 or 32 bars; BLOOM sometimes 64), on some of TEMPLE's
 (64 bars) and SWAMP's; TAKE TURNS on SWAMP (45%, every half bar or bar), TEMPLE (35%, every one or two bars), now and
 then on FIZZ and BLOOM.
 
@@ -999,6 +1003,11 @@ back to it, and your sequencer settings carry through all of them:
 
 (The low sequencer: the one on a BASSLINE, else the one on the lower oscillators; the bed: an oscillator held open.)
 A new patch starts over at MAIN (at INTRO with ARRANGE on).
+
+**OCT+ held + a white key**: ARRANGE latched on from that clip, playing through the rest by itself (section 13); a white
+key alone lets it go. **A white key held + REC**: that clip alone re-rolled, new patterns of its kind (playing, at once),
+kept with the patch when you save; sixteen re-rolls and it's back to the first. Only that clip: the patch, and every
+other clip, as they were.
 
 **HOME held, the white keys play the voice in the scale**: bottom to top, the scale's notes from the key's root up (sixteen
 notes: two octaves and two notes in a seven-note scale, three in a pentatonic). Every oscillator plays the key's note
