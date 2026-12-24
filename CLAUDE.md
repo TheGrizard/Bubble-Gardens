@@ -295,3 +295,16 @@ effects) shared by all four oscillators: one voice.
   alone; popups' lines to a smaller font past 208 px. The HINT table had no CHORDS line (MIDI to BLUETOOTH showed the
   page before's). tests/text.txt: expect overlaps 0 (app.c text_check: every page, every knob turned through its values,
   the hints, the header and the PATCHES list against 200,000 names). app/docs/shots.txt regenerated the manual's pictures.
+- v1.9 (the owner's: "still not happy ... improve it"; references Autechre / Richard Devine for FIZZ, measured with
+  /home/claude/refwork/feat.py): every personality remade in parts (patch.c new_part: 1 instrument, 2 sequencers,
+  4 LFOs, 8 effects; is_new/patch_new, the renderer's NEW=0 the old), VOICES EACH (each oscillator its own envelope and
+  ladder, mono, panned after), SrcP.sflags (the old spare0: SX_HOLD a bed held open, SX_AIR on s[0] the top ~12 kHz and
+  the balance aimed brighter), bed_dice/ent_dice (a quarter of rolls no bed, two in five quieter). BLOOM peak-time
+  hypnotic techno, TEMPLE Hecker/OPN drones, SWAMP lo-fi hip hop/Burial. Thirteen types (36): CRACKLE RAIN HISS WIND
+  GLASS RUMBLE DIGITAL METAL BREATH, 808 BONGO SPECTRAL FREEZE (fz_buf 128 KB, PLAT_POOL). CLIPS (engine.c clip_*):
+  sixteen on the white keys, nothing stored (a salt on pseed, a density offset, root, rate, a voice mask), ext[0]
+  EXT_CLIPS, ext[1..8] each clip's re-rolls (white key held + REC); ARRANGE off from REC, latched by OCT+ + a white key;
+  HOME + white keys play notes, SEL + the bottom four mute. VISUALS: STYLE VENN and SIERPINSKI (always zooming) in
+  settings' spare byte vis (STYLE left 0 for older firmware), SIERPINSKI the default (once bit 0). GLIDE to ~30 ms, ties
+  ~10 ms. Measured: typical new rolls ~158 M instructions/s in callgrind (old ~110-125), four heavy new types 183;
+  VENN/SIERPINSKI ~11 M/s more drawing than MATRIX: to be checked on the device.

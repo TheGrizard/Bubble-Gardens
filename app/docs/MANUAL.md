@@ -1152,7 +1152,9 @@ Wild doesn't mean unusable. Bubble Gardens keeps itself in hand:
   over a few seconds and the whole tilted round 700 Hz toward a balance a little darker than pink, slowly: a harsh roll
   calmed by up to 9 dB, a dull one lifted by no more than 3, each still itself.
 - **The processor.** The four oscillators, their cables and the filter run on one of the FM-1's two cores, the
-  effects on the other. Tap HOME at home to see the load and whether anything dropped.
+  effects on the other. Tap HOME at home to see the load and whether anything dropped. (Since v1.9 each oscillator has
+  a filter of its own on new rolls, and the VENN and SIERPINSKI visuals draw more than MATRIX: the load is higher than
+  before, though within what the FM-1 handled on the heaviest older patches.)
 
 ## 20. When something's not right
 
