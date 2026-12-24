@@ -3,6 +3,7 @@
  * control value slides a sample at a time across its control step, a note starts its envelope from wherever the last
  * one left it (never from a jump to zero), a muted source fades, the punch-ins cross over in a few milliseconds. */
 #include "engine.h"
+#include "plat.h"                       /* (PLAT_POOL: FREEZE's 128 KB in the pool, not the 96 KB of RAM) */
 
 const char *const PU_NAME[NUM_PU] = { "", "HIGH-PASS", "UNTANGLE", "TANGLE", "FREEZE", "STUTTER", "RATCHET", "HALF TIME",
     "DOUBLE TIME", "OCTAVE DOWN", "OCTAVE UP", "SCATTER", "REVERSE", "BLIP", "SQUELCH", "SPACE", "LOW-PASS", "SLIDE" };
@@ -38,11 +39,7 @@ static inline float noise_bi(uint32_t *s) { return (float)(int32_t)xs(s) * (1.0f
  * envelopes), at half the rate, 16-bit: 128 KB, in the pool on the device */
 #define FZ_N 65536
 #define FZ_RATE (SR * 0.5f)
-#ifdef PLAT_POOL
 static int16_t fz_buf[FZ_N] PLAT_POOL;
-#else
-static int16_t fz_buf[FZ_N];
-#endif
 static int fz_w; static float fz_acc; static int fz_half;
 
 /* the garden's register: the key's root between C3 and B3 (131-247 Hz), the first pair's notes from there and the
