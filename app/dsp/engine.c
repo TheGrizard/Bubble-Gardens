@@ -19,13 +19,13 @@ int engine_raw;                          /* (tools/render's measuring: 1 no leve
 #define LEV_RMS 0.085f                   /* the leveller's loudness: a little under Expectation Reality's 0.1, the drums on top */
 
 /* each type's level, so they sit together at the same LEVEL (measured in tools/render: `render types`) */
-/* (VOICES EACH, v1.9: a voice whose oscillator has HOLD a drone, the rest as VCA says) */
+/* (VOICES EACH, v2.0: a voice whose oscillator has HOLD a drone, the rest as VCA says) */
 static inline int vca_of(const Engine *e, int v) { return e->nv == NSRC && (e->p->s[v].sflags & SX_HOLD) ? V_DRONE : e->p->vca; }
 
 static const float TGAIN[NUM_TYPES] = { 0.39f, 0.58f, 0.46f, 0.46f, 0.62f, 2.42f, 1.17f, 2.58f, 0.70f, 0.58f, 0.60f, 0.52f, 1.25f, 0.86f, 3.1f, 0.55f, 0.62f,
                                          1.29f, 1.93f, 0.66f, 0.82f, 0.55f, 0.59f,   /* (v1.2's six, measured: tools/render types) */
                                          5.0f, 3.5f, 1.4f, 1.47f, 8.0f, 2.4f, 0.76f, 1.47f, 3.7f,
-                                         0.41f, 0.79f, 1.45f, 2.0f };   /* (v1.9's engines) */   /* (v1.9's noises, measured; the sparse
+                                         0.41f, 0.79f, 1.45f, 2.0f };   /* (v2.0's engines) */   /* (v2.0's noises, measured; the sparse
                                                   * ones, CRACKLE and RAIN, held under their loudness: their pops never jump out) */
 
 static inline int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -34,7 +34,7 @@ static inline int16_t to16(float x) { x = clampf(x, -1.99f, 1.99f); return (int1
 static inline uint32_t xs(uint32_t *s) { uint32_t x = *s; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return *s = x; }
 static inline float noise_bi(uint32_t *s) { return (float)(int32_t)xs(s) * (1.0f / 2147483648.0f); }
 
-/* FREEZE's (v1.9): the garden's own sound of the last ~3 seconds (the oscillators that aren't FREEZE, through their
+/* FREEZE's (v2.0): the garden's own sound of the last ~3 seconds (the oscillators that aren't FREEZE, through their
  * envelopes), at half the rate, 16-bit: 128 KB, in the pool on the device */
 #define FZ_N 65536
 #define FZ_RATE (SR * 0.5f)
@@ -317,7 +317,7 @@ static int seq_rests(const Patch *p, int q, uint32_t t)
 }
 
 
-/* ------------------------------------------------------------------ CLIPS (v1.9, the owner's)
+/* ------------------------------------------------------------------ CLIPS (v2.0, the owner's)
  * Sixteen parts of one track, the instrument the same: each the patterns written anew from the sequencers' own settings
  * (a seed of its own: MAIN the patch's own), busier or sparser, the B parts a fourth up, a FILL twice as fast for a bar,
  * HALF half as fast; and which oscillators play (GROOVE the low sequencer's and the bed, SOLO the other's, BREAK the
@@ -663,7 +663,7 @@ static void start_note(Engine *e, const Ev *v)
     if (together && !V->on_tie) slide = 0;      /* (its partner opened the envelope: this one with it) */
     if (together && V->on_tie) slide = 1;
     float gl = (float)sp->glide * 0.01f;
-    /* (v1.9, the owner's: "any glide or portamento very short": GLIDE 0 to ~30 ms (it was to ~0.4 s), a slide or a tie
+    /* (v2.0, the owner's: "any glide or portamento very short": GLIDE 0 to ~30 ms (it was to ~0.4 s), a slide or a tie
      * ~10 ms (it was 15)) */
     if (tie) {                                   /* (LEGATO: the pitch glides to the new note, ~10 ms, or the oscillator's own
                                                   * GLIDE if that's slower) */
@@ -1335,7 +1335,7 @@ static inline float osc_tick(Src *S, const SrcP *sp, float inc, float fmv, float
         x = S->r1lp * 0.8f;
         break;
     }
-    /* v1.9's noises (the owner's: "different types of noise"), each a bed's or a texture's; SHAPE as each says */
+    /* v2.0's noises (the owner's: "different types of noise"), each a bed's or a texture's; SHAPE as each says */
     case T_CRACKLE: {                            /* an old record's crackle: pops, big and small, over a breath of hiss: SHAPE
                                                   * how many */
         float u = noise_bi(&S->noise) * 0.5f + 0.5f;
@@ -1444,7 +1444,7 @@ static inline float osc_tick(Src *S, const SrcP *sp, float inc, float fmv, float
         x = (S->r1bp + 0.7f * S->r2bp) * 0.35f * (0.85f + 0.15f * sine_c(S->ph) + S->sw * 0.3f);
         break;
     }
-    /* v1.9's engines (the owner's) */
+    /* v2.0's engines (the owner's) */
     case T_808: {                                /* an 808's bass: a sine dropping into its note from above at each note, then
                                                   * driven: SHAPE clean .. saturated */
         S->sw *= 0.9992f;                        /* (the drop: ~30 ms) */

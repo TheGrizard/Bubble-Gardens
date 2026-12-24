@@ -59,12 +59,12 @@ under the kick and answers the snare, and the drums play in the garden's key.
 | PLAY | stop and start |
 | SEL, or the SELECT knob | choose the oscillator (on the MATRIX page: the slot) |
 | PRESET knob | the chosen oscillator's type, from any page |
-| white keys | the sixteen **CLIPS** (since v1.9): each next when the playing one ends |
+| white keys | the sixteen **CLIPS** (since v2.0): each next when the playing one ends |
 | OCT+ held + a white key | ARRANGE latched on from that clip (a white key alone: let go) |
 | a white key held + REC | that clip alone re-rolled |
 | HOME held + white keys | play the voice in the scale |
 | black keys | performance effects, held (HOME held: randomisers) |
-| SEL held + the bottom four white keys | mute and unmute A, B, C, D (HOME held before v1.9) |
+| SEL held + the bottom four white keys | mute and unmute A, B, C, D (HOME held before v2.0) |
 
 The pages, one button each, pressed again for the next:
 
@@ -135,7 +135,7 @@ Bubble Gardens is one voice, wired as a small modular synth. This is the whole p
                      OUTPUT
 ```
 
-- **Four oscillators**, A, B, C and D, each one of thirty-six types (thirteen new in v1.9). They run all the time, so the cables between them
+- **Four oscillators**, A, B, C and D, each one of thirty-six types (thirteen new in v2.0). They run all the time, so the cables between them
   are always alive, even when the envelope is closed: what you hear when a note opens it is whatever they're doing to
   each other at that moment.
 - **Cables**: up to ten. Each carries one oscillator's sound into another's input at audio rate (or into its own:
@@ -155,7 +155,7 @@ its cables (HID on the home levels). The roll deals one now and then.
 
 ![Home: SIERPINSKI](img/home.png)
 
-At home the whole screen is the visuals. Since v1.9 they start on **SIERPINSKI**, the triangle of triangles always
+At home the whole screen is the visuals. Since v2.0 they start on **SIERPINSKI**, the triangle of triangles always
 zooming in (VISUALS' STYLE, below, has the others). On STYLE **MATRIX** it's a **matrix of coloured lines**:
 
 ![STYLE MATRIX](img/home_matrix.png)
@@ -180,7 +180,7 @@ page, each oscillator ringed by its wave:
 
 ![STYLE PATCH](img/home_patch.png)
 
-Since v1.9 two more:
+Since v2.0 two more:
 
 - **VENN**: a fan of translucent circles round the middle, one for each oscillator in its colour, with an outline
   echo of each turning the other way. Each circle swells with its oscillator's sound and is pushed out by its notes,
@@ -192,10 +192,10 @@ Since v1.9 two more:
 
 ![STYLE VENN](img/home_venn.png) ![STYLE SIERPINSKI](img/home_sierpinski.png)
 
-(Going back to a firmware before v1.9 shows MATRIX for these two, and keeps every setting and patch. Since v1.9 a new
+(Going back to a firmware before v2.0 shows MATRIX for these two, and keeps every setting and patch. Since v2.0 a new
 FM-1, or one on MATRIX before, starts on SIERPINSKI.)
 
-Since v1.9 every personality's sounds have a **bed** or texture held underneath; one roll in four deals none, two in
+Since v2.0 every personality's sounds have a **bed** or texture held underneath; one roll in four deals none, two in
 five a quieter one, and one roll in three keeps ENTROPY's grain nearly clean.
 
 On the other pages the top of the screen keeps the visuals, small; above it the **header**: the patch's name (a star
@@ -284,19 +284,19 @@ DRIVE here: it comes in with ENTROPY at 0 (the old drive gone, the owner's choic
 | **GRAINS** | four tiny grains at a time, each a short sine on a note of the scale near the played one (it, the octaves, the fifth, the third): a fizzing cloud around the note | long, smooth grains to short, fizzy ones | clouds, swarms, sparkling pads (the heaviest type: REC deals one at most) |
 | **LOGIC** | two pulses at whole-number ratios (in tune) combined like a logic gate, an exclusive OR, as a Buchla or a CMOS circuit does: gritty, chirpy, square | the pulses' widths: hollow to thin and nasal | glitchy leads, digital buzz |
 | **TERRAIN** | wave terrain: an orbit round a folded surface, turning slowly, read as the wave: in tune, its colour always moving | how folded the surface is: round to metallic | evolving drones, shifting stabs |
-| **CRACKLE** (v1.9) | an old record's crackle: pops big and small over a breath of hiss | how many pops | SWAMP's bed |
-| **RAIN** (v1.9) | rain: drops, each a tiny ring at its own pitch, high up | light .. heavy | beds |
-| **HISS** (v1.9) | a tape's hiss, breathing with its flutter | dark .. bright | beds |
-| **WIND** (v1.9) | noise through a resonance near the note, swept by gusts that come and go (in key) | breathy .. whistling | TEMPLE's and BLOOM's beds |
-| **GLASS** (v1.9) | glassy and sparse: now and then a soft tick rings a few glass partials on the note's octaves and fifths | sparse .. busier | textures |
-| **RUMBLE** (v1.9) | brown noise, low and dark, under the note | deeper .. rougher | beds |
-| **DIGITAL** (v1.9) | random steps held at the note's multiples, few bits: chirps and fizz | coarse and slow .. fine and quick | FIZZ's textures |
-| **METAL** (v1.9) | six squares out of tune with each other (an 808's cymbal) at the note's register, rung through a band | dark .. bright | textures |
-| **BREATH** (v1.9) | noise through a whisper's two formants, fluttering | the vowel | textures |
-| **808** (v1.9) | an 808's bass: a sine dropping into its note from above at each note, then driven | clean .. saturated | basslines |
-| **BONGO** (v1.9) | west-coast: a sine bent by its own modulator (the ratio its variant's) and folded, through its own low-pass gate struck by each note: bubbly, plonking | the fold and the bend | details, plucks |
-| **SPECTRAL** (v1.9) | a spectral resonator: six resonances on the note's scale (root, octave, fifth, two octaves, its third and fifth), breathed on by noise and struck by each note, each partial shimmering | few and dark .. many, narrow and bright | drones, glints |
-| **FREEZE** (v1.9) | granular freeze: three grains of the garden's own sound of the last three seconds (the other oscillators', never its own), round a moment held at each note, an octave up or down now and then: silent if nothing else sounds | grains short and scattered .. long and smeared | TEMPLE's drones, beds |
+| **CRACKLE** (v2.0) | an old record's crackle: pops big and small over a breath of hiss | how many pops | SWAMP's bed |
+| **RAIN** (v2.0) | rain: drops, each a tiny ring at its own pitch, high up | light .. heavy | beds |
+| **HISS** (v2.0) | a tape's hiss, breathing with its flutter | dark .. bright | beds |
+| **WIND** (v2.0) | noise through a resonance near the note, swept by gusts that come and go (in key) | breathy .. whistling | TEMPLE's and BLOOM's beds |
+| **GLASS** (v2.0) | glassy and sparse: now and then a soft tick rings a few glass partials on the note's octaves and fifths | sparse .. busier | textures |
+| **RUMBLE** (v2.0) | brown noise, low and dark, under the note | deeper .. rougher | beds |
+| **DIGITAL** (v2.0) | random steps held at the note's multiples, few bits: chirps and fizz | coarse and slow .. fine and quick | FIZZ's textures |
+| **METAL** (v2.0) | six squares out of tune with each other (an 808's cymbal) at the note's register, rung through a band | dark .. bright | textures |
+| **BREATH** (v2.0) | noise through a whisper's two formants, fluttering | the vowel | textures |
+| **808** (v2.0) | an 808's bass: a sine dropping into its note from above at each note, then driven | clean .. saturated | basslines |
+| **BONGO** (v2.0) | west-coast: a sine bent by its own modulator (the ratio its variant's) and folded, through its own low-pass gate struck by each note: bubbly, plonking | the fold and the bend | details, plucks |
+| **SPECTRAL** (v2.0) | a spectral resonator: six resonances on the note's scale (root, octave, fifth, two octaves, its third and fifth), breathed on by noise and struck by each note, each partial shimmering | few and dark .. many, narrow and bright | drones, glints |
+| **FREEZE** (v2.0) | granular freeze: three grains of the garden's own sound of the last three seconds (the other oscillators', never its own), round a moment held at each note, an octave up or down now and then: silent if nothing else sounds | grains short and scattered .. long and smeared | TEMPLE's drones, beds |
 
 Cables can move any of them: an FM cable bends their pitch, PM pushes their phase, a SHAPE cable sweeps the SHAPE
 above at audio rate (a VOICE's vowel gurgling, a FOLD's folds shimmering), and a SYNC cable restarts them (PING,
@@ -314,7 +314,7 @@ fifth (so they stay in key); the inharmonic ones go mostly to hidden modulators,
 | Knob | Setting | Range |
 |---|---|---|
 | K1 | **OCTAVE** (also HOME held + its knob) | -3 to +2 |
-| K2 | **GLIDE**: sliding from note to note | 0 (none) to 100 (about 30 ms since v1.9: always quick; about half a second before) |
+| K2 | **GLIDE**: sliding from note to note | 0 (none) to 100 (about 30 ms since v2.0: always quick; about half a second before) |
 | K3 | **PAN** | L50, C, R50 |
 | K4 | **LEVEL** (as at home) | 0 to 100 |
 
@@ -476,7 +476,7 @@ overlap (the chords keep sounding under the lead, the bass under the stabs). **O
 one envelope and the one filter, as one tangled instrument (the other half of FIZZ's and BLOOM's rolls). Each oscillator
 still only sounds after its own sequencer's notes, fading on the envelope's times, so a bass never hangs on under
 every note of the lead. An oscillator neither sequencer plays goes with
-the first's. **EACH** (since v1.9, FIZZ's rolls): every oscillator through an envelope, a filter and a FILTER ENV of
+the first's. **EACH** (since v2.0, FIZZ's rolls): every oscillator through an envelope, a filter and a FILTER ENV of
 its own, opened only by its own notes and following its own pitch, so four sounds never blur into one. On EACH, a sound
 the roll marks as the **bed** stays open all the time, a drone under the others' notes (FIZZ's: it never falls silent).
 
@@ -488,7 +488,7 @@ the roll marks as the **bed** stays open all the time, a drone under the others'
   fade is a short one when DRONE is first switched on. Stop with PLAY and it keeps sounding: play the keys over it.
 - **LEGATO**: a mono synth's single trigger, as on a Bass Station: a note that comes while the last one is still held
   (its gate long enough to reach it, or a SLIDE step's) ties on: no new attack, no new filter envelope, nothing struck
-  again, the pitch gliding there (about 10 ms since v1.9, or slower if that oscillator's GLIDE is). Otherwise each note starts
+  again, the pitch gliding there (about 10 ms since v2.0, or slower if that oscillator's GLIDE is). Otherwise each note starts
   fresh. On the keys: hold one, press another, and it glides there; let go of all of them and it releases. For
   303-style ties, turn up SLIDE on the ACCENTS page.
 
@@ -547,7 +547,7 @@ shapes each note.
 | K1 | **CHORUS**: how much, of the kind EFFECTS 2 says | dry to lush |
 | K2 | **LO-FI**: tape, digital, distortion or fold, as EFFECTS 2 says | a touch to a lot |
 | K3 | **COMP**: a compressor squeezing the voice together (its make-up automatic: turning it up never dips the level) | glue to pumping |
-| K4 | **WIDTH**: how far apart the oscillators' pans spread (and, under halfway, how far an LFO pans them). Yours: a roll keeps it, except that BLOOM brings it down to 20 at most (near mono), FIZZ to 45 (since v1.9; 20 before) | mono to wide |
+| K4 | **WIDTH**: how far apart the oscillators' pans spread (and, under halfway, how far an LFO pans them). Yours: a roll keeps it, except that BLOOM brings it down to 20 at most (near mono), FIZZ to 45 (since v2.0; 20 before) | mono to wide |
 
 They work on the whole voice, after the envelope, in this order: LO-FI, CHORUS, COMP. There is no reverb or echo: the
 garden stays dry and close, and sits in the same space as the drums. (Each oscillator has an ENTROPY of its own, on the
@@ -761,10 +761,10 @@ What REC deals. Each is made to sit with one of Expectation Reality's, at its te
 
 | Personality | With | BPM | It deals |
 |---|---|---|---|
-| **FIZZ** | BRAINDANCE | 140 | **Since v1.9 (a draft, after the owner's references: Autechre and Richard Devine): bright, grainy, detailed, never silent.** VOICES **EACH**, the top left open, four sounds with their own jobs: a **lead** of metallic or digital tone (FM, CZ, BITS, LOGIC, SYNC, TERRAIN, a wavetable) whose notes hop onto the **detail**, small struck, grained or whistling sounds an octave up (MODAL, PING, GRAINS, NOISE, BITS, LOGIC); a **bass** line an octave down (FM, CZ, REESE, SYNC, a saw); and a quiet **bed** held open underneath, slowly churning (GRAINS, CHAOS, TERRAIN, SCANNED, NOISE, BOWED, a wavetable). ENTROPY on all four for grain, a digital crush two rolls in five; the lead cut up and mutating (GLITCH, MUTANT, PHASE, EUCLID, TURING, now and then RATCHET) on 9 to 16 steps, its timbre or grain moving each step; the bass sparse against it; wider, each note placed (PANNING). Before v1.9: Warp-style braindance, dark and rhythmic (since v1.5). The first sequencer a **lead** whose interest is its rhythm, on a few notes (half an octave, sometimes one), sparse and mostly in eighths (since v1.7: room between the notes): a fragment mutating (MUTANT), two phases drifting (PHASE, often on an odd length), a Euclid pattern in eighth-note triplets or dotted eighths, a chance pattern (PROB), now and then notes rolled into bursts, a cell cut up, a bouncing ball; six rolls in ten it hops between its sounds (RANDOM, CYCLE or WAVE SEQ),  and its timbre moves in a figure (a lane), now and then at random each step. Its sound an **SH-101** saw with a quick filter blip (not acid), a **Juno** now and then, a **CZ** bend or resonant zap, a **DX** growl, a crushed **BITS** lead or a **wavetable**, sometimes driven; the filter open (since v1.6: defined, not woolly), the notes short, no LO-FI, a light chorus, the lead louder than the bass; hopping, it hops to a sound with a character of its own (a DX growl, a CZ zap, a FOLD or a REESE). Since v1.7 the lead's ENTROPY up now and then (warped or bent, now and then grained), sometimes thrown each step by an LFO, and two rolls in five a LO-FI DISTORTION or FOLD, bright and close (never tape or the crush). The second a **bassline** off the kick's 1 and 3, sparse, two bars mostly (or a sparse line in eighths): a **DX "Lately"** FM bass, a **REESE** or an SH-101 square, a sub an octave under each. Dark scales only (Phrygian and harmonic minor most, minor, hirajoshi, the minor pentatonic rarely) |
-| **BLOOM** | FLOORS | 130 | **Since v1.9: peak-time hypnotic techno.** VOICES **EACH**, the top open: a rolling **bassline** (BASSLINE, in the gaps of a four-on-the-floor kick) on an FM growl, a REESE, a saw or a sub; **stabs** on a length against the bar (3, 5, 6, 7, 10 or 12 steps), a fifth apart or alone, on a REESE, KEYS, a wavetable or FM, a metal ping over them now and then; the filter snapping each stab and swept slowly over bars; a **bed** of dark air or hiss held underneath (HOLD); now and then driven (LO-FI DISTORTION). Before v1.9: techno, dark, round, not acid. The first sequencer a driving **bassline** off every beat (a SUB, a dark FM bass or a REESE, with a saw under it), a bar long mostly, sixteenths full; the second leaning against it (**polymetric**, three against four mostly), sparse, on half an octave: either **dub-techno stabs** (two oscillators a fifth apart, or one alone: FM, saws, folds or REESE mostly) or a hypnotic **plucked line** (PING or STRING). Dark scales, the filter low; little resonance or squelch; one to three cables, into the timbres and the filter; GATE; GLUE; a chorus always |
-| **TEMPLE** | CLOUDS | 65 | **Since v1.9, a facelift toward Tim Hecker and Oneohtrix Point Never: modern ambient drone.** VOICES **EACH**: two **drones** held open (HOLD) a third or a fifth apart on a slow line (FALL, DRUNK or MELODY, a bar or two a note), bowed, wavetable, scanned, REESE, VOICE, GRAINS or CHAOS, swelling and saturating slowly (their levels and ENTROPY breathing); over them an **arpeggio** of glass or Juno-like pulses (ARP, TURING or MUTANT, eighths or sixteenths), or three rolls in ten only sparse glints; a **texture** of hiss or grains held under it all; an ensemble chorus, LO-FI DISTORTION (Hecker's saturation) or worn tape, SP-404 now and then, a shimmer (the frequency shifter) one roll in four. Before v1.9: slow, harmonious, ambient and meditative drones: always **DRONE**, VOICES **PAIRS**; sines, bowed tones, soft FM and vowels, barely folded folds (a string, a ping or KEYS now and then; one roll in ten a quiet breath of noise an octave down); both sequencers **FALL** on the home chord's notes, quarter-note steps on long loops; the filter mostly closed and soft, its envelope swelling each note in over half a second to a few seconds; no pitch movement, smooth slow LFOs only (nothing faster than 0.6 Hz); the cables only a gentle glassy PM; consonant scales; nothing driven, no breaks (since v1.5); since v1.7 one sound in three a gentle ENTROPY (its cycle warped, no more), now and then breathing on a sine over four or eight bars, and one roll in three a LO-FI FOLD barely turned: a round warmth, glassy at most |
-| **SWAMP** | IMPLODE | 85 | **Since v1.9: lo-fi hip hop and Burial.** VOICES **EACH**. Two rolls in three: **7th chords** on KEYS (or a soft wavetable) a bar each, a **sub** on their roots, a **voice** singing a few notes, sliding (or a pluck, an e-piano, a bowed tone); one in three Burial's side: a ghostly pad drifting (FALL, two bars a note) and the voice in sixteenths, chopped and sliding. Always the **crackle and rain** of an old record held underneath (a NOISE hiss, HOLD, its ENTROPY breathing), worn tape, a VHS or WARBLE chorus's wobble, SP-404 mostly, swung (55-70). Before v1.9: lo-fi, two ways, VOICES **PAIRS**. Three rolls in four (since v1.5) **LO-FI CHORDS**: the first sequencer CHORDS, a 7th chord on **KEYS** a bar or two each, comped now and then, a soft pad or a bell an octave over them (no sub: light, not deep); the second a **simple melody** (MELODY mostly, MARKOV or DRUNK) in eighths or quarters over an octave, on a pluck mostly (PING), a voice, an e-piano, a sine or a warm saw, in the chords' octave (an octave up was twee); a chorus, a little tape, GLUE, nothing driven or crushed; minor mostly, Dorian, harmonic minor or Phrygian now and then, never major (since v1.7). The fourth roll **experimental and broken**: the first sequencer **slow** (FALL, DRUNK, MELODY or TURING, a step every bar to every two bars): long bowed tones, breathy vowels, wavetables, KEYS or strings; the second **fast and broken** (GLITCH, MUTANT, TURING or RATCHET in 1/16T, 1/32, 1/16 or 1/8T): pings and CZ resonance, or crushed BITS and BUBBLE; heavy tape and digital lo-fi, sometimes the frequency shifter swirling, **BREAKS** up; since v1.7 its experimental side two rolls in five past the digital crush into LO-FI DISTORTION or FOLD, and ENTROPY on its sounds |
+| **FIZZ** | BRAINDANCE | 140 | **Since v2.0 (a draft, after the owner's references: Autechre and Richard Devine): bright, grainy, detailed, never silent.** VOICES **EACH**, the top left open, four sounds with their own jobs: a **lead** of metallic or digital tone (FM, CZ, BITS, LOGIC, SYNC, TERRAIN, a wavetable) whose notes hop onto the **detail**, small struck, grained or whistling sounds an octave up (MODAL, PING, GRAINS, NOISE, BITS, LOGIC); a **bass** line an octave down (FM, CZ, REESE, SYNC, a saw); and a quiet **bed** held open underneath, slowly churning (GRAINS, CHAOS, TERRAIN, SCANNED, NOISE, BOWED, a wavetable). ENTROPY on all four for grain, a digital crush two rolls in five; the lead cut up and mutating (GLITCH, MUTANT, PHASE, EUCLID, TURING, now and then RATCHET) on 9 to 16 steps, its timbre or grain moving each step; the bass sparse against it; wider, each note placed (PANNING). Before v2.0: Warp-style braindance, dark and rhythmic (since v1.5). The first sequencer a **lead** whose interest is its rhythm, on a few notes (half an octave, sometimes one), sparse and mostly in eighths (since v1.7: room between the notes): a fragment mutating (MUTANT), two phases drifting (PHASE, often on an odd length), a Euclid pattern in eighth-note triplets or dotted eighths, a chance pattern (PROB), now and then notes rolled into bursts, a cell cut up, a bouncing ball; six rolls in ten it hops between its sounds (RANDOM, CYCLE or WAVE SEQ),  and its timbre moves in a figure (a lane), now and then at random each step. Its sound an **SH-101** saw with a quick filter blip (not acid), a **Juno** now and then, a **CZ** bend or resonant zap, a **DX** growl, a crushed **BITS** lead or a **wavetable**, sometimes driven; the filter open (since v1.6: defined, not woolly), the notes short, no LO-FI, a light chorus, the lead louder than the bass; hopping, it hops to a sound with a character of its own (a DX growl, a CZ zap, a FOLD or a REESE). Since v1.7 the lead's ENTROPY up now and then (warped or bent, now and then grained), sometimes thrown each step by an LFO, and two rolls in five a LO-FI DISTORTION or FOLD, bright and close (never tape or the crush). The second a **bassline** off the kick's 1 and 3, sparse, two bars mostly (or a sparse line in eighths): a **DX "Lately"** FM bass, a **REESE** or an SH-101 square, a sub an octave under each. Dark scales only (Phrygian and harmonic minor most, minor, hirajoshi, the minor pentatonic rarely) |
+| **BLOOM** | FLOORS | 130 | **Since v2.0: peak-time hypnotic techno.** VOICES **EACH**, the top open: a rolling **bassline** (BASSLINE, in the gaps of a four-on-the-floor kick) on an FM growl, a REESE, a saw or a sub; **stabs** on a length against the bar (3, 5, 6, 7, 10 or 12 steps), a fifth apart or alone, on a REESE, KEYS, a wavetable or FM, a metal ping over them now and then; the filter snapping each stab and swept slowly over bars; a **bed** of dark air or hiss held underneath (HOLD); now and then driven (LO-FI DISTORTION). Before v2.0: techno, dark, round, not acid. The first sequencer a driving **bassline** off every beat (a SUB, a dark FM bass or a REESE, with a saw under it), a bar long mostly, sixteenths full; the second leaning against it (**polymetric**, three against four mostly), sparse, on half an octave: either **dub-techno stabs** (two oscillators a fifth apart, or one alone: FM, saws, folds or REESE mostly) or a hypnotic **plucked line** (PING or STRING). Dark scales, the filter low; little resonance or squelch; one to three cables, into the timbres and the filter; GATE; GLUE; a chorus always |
+| **TEMPLE** | CLOUDS | 65 | **Since v2.0, a facelift toward Tim Hecker and Oneohtrix Point Never: modern ambient drone.** VOICES **EACH**: two **drones** held open (HOLD) a third or a fifth apart on a slow line (FALL, DRUNK or MELODY, a bar or two a note), bowed, wavetable, scanned, REESE, VOICE, GRAINS or CHAOS, swelling and saturating slowly (their levels and ENTROPY breathing); over them an **arpeggio** of glass or Juno-like pulses (ARP, TURING or MUTANT, eighths or sixteenths), or three rolls in ten only sparse glints; a **texture** of hiss or grains held under it all; an ensemble chorus, LO-FI DISTORTION (Hecker's saturation) or worn tape, SP-404 now and then, a shimmer (the frequency shifter) one roll in four. Before v2.0: slow, harmonious, ambient and meditative drones: always **DRONE**, VOICES **PAIRS**; sines, bowed tones, soft FM and vowels, barely folded folds (a string, a ping or KEYS now and then; one roll in ten a quiet breath of noise an octave down); both sequencers **FALL** on the home chord's notes, quarter-note steps on long loops; the filter mostly closed and soft, its envelope swelling each note in over half a second to a few seconds; no pitch movement, smooth slow LFOs only (nothing faster than 0.6 Hz); the cables only a gentle glassy PM; consonant scales; nothing driven, no breaks (since v1.5); since v1.7 one sound in three a gentle ENTROPY (its cycle warped, no more), now and then breathing on a sine over four or eight bars, and one roll in three a LO-FI FOLD barely turned: a round warmth, glassy at most |
+| **SWAMP** | IMPLODE | 85 | **Since v2.0: lo-fi hip hop and Burial.** VOICES **EACH**. Two rolls in three: **7th chords** on KEYS (or a soft wavetable) a bar each, a **sub** on their roots, a **voice** singing a few notes, sliding (or a pluck, an e-piano, a bowed tone); one in three Burial's side: a ghostly pad drifting (FALL, two bars a note) and the voice in sixteenths, chopped and sliding. Always the **crackle and rain** of an old record held underneath (a NOISE hiss, HOLD, its ENTROPY breathing), worn tape, a VHS or WARBLE chorus's wobble, SP-404 mostly, swung (55-70). Before v2.0: lo-fi, two ways, VOICES **PAIRS**. Three rolls in four (since v1.5) **LO-FI CHORDS**: the first sequencer CHORDS, a 7th chord on **KEYS** a bar or two each, comped now and then, a soft pad or a bell an octave over them (no sub: light, not deep); the second a **simple melody** (MELODY mostly, MARKOV or DRUNK) in eighths or quarters over an octave, on a pluck mostly (PING), a voice, an e-piano, a sine or a warm saw, in the chords' octave (an octave up was twee); a chorus, a little tape, GLUE, nothing driven or crushed; minor mostly, Dorian, harmonic minor or Phrygian now and then, never major (since v1.7). The fourth roll **experimental and broken**: the first sequencer **slow** (FALL, DRUNK, MELODY or TURING, a step every bar to every two bars): long bowed tones, breathy vowels, wavetables, KEYS or strings; the second **fast and broken** (GLITCH, MUTANT, TURING or RATCHET in 1/16T, 1/32, 1/16 or 1/8T): pings and CZ resonance, or crushed BITS and BUBBLE; heavy tape and digital lo-fi, sometimes the frequency shifter swirling, **BREAKS** up; since v1.7 its experimental side two rolls in five past the digital crush into LO-FI DISTORTION or FOLD, and ENTROPY on its sounds |
 
 Choosing a personality changes what the **next** REC deals; the patch playing stays. Stopped, it brings its tempo.
 
@@ -863,12 +863,12 @@ the scale's degrees: in A minor, I VI III VII is A minor, F, C, G. The chords ch
 first beat (Expectation Reality's bar, when following its clock). The keys still play the scale as it is, and NOTES
 OUT still sends the key's root each bar (so Expectation Reality's FOLLOW keeps the key). REC no longer deals progressions (since v1.5): set one here by hand if you want the harmony to move.
 
-**ARRANGE** turns the patch into a track. **Since v1.9, on a v1.9 roll, it plays through the sixteen CLIPS by itself**
+**ARRANGE** turns the patch into a track. **Since v2.0, on a v2.0 roll, it plays through the sixteen CLIPS by itself**
 (section 15): INTRO, MAIN, MAIN 2, BUILD, PEAK, BREAK, B, B 2, a FILL, PEAK, MAIN 3, GROOVE, SOLO, HALF, B 3, FILL 2,
 round again from MAIN, OUTRO; each clip 4, 8 or 16 bars (ARRANGE's 16, 32 or 64), a fill a quarter of that. A white key
-pressed picks the next one, and ARRANGE carries on from there. REC leaves ARRANGE off since v1.9 (the owner's): turn it
+pressed picks the next one, and ARRANGE carries on from there. REC leaves ARRANGE off since v2.0 (the owner's): turn it
 on here for good, or **latch** it from the keys: **OCT+ held + a white key** starts ARRANGE from that clip (4 bars a clip
-with the knob at OFF), a white key alone lets it go and stays on the clip pressed. On a patch saved before v1.9 it moves in its old
+with the knob at OFF), a white key alone lets it go and stays on the clip pressed. On a patch saved before v2.0 it moves in its old
 sections, round and round, over 16, 32 or 64 bars counted from the first beat (Expectation Reality's bar):
 
 | Part of the cycle | Section | What happens |
@@ -886,7 +886,7 @@ a section's edge never clicks. The automatic leveller evens the loudness out ove
 **TAKE TURNS** is call and response: the first sequencer plays for a half bar, bar or two bars, then rests while the
 second answers, and so on. While ARRANGE has one of them out (GROOVE, BREAK), the other plays on alone.
 
-Before v1.9 REC dealt ARRANGE on about half of BLOOM's rolls and a quarter of FIZZ's (16 or 32 bars; BLOOM sometimes 64), on some of TEMPLE's
+Before v2.0 REC dealt ARRANGE on about half of BLOOM's rolls and a quarter of FIZZ's (16 or 32 bars; BLOOM sometimes 64), on some of TEMPLE's
 (64 bars) and SWAMP's; TAKE TURNS on SWAMP (45%, every half bar or bar), TEMPLE (35%, every one or two bars), now and
 then on FIZZ and BLOOM.
 
@@ -980,7 +980,7 @@ line.
 
 ## 15. The keys
 
-**The white keys are the CLIPS** (since v1.9): sixteen parts of one track, the instrument the same in all of them. Press
+**The white keys are the CLIPS** (since v2.0): sixteen parts of one track, the instrument the same in all of them. Press
 one and it's next: it starts when the playing one ends (four bars, or ARRANGE's length, a fill a quarter of it), its key
 blinking till then; the playing one's key lit. Each is the patterns written anew from the sequencers' own settings (a
 seed of its own) and a choice of which oscillators play; nothing is stored, so a clip is always the same when you come
@@ -1058,7 +1058,7 @@ new random value (sample and hold); press harder for wilder values. In the black
 
 A random NOTE stays in the scale: a few of its notes up or down.
 
-**Mutes.** Hold **SEL** (HOME before v1.9) and the bottom four white keys mute and unmute A, B, C and D. While SEL is held they light
+**Mutes.** Hold **SEL** (HOME before v2.0) and the bottom four white keys mute and unmute A, B, C and D. While SEL is held they light
 for the oscillators playing. A muted oscillator fades out, and its notes no longer open the envelope; its cables carry
 on.
 
@@ -1152,7 +1152,7 @@ Wild doesn't mean unusable. Bubble Gardens keeps itself in hand:
   over a few seconds and the whole tilted round 700 Hz toward a balance a little darker than pink, slowly: a harsh roll
   calmed by up to 9 dB, a dull one lifted by no more than 3, each still itself.
 - **The processor.** The four oscillators, their cables and the filter run on one of the FM-1's two cores, the
-  effects on the other. Tap HOME at home to see the load and whether anything dropped. (Since v1.9 each oscillator has
+  effects on the other. Tap HOME at home to see the load and whether anything dropped. (Since v2.0 each oscillator has
   a filter of its own on new rolls, and the VENN and SIERPINSKI visuals draw more than MATRIX: the load is higher than
   before, though within what the FM-1 handled on the heaviest older patches.)
 

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-# the keys: the white ones (HOME held) play the voice in the scale (OCT- / OCT+ their octave), alone the CLIPS (v1.9,
+# the keys: the white ones (HOME held) play the voice in the scale (OCT- / OCT+ their octave), alone the CLIPS (v2.0,
 # tests/clips.txt); the black ones performance effects while held (HOME held: randomisers); SEL held, the bottom four
 # white keys mute and unmute A, B, C, D
 wav keys.wav

@@ -176,12 +176,12 @@ struct Engine {
     volatile float pu_hpw, pu_lpw;
     volatile uint8_t rnd_bits[NSRC]; volatile float rnd_depth[NSRC];
     uint8_t mute[NSRC];
-    /* CLIPS (v1.9, the owner's): sixteen parts of one track on the white keys, each the patterns anew (the same settings, a
+    /* CLIPS (v2.0, the owner's): sixteen parts of one track on the white keys, each the patterns anew (the same settings, a
      * seed of its own, busier or sparser, now and then a fourth up, twice or half as fast) and which oscillators play;
-     * a clip picked starts when the playing one ends; ARRANGE (a v1.9 patch's) plays through them by itself */
+     * a clip picked starts when the playing one ends; ARRANGE (a v2.0 patch's) plays through them by itself */
     int clip, clip_next, clip_ord; uint32_t clip_t0, clip_seed; uint8_t cmute[NSRC];
     int8_t clip_root, clip_rate; float clip_act;
-    uint8_t arr_latch, clip_var;                   /* (v1.9, the owner's: ARRANGE latched on from the keys, OCT+ held + a white key) */
+    uint8_t arr_latch, clip_var;                   /* (v2.0, the owner's: ARRANGE latched on from the keys, OCT+ held + a white key) */
     /* the FM-1's keys: notes played on the whole voice (a ring from the UI loop to the render: on, degree, velocity) */
     volatile uint32_t kq[16]; volatile uint32_t kq_w, kq_r; int keys_down;
     int frozen_pos[NSEQ];
