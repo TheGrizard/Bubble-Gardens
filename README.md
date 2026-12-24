@@ -21,7 +21,8 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
 
 - **A patch, not four voices.** Four oscillators (ANALOG with PWM, SINE, FOLD, FM, SYNC, NOISE, STRING, PING, SUB,
   BUBBLE, VOICE, BITS, KEYS, REESE, BOWED, CZ phase distortion, WAVETABLE, SCANNED synthesis, MODAL bells, CHAOS,
-  GRAINS, LOGIC, wave TERRAIN) run all the time, feeding each other through up to ten audio-rate cables (or a sequencer's melody to anything): FM, PM, timbre,
+  GRAINS, LOGIC, wave TERRAIN; since v1.9 nine noises, CRACKLE, RAIN, HISS, WIND, GLASS, RUMBLE, DIGITAL, METAL and
+  BREATH, and four engines, an 808, a west-coast BONGO, a SPECTRAL resonator and a granular FREEZE of its own sound) run all the time, feeding each other through up to ten audio-rate cables (or a sequencer's melody to anything): FM, PM, timbre,
   ring modulation, sync, EXCITE (one playing another's string or bell), FOLLOW, the filter's cutoffs, feedback loops; or wired as a
   DX100's four FM operators in one of its eight ALGORITHMS. VECTOR morphs round the four, Prophet VS-style. Their mix goes through one low-pass and high-pass
   filter and one envelope: one voice, mutant FM.

@@ -4,8 +4,10 @@
 
 const char *const SRC_NAME[NSRC] = { "A", "B", "C", "D" };
 const char *const TYPE_NAME[NUM_TYPES] = { "ANALOG", "SINE", "FOLD", "FM", "SYNC", "NOISE", "STRING", "PING", "SUB", "BUBBLE", "VOICE", "BITS", "KEYS", "REESE", "BOWED", "CZ", "WAVETABLE", "SCANNED", "MODAL", "CHAOS", "GRAINS",
-                                           "LOGIC", "TERRAIN" };
-const char *const TYPE_SHORT[NUM_TYPES] = { "ANLG", "SINE", "FOLD", "FM", "SYNC", "NOIS", "STRG", "PING", "SUB", "BUBL", "VOX", "BITS", "KEYS", "REES", "BOW", "CZ", "WAVE", "SCAN", "MODL", "CHAO", "GRN", "LOGC", "TERR" };
+                                           "LOGIC", "TERRAIN",
+                                          "CRACKLE", "RAIN", "HISS", "WIND", "GLASS", "RUMBLE", "DIGITAL", "METAL", "BREATH",
+                                          "808", "BONGO", "SPECTRAL", "FREEZE" };
+const char *const TYPE_SHORT[NUM_TYPES] = { "ANLG", "SINE", "FOLD", "FM", "SYNC", "NOIS", "STRG", "PING", "SUB", "BUBL", "VOX", "BITS", "KEYS", "REES", "BOW", "CZ", "WAVE", "SCAN", "MODL", "CHAO", "GRN", "LOGC", "TERR", "CRKL", "RAIN", "HISS", "WIND", "GLAS", "RUMB", "DIGI", "METL", "BRTH", "808", "BONG", "SPEC", "FRZ" };
 const char *const KIND_NAME[NKINDS] = { "FM", "PM", "SHAPE", "RING", "SYNC" };
 const char *const VCA_NAME[NUM_VCA] = { "ENV", "GATE", "DRONE", "LEGATO" };
 const char *const RATIO_NAME[NUM_RATIOS] = { "1:1", "2:1", "3:1", "4:1", "1:2", "3:2", "4:3", "5:4", "7:4", "1.41", "2.76", "3.53" };
@@ -1193,6 +1195,10 @@ static void new_voice(Patch *p, Rng *z, int vca, int dec_lo, int dec_hi, int lp_
  * or texture: one roll in four none (hidden), two in five quieter, the rest as dealt */
 static void bed_dice(Patch *p, int s, Rng *z)
 {
+    int t = p->s[s].type;
+    if (t == T_CRACKLE) p->s[s].shape = (uint8_t)rr(z, 15, 55);   /* (pops now and then, not a fire) */
+    if (t == T_RAIN) p->s[s].shape = (uint8_t)rr(z, 10, 45);
+    if (t == T_GLASS) p->s[s].shape = (uint8_t)rr(z, 15, 60);
     int x = rng_int(z, 100);
     if (x < 25) p->s[s].level = 0;
     else if (x < 65) p->s[s].level = (uint8_t)(p->s[s].level * 3 / 5);
@@ -1214,15 +1220,15 @@ static void new_fizz(Patch *p, Rng *z, int what)
         static const uint8_t LT[7] = { T_FM, T_CZ, T_BITS, T_LOGIC, T_SYNC, T_TERRAIN, T_WAVE }, LW[7] = { 4, 3, 2, 2, 2, 2, 1 };
         src_set(p, 0, z, LT, LW, 7, 30, 80, 15, 55, 74, 82, rng_chance(z, 0.4f) ? 0 : 1, 0);
         if (p->s[0].type == T_FM) p->s[0].var = (uint8_t)(rng_chance(z, 0.5f) ? 5 : 6); else if (p->s[0].type == T_CZ) p->s[0].var = 1;
-        static const uint8_t DT[6] = { T_MODAL, T_PING, T_GRAINS, T_NOISE, T_BITS, T_LOGIC }, DW[6] = { 3, 2, 3, 3, 3, 3 };
-        src_set(p, 1, z, DT, DW, 6, 25, 75, 10, 55, 60, 72, 1, 0);
+        static const uint8_t DT[9] = { T_MODAL, T_PING, T_GRAINS, T_NOISE, T_BITS, T_LOGIC, T_GLASS, T_DIGINOISE, T_BONGO }, DW[9] = { 3, 2, 3, 2, 3, 3, 2, 1, 3 };
+        src_set(p, 1, z, DT, DW, 9, 25, 75, 10, 55, 60, 72, 1, 0);
         if (p->s[1].type == T_NOISE) p->s[1].shape = (uint8_t)(rng_chance(z, 0.5f) ? rr(z, 5, 30) : rr(z, 70, 95));
         if (p->s[1].type == T_MODAL) p->s[1].var = (uint8_t)(rng_chance(z, 0.5f) ? 1 : 2);
         static const uint8_t BT[5] = { T_FM, T_CZ, T_REESE, T_SYNC, T_ANALOG }, BW[5] = { 4, 2, 2, 1, 1 };
         src_set(p, 2, z, BT, BW, 5, 25, 65, 10, 35, 64, 72, -1, rng_chance(z, 0.3f) ? rr(z, 3, 8) : 0);
         if (p->s[2].type == T_FM) p->s[2].var = (uint8_t)(rng_chance(z, 0.5f) ? 0 : 3); else p->s[2].var = 0;
-        static const uint8_t ET[7] = { T_GRAINS, T_CHAOS, T_TERRAIN, T_SCANNED, T_NOISE, T_BOWED, T_WAVE }, EW[7] = { 3, 3, 3, 2, 2, 2, 1 };
-        src_set(p, 3, z, ET, EW, 7, 20, 70, 20, 60, 26, 36, rng_chance(z, 0.5f) ? 0 : 1, 30);
+        static const uint8_t ET[12] = { T_GRAINS, T_CHAOS, T_TERRAIN, T_SCANNED, T_NOISE, T_BOWED, T_WAVE, T_DIGINOISE, T_METAL, T_GLASS, T_SPECTRAL, T_FREEZE }, EW[12] = { 3, 3, 3, 2, 1, 2, 1, 2, 2, 2, 1, 1 };
+        src_set(p, 3, z, ET, EW, 12, 20, 70, 20, 60, 26, 36, rng_chance(z, 0.5f) ? 0 : 1, 30);
         for (int s = 0; s < NSRC; s++) p->s[s].pan = (uint8_t)rr(z, 25, 75);
         p->s[3].sflags = SX_HOLD; bed_dice(p, 3, z); ent_dice(p, z);
         new_voice(p, z, rng_chance(z, 0.6f) ? V_ENV : V_GATE, 25, 55, 78, 96, 10, 35, 25, 50, 10, 30, 1);
@@ -1263,17 +1269,17 @@ static void new_bloom(Patch *p, Rng *z, int what)
     SeqP *a = &p->q[0], *b = &p->q[1];
     roles(p, 0, 3, 1, 2);
     if (what & 1) {
-        static const uint8_t BT[4] = { T_FM, T_REESE, T_ANALOG, T_SUB }, BW[4] = { 4, 3, 2, 1 };
-        src_set(p, 0, z, BT, BW, 4, 15, 50, 0, 20, 76, 84, -1, 0);
+        static const uint8_t BT[5] = { T_FM, T_REESE, T_ANALOG, T_SUB, T_808 }, BW[5] = { 4, 3, 2, 1, 1 };
+        src_set(p, 0, z, BT, BW, 5, 15, 50, 0, 20, 76, 84, -1, 0);
         if (p->s[0].type == T_FM) p->s[0].var = 0; else if (p->s[0].type == T_ANALOG) p->s[0].shape = (uint8_t)rr(z, 0, 20);
-        static const uint8_t ST[5] = { T_REESE, T_KEYS, T_WAVE, T_FM, T_ANALOG }, SW[5] = { 3, 2, 2, 2, 1 };
-        src_set(p, 1, z, ST, SW, 5, 15, 45, 0, 25, 62, 72, 0, 0);
+        static const uint8_t ST[6] = { T_REESE, T_KEYS, T_WAVE, T_FM, T_ANALOG, T_BONGO }, SW[6] = { 3, 2, 2, 2, 1, 1 };
+        src_set(p, 1, z, ST, SW, 6, 15, 45, 0, 25, 62, 72, 0, 0);
         if (p->s[1].type == T_FM) p->s[1].var = (uint8_t)(rng_chance(z, 0.5f) ? 3 : 5);
         if (p->s[1].type == T_ANALOG) p->s[1].shape = (uint8_t)rr(z, 50, 70);
         p->s[2] = p->s[1]; p->s[2].level = (uint8_t)(p->s[1].level - 6);   /* (its partner: a fifth up, a little under it) */
         if (rng_chance(z, 0.25f)) { set_src(&p->s[2], T_FM, rr(z, 30, 60), rr(z, 10, 30), rr(z, 52, 60), 1, 0); p->s[2].var = 5; p->s[2].ratio = 0; }   /* (or a metal ping over it) */
-        static const uint8_t ET[4] = { T_NOISE, T_WAVE, T_BOWED, T_GRAINS }, EW[4] = { 4, 2, 1, 2 };
-        src_set(p, 3, z, ET, EW, 4, 10, 40, 20, 50, 22, 32, rng_chance(z, 0.5f) ? 0 : 1, 40);
+        static const uint8_t ET[8] = { T_HISS, T_WIND, T_RUMBLE, T_METAL, T_NOISE, T_GRAINS, T_WAVE, T_BOWED }, EW[8] = { 3, 3, 1, 2, 2, 1, 1, 1 };
+        src_set(p, 3, z, ET, EW, 8, 10, 40, 20, 50, 22, 32, rng_chance(z, 0.5f) ? 0 : 1, 40);
         p->s[3].sflags = SX_HOLD; bed_dice(p, 3, z);
         p->s[0].pan = 50; p->s[1].pan = (uint8_t)rr(z, 35, 50); p->s[2].pan = (uint8_t)rr(z, 50, 65); p->s[3].pan = 50;
         new_voice(p, z, V_GATE, 25, 45, 50, 70, 15, 45, 30, 60, 8, 25, 1);
@@ -1317,14 +1323,14 @@ static void new_temple(Patch *p, Rng *z, int what)
     if (what & 1) {
         static const uint8_t DT[5] = { T_BOWED, T_WAVE, T_SCANNED, T_REESE, T_VOICE }, DW[5] = { 3, 2, 2, 1, 1 };
         src_set(p, 0, z, DT, DW, 5, 20, 70, 15, 55, 60, 72, rng_chance(z, 0.5f) ? -1 : 0, rr(z, 30, 60));
-        static const uint8_t D2[5] = { T_GRAINS, T_VOICE, T_WAVE, T_BOWED, T_CHAOS }, D2W[5] = { 3, 2, 2, 1, 1 };
-        src_set(p, 1, z, D2, D2W, 5, 20, 60, 20, 60, 48, 60, rng_chance(z, 0.6f) ? 0 : 1, rr(z, 30, 60));
+        static const uint8_t D2[7] = { T_GRAINS, T_VOICE, T_WAVE, T_BOWED, T_CHAOS, T_SPECTRAL, T_FREEZE }, D2W[7] = { 3, 2, 2, 1, 1, 2, 2 };
+        src_set(p, 1, z, D2, D2W, 7, 20, 60, 20, 60, 48, 60, rng_chance(z, 0.6f) ? 0 : 1, rr(z, 30, 60));
         if (p->s[1].type == T_CHAOS) p->s[1].shape = (uint8_t)rr(z, 10, 35);
-        static const uint8_t AT[5] = { T_WAVE, T_ANALOG, T_MODAL, T_FM, T_PING }, AW[5] = { 2, 2, 2, 1, 1 };
-        src_set(p, 2, z, AT, AW, 5, 20, 70, 0, 30, 50, 62, rng_chance(z, 0.7f) ? 1 : 0, 0);
+        static const uint8_t AT[7] = { T_WAVE, T_ANALOG, T_MODAL, T_FM, T_PING, T_BONGO, T_SPECTRAL }, AW[7] = { 2, 2, 2, 1, 1, 1, 1 };
+        src_set(p, 2, z, AT, AW, 7, 20, 70, 0, 30, 50, 62, rng_chance(z, 0.7f) ? 1 : 0, 0);
         if (p->s[2].type == T_MODAL) p->s[2].var = 1; else if (p->s[2].type == T_FM) p->s[2].var = 2;
-        static const uint8_t TT[3] = { T_NOISE, T_GRAINS, T_CHAOS }, TW[3] = { 3, 2, 1 };
-        src_set(p, 3, z, TT, TW, 3, 5, 30, 40, 80, 30, 40, 1, 40);
+        static const uint8_t TT[8] = { T_WIND, T_BREATH, T_RUMBLE, T_GLASS, T_HISS, T_GRAINS, T_NOISE, T_CHAOS }, TW[8] = { 3, 2, 1, 3, 1, 2, 1, 1 };
+        src_set(p, 3, z, TT, TW, 8, 5, 30, 40, 80, 30, 40, 1, 40);
         p->s[0].sflags = SX_HOLD; p->s[1].sflags = SX_HOLD; p->s[3].sflags = SX_HOLD; bed_dice(p, 3, z); ent_dice(p, z);
         for (int s = 0; s < NSRC; s++) p->s[s].pan = (uint8_t)rr(z, 25, 75);
         new_voice(p, z, V_ENV, 45, 75, 45, 70, 10, 30, 10, 30, 30, 60, 1);
@@ -1375,13 +1381,15 @@ static void new_swamp(Patch *p, Rng *z, int what)
     if (what & 1) {
         if (ghost) { static const uint8_t GT[2] = { T_WAVE, T_BOWED }, GW[2] = { 1, 1 }; src_set(p, 0, z, GT, GW, 2, 15, 45, 0, 20, 58, 68, 0, 20); }
         else { static const uint8_t KT[2] = { T_KEYS, T_WAVE }, KW[2] = { 3, 1 }; src_set(p, 0, z, KT, KW, 2, 20, 50, 0, 15, 60, 70, 0, 0); }
-        static const uint8_t ST[1] = { T_SUB }, SW[1] = { 1 };
-        src_set(p, 1, z, ST, SW, 1, 50, 90, 0, 0, 62, 72, -1, 0);
-        static const uint8_t VT[5] = { T_VOICE, T_PING, T_KEYS, T_WAVE, T_BOWED }, VW[5] = { 4, 2, 1, 1, 1 };
-        src_set(p, 2, z, VT, VW, 5, 20, 60, 0, 20, 56, 66, rng_chance(z, ghost ? 0.7f : 0.4f) ? 1 : 0, 0);
+        static const uint8_t ST[2] = { T_SUB, T_808 }, SW[2] = { 1, 1 };
+        src_set(p, 1, z, ST, SW, 2, 50, 90, 0, 0, 62, 72, -1, 0);
+        if (p->s[1].type == T_808) p->s[1].shape = (uint8_t)rr(z, 10, 45);   /* (an 808 under the chords: warm, a little driven) */
+        static const uint8_t VT[6] = { T_VOICE, T_PING, T_KEYS, T_WAVE, T_BOWED, T_BONGO }, VW[6] = { 4, 2, 1, 1, 1, 1 };
+        src_set(p, 2, z, VT, VW, 6, 20, 60, 0, 20, 56, 66, rng_chance(z, ghost ? 0.7f : 0.4f) ? 1 : 0, 0);
         if (p->s[2].type == T_VOICE) p->s[2].glide = (uint8_t)rr(z, 5, 15);
-        static const uint8_t NT[1] = { T_NOISE }, NW[1] = { 1 };
-        src_set(p, 3, z, NT, NW, 1, 0, 20, 50, 80, 18, 28, 1, 0);   /* (hiss: the record's crackle, the rain) */
+        static const uint8_t NT[4] = { T_CRACKLE, T_RAIN, T_HISS, T_NOISE }, NW[4] = { 4, 2, 3, 1 };
+        src_set(p, 3, z, NT, NW, 4, 15, 55, 0, 30, 18, 28, 1, 0);   /* (the record's crackle, the rain, the tape's hiss) */
+        if (p->s[3].type == T_NOISE) { p->s[3].shape = (uint8_t)rr(z, 0, 20); p->s[3].ent = (uint8_t)rr(z, 50, 80); }
         p->s[3].sflags = SX_HOLD; bed_dice(p, 3, z);
         p->s[0].pan = (uint8_t)rr(z, 40, 60); p->s[1].pan = 50; p->s[2].pan = (uint8_t)rr(z, 30, 70); p->s[3].pan = 50;
         new_voice(p, z, V_GATE, 40, 65, 64, 82, 5, 20, 5, 20, 30, 55, 0);

@@ -23,13 +23,27 @@ int engine_raw;                          /* (tools/render's measuring: 1 no leve
 static inline int vca_of(const Engine *e, int v) { return e->nv == NSRC && (e->p->s[v].sflags & SX_HOLD) ? V_DRONE : e->p->vca; }
 
 static const float TGAIN[NUM_TYPES] = { 0.39f, 0.58f, 0.46f, 0.46f, 0.62f, 2.42f, 1.17f, 2.58f, 0.70f, 0.58f, 0.60f, 0.52f, 1.25f, 0.86f, 3.1f, 0.55f, 0.62f,
-                                         1.29f, 1.93f, 0.66f, 0.82f, 0.55f, 0.59f };   /* (v1.2's six, measured: tools/render types) */
+                                         1.29f, 1.93f, 0.66f, 0.82f, 0.55f, 0.59f,   /* (v1.2's six, measured: tools/render types) */
+                                         5.0f, 3.5f, 1.4f, 1.47f, 8.0f, 2.4f, 0.76f, 1.47f, 3.7f,
+                                         0.41f, 0.79f, 1.45f, 2.0f };   /* (v1.9's engines) */   /* (v1.9's noises, measured; the sparse
+                                                  * ones, CRACKLE and RAIN, held under their loudness: their pops never jump out) */
 
 static inline int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 static inline float from16(int16_t v) { return (float)v * (1.0f / 16384.0f); }
 static inline int16_t to16(float x) { x = clampf(x, -1.99f, 1.99f); return (int16_t)(x * 16384.0f); }
 static inline uint32_t xs(uint32_t *s) { uint32_t x = *s; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return *s = x; }
 static inline float noise_bi(uint32_t *s) { return (float)(int32_t)xs(s) * (1.0f / 2147483648.0f); }
+
+/* FREEZE's (v1.9): the garden's own sound of the last ~3 seconds (the oscillators that aren't FREEZE, through their
+ * envelopes), at half the rate, 16-bit: 128 KB, in the pool on the device */
+#define FZ_N 65536
+#define FZ_RATE (SR * 0.5f)
+#ifdef PLAT_POOL
+static int16_t fz_buf[FZ_N] PLAT_POOL;
+#else
+static int16_t fz_buf[FZ_N];
+#endif
+static int fz_w; static float fz_acc; static int fz_half;
 
 /* the garden's register: the key's root between C3 and B3 (131-247 Hz), the first pair's notes from there and the
  * second's a third to a fifth above: low mids, layered, under the 2 kHz where Expectation Reality's hats live and
@@ -631,6 +645,17 @@ static void start_note(Engine *e, const Ev *v)
             break;
         }
         case T_BUBBLE: if (!tie) S->sw = 1.0f; break;
+        case T_808: if (!tie) S->sw = 1.0f; break;
+        case T_BONGO: case T_FREEZE: if (!tie) S->exc = 0.3f + 0.7f * v1; break;
+        case T_SPECTRAL: {                       /* its partials on the note's scale: the octave, the fifth above it, two
+                                                  * octaves, the third and the fifth above those */
+            const int sn = sc->n ? sc->n : 7, SO[5] = { sn, sn + 4, 2 * sn, 2 * sn + 2, 2 * sn + 4 };
+            int base = deg_note(sc, 0, deg);
+            for (int k = 0; k < 3; k++) S->md_r[k + 1] = fm_exp2f((float)(deg_note(sc, 0, deg + SO[k]) - base) * (1.0f / 12.0f));
+            for (int k = 0; k < 2; k++) S->gra[k] = fm_exp2f((float)(deg_note(sc, 0, deg + SO[3 + k]) - base) * (1.0f / 12.0f));
+            if (!tie) S->exc = v1;
+            break;
+        }
         case T_KEYS: {                           /* the chord on this note, in the scale: root, third, fifth, seventh (or, its
                                                   * odd variants, rootless: third, fifth, seventh, ninth), struck (rising over
                                                   * ~3 ms from wherever it is: never a click) */
@@ -1225,6 +1250,194 @@ static inline float osc_tick(Src *S, const SrcP *sp, float inc, float fmv, float
         x = S->r1lp * 0.8f;
         break;
     }
+    /* v1.9's noises (the owner's: "different types of noise"), each a bed's or a texture's; SHAPE as each says */
+    case T_CRACKLE: {                            /* an old record's crackle: pops, big and small, over a breath of hiss: SHAPE
+                                                  * how many */
+        float u = noise_bi(&S->noise) * 0.5f + 0.5f;
+        if (u < (3.0f + shp * shp * 400.0f + (fmv + po) * 40.0f) * (1.0f / SR)) {
+            float a = noise_bi(&S->noise), b = noise_bi(&S->noise) * 0.5f + 0.5f;
+            S->hold = a * (0.25f + 0.75f * b * b * b); S->hcnt = 1.0f;
+        }
+        S->fb += (S->hold * S->hcnt - S->fb) * 0.6f;   /* (each pop rising over a sample or two: crisp, not a digital edge) */
+        float pop = S->fb; S->hcnt *= 0.55f;
+        S->r1lp += 0.25f * (pop - S->r1lp);      /* (the pop's thump taken out: a click, not a knock) */
+        S->r2lp += 0.3f * (noise_bi(&S->noise) - S->r2lp);
+        x = (pop - S->r1lp) * 2.2f + S->r2lp * 0.035f + exc * 0.3f;
+        break;
+    }
+    case T_RAIN: {                               /* rain: drops, each a tiny ring at its own pitch, high up: SHAPE light .. heavy */
+        float u = noise_bi(&S->noise) * 0.5f + 0.5f;
+        if (u < (30.0f + shp * shp * 1500.0f) * (1.0f / SR)) {
+            float v = noise_bi(&S->noise) * 0.5f + 0.5f;
+            S->fb = clampf(2.0f * PI_F * 1500.0f * fm_exp2f(v * 2.3f) * clampf(1.0f + (fmv + po) * 0.3f, 0.3f, 3.0f) / SR, 0.05f, 0.9f);
+            S->hold = (noise_bi(&S->noise) * 0.5f + 0.5f) * 0.9f + 0.1f;
+        } else S->hold = 0.0f;
+        S->r1lp += S->fb * S->r1bp; float hp = S->hold + exc * 0.2f - S->r1lp - 0.12f * S->r1bp; S->r1bp += S->fb * hp;
+        S->r2lp += 0.08f * (noise_bi(&S->noise) - S->r2lp);
+        x = S->r1bp * 0.9f + S->r2lp * 0.06f;
+        break;
+    }
+    case T_HISS: {                               /* a tape's hiss, breathing with its flutter: SHAPE dark .. bright */
+        float w = noise_bi(&S->noise);
+        S->r1lp += (0.12f + 0.6f * shp) * (w - S->r1lp);
+        S->ph += 0.65f / SR; if (S->ph >= 1.0f) S->ph -= 1.0f;
+        S->sw += (noise_bi(&S->noise) * 0.5f - S->sw) * 0.0003f;   /* (and a slow wander in it) */
+        x = (S->r1lp + w * 0.25f * shp) * (0.85f + 0.1f * sine_c(S->ph) + S->sw) + exc * 0.2f;
+        break;
+    }
+    case T_WIND: {                               /* wind: noise through a resonance near the note, swept by gusts that come
+                                                  * and go: SHAPE breathy .. whistling */
+        if ((S->hcnt -= 1.0f) <= 0.0f) { S->hcnt = SR * (0.4f + 1.6f * (noise_bi(&S->noise) * 0.5f + 0.5f)); S->hold = noise_bi(&S->noise); }
+        S->sw += (S->hold - S->sw) * 0.00004f;   /* (the gust, gliding) */
+        float fo = clampf(2.0f * PI_F * inc * fm_exp2f(1.0f + S->sw * 1.2f) * clampf(1.0f + fmv + po, 0.1f, 4.0f), 0.002f, 0.9f), qd = 1.3f - 1.22f * shp;
+        S->r1lp += fo * S->r1bp; float hp = noise_bi(&S->noise) + exc - S->r1lp - qd * S->r1bp; S->r1bp += fo * hp;
+        x = S->r1bp * (0.25f + 0.9f * qd) * (0.7f + 0.5f * S->sw) * 1.5f;
+        break;
+    }
+    case T_GLASS: {                              /* glassy and sparse: now and then a tick rings a few glass partials, in tune
+                                                  * (the note's octaves and fifths): SHAPE sparse .. busier */
+        static const float GR[4] = { 2.0f, 3.0f, 4.0f, 6.0f };
+        float u = noise_bi(&S->noise) * 0.5f + 0.5f, in = exc * 0.05f;
+        if (S->hcnt <= 0.0f && u < (0.6f + shp * shp * 14.0f) * (1.0f / SR)) {
+            S->hold = 0.3f + 0.7f * (noise_bi(&S->noise) * 0.5f + 0.5f);
+            S->sw = (float)(1 + (int)((noise_bi(&S->noise) * 0.5f + 0.5f) * 14.99f));   /* (which partials: any but none) */
+            S->hcnt = 1.0f;
+        }
+        if (S->hcnt > 0.0f) {                    /* (the tick a soft push over ~1 ms, never a one-sample click) */
+            in += S->hold * sine_c(S->hcnt * 0.5f) * (1.0f / 24.0f);
+            S->hcnt -= 1.0f / 48.0f; if (S->hcnt <= 0.0f) S->hcnt = 0.0f;
+        }
+        int m = (int)S->sw; x = 0.0f;
+        for (int k = 0; k < 4; k++) {
+            float fo = 2.0f * PI_F * inc * GR[k] * clampf(1.0f + (fmv + po) * 0.2f, 0.5f, 2.0f);
+            if (fo > 1.3f) continue;             /* (past ~9 kHz: left out) */
+            float e = (m >> k & 1) ? in * 0.06f / fo : 0.0f;   /* (struck as PING is: the same push at any pitch) */
+            S->md_lp[k] += fo * S->md_bp[k]; float hp = e - S->md_lp[k] - 0.0035f * S->md_bp[k]; S->md_bp[k] += fo * hp;
+            if (!(fm_fabsf(S->md_bp[k]) < 8.0f)) S->md_bp[k] = S->md_lp[k] = 0.0f;
+            x += S->md_bp[k] * (k ? 0.6f : 1.0f);
+        }
+        x *= 2.0f;
+        break;
+    }
+    case T_RUMBLE: {                             /* rumble: brown noise, low and dark, under the note: SHAPE deeper .. rougher */
+        S->r1lp = S->r1lp * 0.9985f + noise_bi(&S->noise) * 0.045f;
+        float fo = clampf(2.0f * PI_F * inc * (0.5f + 2.5f * shp) * clampf(1.0f + fmv + po, 0.2f, 4.0f), 0.0005f, 0.5f);
+        S->r2lp += fo * (S->r1lp - S->r2lp); S->r2bp += fo * (S->r2lp - S->r2bp);
+        x = S->r2bp * 1.2f + exc * 0.2f;
+        break;
+    }
+    case T_DIGINOISE: {                          /* digital noise: random steps held at the note's multiples, few bits: chirps
+                                                  * and fizz: SHAPE slow and coarse .. quick and fine */
+        S->ph += inc * (1.0f + shp * 23.0f) * clampf(1.0f + fmv + po, 0.1f, 4.0f);
+        if (S->ph >= 1.0f) {
+            S->ph -= fm_floorf(S->ph);
+            float lv = 2.0f + shp * 14.0f;      /* (the steps: 2 .. 16 levels) */
+            S->hold = fm_floorf((noise_bi(&S->noise) * 0.5f + 0.5f) * lv) / (lv - 1.0f) * 2.0f - 1.0f;
+        }
+        x = S->hold * 0.8f + exc * 0.2f;
+        break;
+    }
+    case T_METAL: {                              /* metal: six squares out of tune with each other (an 808's cymbal), at the
+                                                  * note's register, rung through a band: SHAPE dark .. bright */
+        static const float MR[6] = { 1.0f, 1.4471f, 1.6170f, 1.9265f, 2.5028f, 2.6637f };
+        float ic = inc * 4.0f * clampf(1.0f + fmv, 0.1f, 4.0f), *pp[6] = { &S->ph, &S->ph2, &S->gp[0], &S->gp[1], &S->gp[2], &S->gp[3] }, sum = 0.0f;
+        for (int k = 0; k < 6; k++) { float *q = pp[k]; *q += ic * MR[k]; *q -= fm_floorf(*q); sum += *q < 0.5f ? 1.0f : -1.0f; }
+        float fo = clampf(2.0f * PI_F * inc * 8.0f * (1.0f + 2.0f * shp), 0.05f, 0.9f);
+        S->r1lp += fo * S->r1bp; float hp = sum * 0.16f + exc * 0.2f - S->r1lp - 0.9f * S->r1bp; S->r1bp += fo * hp;
+        x = S->r1bp + hp * 0.25f;
+        break;
+    }
+    case T_BREATH: {                             /* breath: noise through two formants, a whisper's vowel SHAPE's, fluttering */
+        float v = clamp01(shp + (fmv + po) * 0.25f) * 4.0f; int vi = (int)v; if (vi > 3) vi = 3; float vf = v - (float)vi;
+        static const float F1[5] = { 800, 400, 300, 450, 330 }, F2[5] = { 1150, 2000, 2300, 800, 1000 };   /* a e i o u */
+        float k1 = 2.0f * PI_F * (F1[vi] + (F1[vi + 1] - F1[vi]) * vf) / SR, k2 = 2.0f * PI_F * (F2[vi] + (F2[vi + 1] - F2[vi]) * vf) / SR;
+        float w = noise_bi(&S->noise) + exc * 0.5f;
+        S->r1lp += k1 * S->r1bp; float h1 = w - S->r1lp - 0.25f * S->r1bp; S->r1bp += k1 * h1;
+        S->r2lp += k2 * S->r2bp; float h2 = w - S->r2lp - 0.3f * S->r2bp; S->r2bp += k2 * h2;
+        S->ph += 4.3f / SR; if (S->ph >= 1.0f) S->ph -= 1.0f;
+        S->sw += (noise_bi(&S->noise) - S->sw) * 0.0008f;
+        x = (S->r1bp + 0.7f * S->r2bp) * 0.35f * (0.85f + 0.15f * sine_c(S->ph) + S->sw * 0.3f);
+        break;
+    }
+    /* v1.9's engines (the owner's) */
+    case T_808: {                                /* an 808's bass: a sine dropping into its note from above at each note, then
+                                                  * driven: SHAPE clean .. saturated */
+        S->sw *= 0.9992f;                        /* (the drop: ~30 ms) */
+        float ic = inc * (1.0f + 2.5f * S->sw * S->sw) * clampf(1.0f + fmv, 0.05f, 4.0f);
+        S->ph += ic; S->ph -= fm_floorf(S->ph);
+        float y = sine_c(S->ph + po), g = 1.0f + shp * 7.0f;
+        x = fm_tanhf(y * g) / fm_tanhf(g);
+        break;
+    }
+    case T_BONGO: {                              /* west-coast: a sine bent by its own modulator (at a ratio the variant picks)
+                                                  * and folded, through its own low-pass gate struck by each note (a vactrol:
+                                                  * quick open, slower close): bubbly, plonking: SHAPE the fold and the bend */
+        static const float BR[4] = { 1.0f, 1.5f, 2.0f, 3.5f };
+        if (S->exc > 0.0f) { S->hold = S->exc; S->exc = 0.0f; }
+        S->fb += (S->hold - S->fb) * (S->hold > S->fb ? 0.006f : 0.0015f);   /* (the vactrol: ~4 ms open, a pluck, never a click) */
+        S->hold *= 0.9996f;
+        float ic = inc * clampf(1.0f + fmv, 0.05f, 4.0f);
+        S->ph += ic; S->ph -= fm_floorf(S->ph); S->ph2 += ic * BR[sp->var & 3]; S->ph2 -= fm_floorf(S->ph2);
+        float m = sine_c(S->ph2) * (0.1f + 0.9f * shp) * (0.4f + 0.6f * S->fb);
+        float y = sine_c(S->ph + po + m * 0.6f);
+        y = sine_c(y * (0.25f + 0.75f * shp) * (0.5f + 0.5f * S->fb));   /* (the folder: past a quarter turn, folding back) */
+        float fo = clampf(2.0f * PI_F * (80.0f + 7000.0f * S->fb * S->fb) / SR, 0.005f, 0.9f);
+        S->r1lp += fo * (y - S->r1lp);
+        x = S->r1lp * (0.25f + 0.75f * S->fb);
+        break;
+    }
+    case T_SPECTRAL: {                           /* a spectral resonator: six resonances on the note's scale (root, octave,
+                                                  * fifth, two octaves, its third and fifth), breathed on by noise and struck
+                                                  * by each note, each partial shimmering slowly: SHAPE dark and few .. bright,
+                                                  * narrow, many */
+        float rs[6] = { 1.0f, S->md_r[1], S->md_r[2], S->md_r[3], S->gra[0], S->gra[1] };
+        float in = noise_bi(&S->noise) * (0.004f + 0.01f * shp) + exc * 0.05f;
+        if (S->exc > 0.0f) { if (S->hold <= 0.0f) S->hold = S->exc; S->hcnt += 1.0f / 48.0f; in += S->hold * 0.05f * sine_c(S->hcnt * 0.5f); if (S->hcnt >= 1.0f) { S->exc = 0; S->hold = 0; S->hcnt = 0; } }
+        float qd = 0.02f - 0.017f * shp, sum = 0.0f;
+        S->rot += 0.11f / SR; if (S->rot >= 1.0f) S->rot -= 1.0f;
+        float *amp[6] = { &S->gp[0], &S->gp[1], &S->gp[2], &S->gp[3], &S->grs[0], &S->grs[1] };
+        if ((S->kstrike++ & 31) == 0)            /* (the shimmer's levels: every 32 samples, slow enough) */
+            for (int k = 0; k < 6; k++) *amp[k] = (0.6f + 0.4f * sine_c(S->rot * (float)(k + 1) + 0.17f * (float)k)) / (1.0f + 0.3f * (float)k);
+        float *lp[6] = { &S->md_lp[0], &S->md_lp[1], &S->md_lp[2], &S->md_lp[3], &S->r1lp, &S->r2lp }, *bp[6] = { &S->md_bp[0], &S->md_bp[1], &S->md_bp[2], &S->md_bp[3], &S->r1bp, &S->r2bp };
+        for (int k = 0; k < 6; k++) {
+            if (k >= 2 + (int)(shp * 4.99f)) break;   /* (SHAPE: how many) */
+            float fo = 2.0f * PI_F * inc * rs[k] * clampf(1.0f + (fmv + po) * 0.2f, 0.5f, 2.0f);
+            if (fo > 1.2f) break;
+            *lp[k] += fo * *bp[k]; float hp = in - *lp[k] - qd * *bp[k]; *bp[k] += fo * hp;
+            if (!(fm_fabsf(*bp[k]) < 8.0f)) *bp[k] = *lp[k] = 0.0f;
+            sum += *bp[k] * *amp[k];
+        }
+        x = sum * (0.4f + 1.2f * qd * 20.0f) * 10.0f;
+        break;
+    }
+    case T_FREEZE: {                             /* granular freeze: three grains read from the garden's own sound of the last
+                                                  * few seconds (the other oscillators', never its own), around a moment held at
+                                                  * each note, an octave up or down now and then: SHAPE the grains short and
+                                                  * scattered .. long and smeared */
+        if (S->exc > 0.0f) {                     /* (a note: a new moment, a little back in time) */
+            S->exc = 0.0f;
+            S->sw = (float)((fz_w - (int)(FZ_RATE * (0.15f + 1.1f * (noise_bi(&S->noise) * 0.5f + 0.5f))) + FZ_N) % FZ_N);
+        }
+        float len = FZ_RATE * (0.03f + 0.32f * shp), spread = FZ_RATE * (0.4f - 0.3f * shp);
+        x = 0.0f;
+        for (int g = 0; g < 3; g++) {
+            S->gw[g] += 1.0f / len * 0.5f;       /* (each grain through its window; (half-rate buffer) */
+            if (S->gw[g] >= 1.0f) {
+                S->gw[g] -= 1.0f;
+                S->gp[g] = S->sw + (noise_bi(&S->noise)) * spread;
+                uint32_t r = xs(&S->noise) % 8u; S->gra[2 + (g & 1)] = r == 0 ? 2.0f : r == 1 ? 0.5f : 1.0f;
+            }
+            float rt = (g == 2) ? 1.0f : S->gra[2 + g];
+            S->gp[g] += 0.5f * rt * clampf(1.0f + (fmv + po) * 0.1f, 0.5f, 2.0f);
+            float pos = S->gp[g]; while (pos < 0.0f) pos += (float)FZ_N; while (pos >= (float)FZ_N) pos -= (float)FZ_N;
+            int i0 = (int)pos; float fr = pos - (float)i0; int i1 = i0 + 1 >= FZ_N ? 0 : i0 + 1;
+            float v = from16(fz_buf[i0]) + (from16(fz_buf[i1]) - from16(fz_buf[i0])) * fr;
+            float w = 0.5f - 0.5f * sine_c(S->gw[g] + 0.25f);   /* (a Hann window: never an edge) */
+            x += v * w;
+        }
+        x *= 0.9f + exc * 0.1f;
+        break;
+    }
     case T_TERRAIN: {                            /* TERRAIN: an orbit (two sines, the second at a whole-number ratio, slowly
                                                   * turning) round a folded surface, read as the wave: in tune, its colour
                                                   * always moving; SHAPE the folds */
@@ -1475,11 +1688,14 @@ void engine_block_patch(Engine *e)
                     else if (!(own_hold && S->own_on)) S->own *= own_k;
                     xo *= S->own;
                 }
+                if (sp->type != T_FREEZE) fz_acc += xo * (S->gl + S->gr) * 0.5f * e->V[gv].env * e->V[gv].vel;   /* (FREEZE's ears) */
                 if (each) { sL[s] = xo; gls[s] = S->gl; grs[s] = S->gr; }   /* (EACH: through its own filter alone, panned after) */
                 else { sL[gv] += xo * S->gl; sR[gv] += xo * S->gr; }
                 float ax = fm_fabsf(x * (S->gl + S->gr)); if (ax > S->meter) S->meter = ax;
                 S->inc += S->inc_d; S->shp += S->shp_d; S->ent += S->ent_d; S->gl += S->gl_d; S->gr += S->gr_d;
             }
+            if (fz_half ^= 1) { fz_buf[fz_w] = to16(soft_clip(fz_acc * 0.5f) * 1.5f); fz_w = fz_w + 1 >= FZ_N ? 0 : fz_w + 1; fz_acc = 0.0f; }   /* (FREEZE's: two
+                                                  * samples' worth into one, softly bounded) */
             /* the voice's filter: the low-pass (its cutoff moved by the cables, the envelope (SQUELCH) and the LFOs), the
              * high-pass; then the envelope */
             /* (both always running, faded in and out over ~7 ms as LOW PASS opens fully or HIGH PASS comes in: an LFO or

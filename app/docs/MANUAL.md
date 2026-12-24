@@ -131,7 +131,7 @@ Bubble Gardens is one voice, wired as a small modular synth. This is the whole p
                      OUTPUT
 ```
 
-- **Four oscillators**, A, B, C and D, each one of twenty-three types. They run all the time, so the cables between them
+- **Four oscillators**, A, B, C and D, each one of thirty-six types (thirteen new in v1.9). They run all the time, so the cables between them
   are always alive, even when the envelope is closed: what you hear when a note opens it is whatever they're doing to
   each other at that moment.
 - **Cables**: up to ten. Each carries one oscillator's sound into another's input at audio rate (or into its own:
@@ -234,7 +234,7 @@ Choose the oscillator with **SEL** (A, B, C, D in turn) or the **SELECT** knob. 
 
 | Knob | Setting | Range |
 |---|---|---|
-| K1 | **TYPE** (also the PRESET knob, from any page) | twenty-three types, below |
+| K1 | **TYPE** (also the PRESET knob, from any page) | thirty-six types, below |
 | K2 | **SHAPE**: what it does depends on the type | 0 to 100 |
 | K3 | **RATIO**: its pitch against the note | twelve ratios, below |
 | K4 | **ENTROPY** (since v1.7, in DRIVE's place): its wave pulled out of shape, from gentle to wild, as below | 0 to 100 |
@@ -253,7 +253,7 @@ ENTROPY is a destination for LFOs, lanes and cables (**A ENTROPY** to **D ENTROP
 can breathe slowly, jump each step, or be pushed at audio rate by another oscillator. A patch saved before v1.7 had a
 DRIVE here: it comes in with ENTROPY at 0 (the old drive gone, the owner's choice).
 
-**The twenty-three types:**
+**The thirty-six types:**
 
 | Type | What it is | SHAPE turns it | Good for |
 |---|---|---|---|
@@ -280,6 +280,19 @@ DRIVE here: it comes in with ENTROPY at 0 (the old drive gone, the owner's choic
 | **GRAINS** | four tiny grains at a time, each a short sine on a note of the scale near the played one (it, the octaves, the fifth, the third): a fizzing cloud around the note | long, smooth grains to short, fizzy ones | clouds, swarms, sparkling pads (the heaviest type: REC deals one at most) |
 | **LOGIC** | two pulses at whole-number ratios (in tune) combined like a logic gate, an exclusive OR, as a Buchla or a CMOS circuit does: gritty, chirpy, square | the pulses' widths: hollow to thin and nasal | glitchy leads, digital buzz |
 | **TERRAIN** | wave terrain: an orbit round a folded surface, turning slowly, read as the wave: in tune, its colour always moving | how folded the surface is: round to metallic | evolving drones, shifting stabs |
+| **CRACKLE** (v1.9) | an old record's crackle: pops big and small over a breath of hiss | how many pops | SWAMP's bed |
+| **RAIN** (v1.9) | rain: drops, each a tiny ring at its own pitch, high up | light .. heavy | beds |
+| **HISS** (v1.9) | a tape's hiss, breathing with its flutter | dark .. bright | beds |
+| **WIND** (v1.9) | noise through a resonance near the note, swept by gusts that come and go (in key) | breathy .. whistling | TEMPLE's and BLOOM's beds |
+| **GLASS** (v1.9) | glassy and sparse: now and then a soft tick rings a few glass partials on the note's octaves and fifths | sparse .. busier | textures |
+| **RUMBLE** (v1.9) | brown noise, low and dark, under the note | deeper .. rougher | beds |
+| **DIGITAL** (v1.9) | random steps held at the note's multiples, few bits: chirps and fizz | coarse and slow .. fine and quick | FIZZ's textures |
+| **METAL** (v1.9) | six squares out of tune with each other (an 808's cymbal) at the note's register, rung through a band | dark .. bright | textures |
+| **BREATH** (v1.9) | noise through a whisper's two formants, fluttering | the vowel | textures |
+| **808** (v1.9) | an 808's bass: a sine dropping into its note from above at each note, then driven | clean .. saturated | basslines |
+| **BONGO** (v1.9) | west-coast: a sine bent by its own modulator (the ratio its variant's) and folded, through its own low-pass gate struck by each note: bubbly, plonking | the fold and the bend | details, plucks |
+| **SPECTRAL** (v1.9) | a spectral resonator: six resonances on the note's scale (root, octave, fifth, two octaves, its third and fifth), breathed on by noise and struck by each note, each partial shimmering | few and dark .. many, narrow and bright | drones, glints |
+| **FREEZE** (v1.9) | granular freeze: three grains of the garden's own sound of the last three seconds (the other oscillators', never its own), round a moment held at each note, an octave up or down now and then: silent if nothing else sounds | grains short and scattered .. long and smeared | TEMPLE's drones, beds |
 
 Cables can move any of them: an FM cable bends their pitch, PM pushes their phase, a SHAPE cable sweeps the SHAPE
 above at audio rate (a VOICE's vowel gurgling, a FOLD's folds shimmering), and a SYNC cable restarts them (PING,

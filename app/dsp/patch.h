@@ -47,6 +47,22 @@ enum {
     T_GRAINS,   /* four grains at a time, each a short sine on a note of the scale near the played one: SHAPE long .. short */
     T_LOGIC,    /* two pulses at in-tune ratios combined like a logic gate (XOR): SHAPE the pulses' widths */
     T_TERRAIN,  /* wave terrain: an orbit round a surface, turning slowly, read as the wave: SHAPE the surface's folds */
+    /* v1.9 (the owner's: "different types of noise"), the beds' and textures': */
+    T_CRACKLE,  /* an old record's crackle: SHAPE how many pops */
+    T_RAIN,     /* drops, each a tiny ring high up: SHAPE light .. heavy */
+    T_HISS,     /* a tape's hiss with its flutter: SHAPE dark .. bright */
+    T_WIND,     /* noise through a resonance near the note, swept by gusts: SHAPE breathy .. whistling */
+    T_GLASS,    /* glassy and sparse: a tick now and then rings glass partials in tune: SHAPE sparse .. busier */
+    T_RUMBLE,   /* brown noise, low and dark: SHAPE deeper .. rougher */
+    T_DIGINOISE,/* random steps at the note's multiples, few bits: SHAPE coarse .. fine */
+    T_METAL,    /* six squares out of tune (an 808's cymbal) rung through a band: SHAPE dark .. bright */
+    T_BREATH,   /* noise through a whisper's formants: SHAPE the vowel */
+    /* v1.9's engines (the owner's): */
+    T_808,      /* an 808's bass: a sine dropping into the note, driven: SHAPE clean .. saturated */
+    T_BONGO,    /* west-coast: a sine bent and folded through its own low-pass gate, struck: SHAPE the fold and bend */
+    T_SPECTRAL, /* six resonances on the scale, breathed on and struck, shimmering: SHAPE few and dark .. many and bright */
+    T_FREEZE,   /* granular: three grains of the garden's own last seconds round a moment held at each note: SHAPE short
+                 * and scattered .. long and smeared */
     NUM_TYPES
 };
 extern const char *const TYPE_NAME[NUM_TYPES];

@@ -187,19 +187,19 @@ int main(int argc, char **argv)
     if (!strcmp(argv[1], "types")) {             /* each type alone: A only, a simple pattern, every other source silent */
         if (argc < 3 || !wav_open(&w, argv[2])) return 1;
         extern int engine_raw; engine_raw = 1;
-        for (int t = 0; t < NUM_TYPES; t++) {
+        for (int t = env_i("TFROM", 0); t < NUM_TYPES; t++) {   /* (TFROM=, TSECS=, TVCA= 2 a drone, SHAPE=: to hear some held) */
             patch_default(&pt); pt.tempo = 80; pt.activity = 50;
             for (int i = 0; i < NCAB; i++) pcab(&pt, i)->on = 0;
             for (int i = 0; i < NLFO; i++) pt.l[i].depth = 0;
             for (int s = 0; s < NSRC; s++) pt.s[s].level = 0;
-            SrcP *a = &pt.s[0]; a->type = (uint8_t)t; a->level = 80; a->shape = 50; a->ent = 0; a->octave = 0; a->ratio = 0; a->glide = 0;
-            pt.lp = 100; pt.reso = 0; pt.hp = 0; pt.squelch = 0; pt.vca = V_ENV; pt.attack = 2; pt.decay = 45; pt.drive = 0; pt.lofi = 0; pt.comp = 0;
+            SrcP *a = &pt.s[0]; a->type = (uint8_t)t; a->level = 80; a->shape = (uint8_t)env_i("SHAPE", 50); a->ent = 0; a->octave = 0; a->ratio = 0; a->glide = 0;
+            pt.lp = 100; pt.reso = 0; pt.hp = 0; pt.squelch = 0; pt.vca = (uint8_t)env_i("TVCA", V_ENV); pt.attack = 2; pt.decay = 45; pt.drive = 0; pt.lofi = 0; pt.comp = 0;
             pt.q[0].to[0] = 0; pt.q[0].to[1] = 1; pt.q[1].to[0] = 2; pt.q[1].to[1] = 3; pt.drift = 0;
             pt.q[0].gen = G_ARP; pt.q[0].len = 8; pt.q[0].rate = R_8; pt.q[0].voicing = VO_UNISON; pt.q[0].lane_amt = 0;
             pt.q[1].lane_amt = 0;
             start(); eng.mute[1] = eng.mute[2] = eng.mute[3] = 1;   /* (A's notes alone open the envelope) */
             double ss0 = w.ss; long f0 = w.frames;
-            run(&w, 3.0);
+            run(&w, (double)env_i("TSECS", 3));
             fprintf(stderr, "  %-7s rms %.3f\n", TYPE_NAME[t], sqrt((w.ss - ss0) / (double)((w.frames - f0) * 2)));
         }
         wav_close(&w, argv[2]);
