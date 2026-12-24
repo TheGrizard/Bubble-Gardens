@@ -181,7 +181,7 @@ int main(int argc, char **argv)
     if (getenv("NOTELOG")) engine_note_hook = note_log;
     if (getenv("CAP")) patch_cab_max = atoi(getenv("CAP"));
     if (getenv("TEMPER")) patch_temper_force = atoi(getenv("TEMPER"));   /* (0 TAME, 1 ALIVE, 2 FERAL: a roll made so) */   /* (the cables' greatest dealt AMOUNT) */
-    if (getenv("NEW")) patch_new = atoi(getenv("NEW"));   /* (v2.0: the personalities remade, a bit each; 0 the old) */
+    if (getenv("NEW")) patch_new = atoi(getenv("NEW"));   /* (v2.1: the personalities remade, a bit each; 0 the old) */
     if (getenv("RAW")) { extern int engine_raw; engine_raw = 1; }   /* (RAW=1: the leveller off, for measuring levels) */
     dsp_init();
     if (argc < 2) { fprintf(stderr, "render SEED|default|types|bench ...\n"); return 1; }

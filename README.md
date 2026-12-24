@@ -21,7 +21,7 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
 
 - **A patch, not four voices.** Four oscillators (ANALOG with PWM, SINE, FOLD, FM, SYNC, NOISE, STRING, PING, SUB,
   BUBBLE, VOICE, BITS, KEYS, REESE, BOWED, CZ phase distortion, WAVETABLE, SCANNED synthesis, MODAL bells, CHAOS,
-  GRAINS, LOGIC, wave TERRAIN; since v2.0 nine noises, CRACKLE, RAIN, HISS, WIND, GLASS, RUMBLE, DIGITAL, METAL and
+  GRAINS, LOGIC, wave TERRAIN; since v2.1 nine noises, CRACKLE, RAIN, HISS, WIND, GLASS, RUMBLE, DIGITAL, METAL and
   BREATH, and four engines, an 808, a west-coast BONGO, a SPECTRAL resonator and a granular FREEZE of its own sound) run all the time, feeding each other through up to ten audio-rate cables (or a sequencer's melody to anything): FM, PM, timbre,
   ring modulation, sync, EXCITE (one playing another's string or bell), FOLLOW, the filter's cutoffs, feedback loops; or wired as a
   DX100's four FM operators in one of its eight ALGORITHMS. VECTOR morphs round the four, Prophet VS-style. Their mix goes through one low-pass and high-pass
@@ -40,7 +40,7 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   each other; ONE: all four through one (ENV, GATE, LEGATO: a mono synth's, tied notes gliding, or DRONE: always open,
   even stopped). A filter envelope wired
   to the low-pass, opened further by higher and harder notes (KEY).
-- **Personalities.** FIZZ (since v2.0, after Autechre and Richard Devine: bright, grainy and detailed, every sound its own
+- **Personalities.** FIZZ (since v2.1, after Autechre and Richard Devine: bright, grainy and detailed, every sound its own
   filter, a metallic lead hopping onto small struck details, a bass line, and a churning bed that never falls silent), BLOOM (peak-time hypnotic
   techno: a rolling bassline under stabs on lengths against the bar, the filter swept over bars), TEMPLE (modern ambient
   drone after Tim Hecker and Oneohtrix Point Never: saturated swelling drones under glassy arpeggios) and SWAMP (lo-fi hip
@@ -63,7 +63,7 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   crunch, distortion and wavefolding, blending one into the next) and compression (GLUE, SP-404 tape saturation, FOLD) on the output; panning from a fixed spread to a random panner.
 - **A mutating matrix on the screen.** Coloured lines forming circles and squares, each edged with its oscillator's
   waveform as it sounds, overlapping, splitting into smaller ones with every note, morphing into other shapes. Or (since
-  v2.0) a Venn fan of translucent circles overlapping and blending, or a Sierpinski triangle endlessly zooming in, finer
+  v2.1) a Venn fan of translucent circles overlapping and blending, or a Sierpinski triangle endlessly zooming in, finer
   as the music gets busier.
 
 ## Building

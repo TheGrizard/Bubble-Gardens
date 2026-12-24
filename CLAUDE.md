@@ -295,7 +295,7 @@ effects) shared by all four oscillators: one voice.
   alone; popups' lines to a smaller font past 208 px. The HINT table had no CHORDS line (MIDI to BLUETOOTH showed the
   page before's). tests/text.txt: expect overlaps 0 (app.c text_check: every page, every knob turned through its values,
   the hints, the header and the PATCHES list against 200,000 names). app/docs/shots.txt regenerated the manual's pictures.
-- v2.0 (the owner's: "still not happy ... improve it"; references Autechre / Richard Devine for FIZZ, measured with
+- v2.1 (the owner's: "still not happy ... improve it"; references Autechre / Richard Devine for FIZZ, measured with
   /home/claude/refwork/feat.py): every personality remade in parts (patch.c new_part: 1 instrument, 2 sequencers,
   4 LFOs, 8 effects; is_new/patch_new, the renderer's NEW=0 the old), VOICES EACH (each oscillator its own envelope and
   ladder, mono, panned after), SrcP.sflags (the old spare0: SX_HOLD a bed held open, SX_AIR on s[0] the top ~12 kHz and

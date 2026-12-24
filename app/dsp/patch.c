@@ -1163,13 +1163,13 @@ static void temple_calm(Patch *p, int all)
 }
 
 
-/* ------------------------------------------------------------------ v2.0: the personalities remade (the owner's)
+/* ------------------------------------------------------------------ v2.1: the personalities remade (the owner's)
  * FIZZ after his references (Autechre, Richard Devine), measured: it had no top, was mostly silence between notes,
  * clean tones, loops too regular. BLOOM peak-time hypnotic techno; TEMPLE a facelift toward Tim Hecker and Oneohtrix
  * Point Never, modern ambient drone; SWAMP lo-fi hip hop and Burial. Every one: VOICES EACH (each oscillator its own
  * envelope and filter, never blurring into one), four fixed roles, a BED held open (HOLD) so it never falls silent,
  * grain where it belongs. Each in parts, so REC's partial rolls deal only theirs: 1 the instrument (the sounds, the
- * envelope and filter), 2 the sequencers, 4 the LFOs and lanes, 8 the effects. Rolls before v2.0 (saved patches) are
+ * envelope and filter), 2 the sequencers, 4 the LFOs and lanes, 8 the effects. Rolls before v2.1 (saved patches) are
  * untouched: these only deal */
 static void lfo(Patch *p, int i, int shape, int rate, int to, int depth);
 int patch_new = 15;                       /* (the personalities remade, a bit each: the renderer's NEW=0 the old, for comparing) */
@@ -1451,7 +1451,7 @@ void patch_roll(Patch *p, uint32_t seed, int all)
     if (p->pers == PERS_SWAMP) { int dy = rng_chance(&r, 0.5f), bass = rng_chance(&r, 0.3f); dy = swamp_lofi_dice(seed, dy); swamp_seqs(p, &r, dy, bass); swamp_instrument(p, &r, dy, bass); }
     if (p->pers == PERS_BLOOM) { int st = rng_chance(&r, 0.6f); bloom_seqs(p, &r, st); bloom_instrument(p, &r, st); }
     if (p->pers == PERS_FIZZ) { fizz_seqs(p, &r); fizz_instrument(p, &r); }
-    {   int wmax = p->pers == PERS_FIZZ && is_new(p) ? 45 : 20;   /* (v2.0: the new FIZZ wider, as its references) */
+    {   int wmax = p->pers == PERS_FIZZ && is_new(p) ? 45 : 20;   /* (v2.1: the new FIZZ wider, as its references) */
         if ((p->pers == PERS_FIZZ || p->pers == PERS_BLOOM) && p->width > wmax) p->width = (uint8_t)wmax; }   /* (WIDTH, otherwise yours through a
                                                   * roll: FIZZ and BLOOM never wider than 20, near mono, the owner's) */
     {   /* DYNAMICS (its own dice: nothing else dealt moves) */
@@ -1471,10 +1471,10 @@ void patch_roll(Patch *p, uint32_t seed, int all)
     }
     if (p->pers == PERS_TEMPLE) temple_calm(p, 1);
     if (p->pers == PERS_FIZZ) fizz_define(p, 3);
-    new_part(p, seed, 15);                        /* (v2.0: the personalities remade) */
+    new_part(p, seed, 15);                        /* (v2.1: the personalities remade) */
     deal_prog(p, seed); deal_form(p, seed);
-    p->ext[0] |= EXT_CLIPS;                       /* (v2.0: ARRANGE plays through the clips) */
-    if (is_new(p)) p->arr = 0;                   /* (v2.0, the owner's: ARRANGE off from REC; latched on from the keys) */
+    p->ext[0] |= EXT_CLIPS;                       /* (v2.1: ARRANGE plays through the clips) */
+    if (is_new(p)) p->arr = 0;                   /* (v2.1, the owner's: ARRANGE off from REC; latched on from the keys) */
 }
 
 /* FX held + REC (the owner's): new effects for the patch playing, all else as it is: the CHORUS, LO-FI and COMP, their

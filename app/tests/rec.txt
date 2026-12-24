@@ -23,7 +23,7 @@ expect pend 0
 shot rec.png
 expect tempo 100
 expect lowcut 3
-# FIZZ never wider than 45 after a roll (since v2.0), BLOOM 20 (WIDTH otherwise kept)
+# FIZZ never wider than 45 after a roll (since v2.1), BLOOM 20 (WIDTH otherwise kept)
 expect width 45
 # the two sequencers on lengths of their own (polymeters)
 expect seqlen0 >2

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MPL-2.0
-# CLIPS (v2.0): the white keys pick one of sixteen, next when the playing one ends (four bars, ARRANGE off); a v2.0
+# CLIPS (v2.1): the white keys pick one of sixteen, next when the playing one ends (four bars, ARRANGE off); a v2.1
 # roll's ARRANGE plays through them by itself; a new patch starts them over
 wait 3000
 tap REC
@@ -29,7 +29,7 @@ key w0 up
 wait 16000
 expect clip 1
 shot clip_intro.png
-# ARRANGE off from REC (v2.0, the owner's); latched on from the keys: OCT+ held + a white key, ARRANGE from that clip
+# ARRANGE off from REC (v2.1, the owner's); latched on from the keys: OCT+ held + a white key, ARRANGE from that clip
 # on; a white key alone lets it go
 expect arr 0
 expect arrlatch 0

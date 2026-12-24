@@ -18,7 +18,7 @@
  *                      playing the same sequences; HOME held + REC: the cables and LFOs rewired
  *   SAVE               keep the patch; PLAY start / stop; HOME held + OCT- / OCT+  back and forward through the patches
  *                      REC replaced; OCT- / OCT+ the keys' octave
- *   white keys         (v2.0) the sixteen CLIPS, each next when the playing one ends; HOME held: the voice played in
+ *   white keys         (v2.1) the sixteen CLIPS, each next when the playing one ends; HOME held: the voice played in
  *                      the scale; SEL held: the bottom four mute A, B, C, D
  *   black keys         performance effects while held (high-pass, half, double, freeze, stutter, ratchet, scatter, slide,
  *                      octave down, up, low-pass); HOME held: the randomisers (A's shape, note, cutoff; B's ...) */
@@ -41,8 +41,8 @@ typedef struct {
                                           * three); the screen's palette and STYLE */
     uint8_t usb_full, usb_lvl, bright, bt_on;   /* USB AUDIO's CONTROL (bit 0: FIXED) and OUTPUT (bit 1: CLEAN), GAIN;
                                           * VISUALS' BRIGHT; BT MIDI (bits 0-1: OFF, FIND ME, HOST; bit 2 CLOCK THRU) */
-    uint8_t speed, vis, once, spare2;    /* VISUALS' SPEED; once: what an update did once (bit 0: v2.0's SIERPINSKI);
-                                          * vis (v2.0, in a spare byte): 1 VENN, 2 SIERPINSKI, with STYLE
+    uint8_t speed, vis, once, spare2;    /* VISUALS' SPEED; once: what an update did once (bit 0: v2.1's SIERPINSKI);
+                                          * vis (v2.1, in a spare byte): 1 VENN, 2 SIERPINSKI, with STYLE
                                           * left on MATRIX (so an older firmware, going back, shows its MATRIX and keeps the settings) */
     Patch cur;
     Patch saved[NSAVED];
@@ -70,7 +70,7 @@ static void settings_defaults(void)
     memset(&set, 0, sizeof set);
     set.magic = SET_MAGIC; set.ver = SET_VER; set.slot = 255;
     set.midi_on = 1; set.listen = 1; set.cc_in = 1; set.sync = SYNC_INT;
-    set.listen_ch = 9; set.out_ch = 0; set.palette = 9; set.style = 0; set.vis = 2; set.once = 1;   /* (v2.0: SIERPINSKI the main one, the owner's) */
+    set.listen_ch = 9; set.out_ch = 0; set.palette = 9; set.style = 0; set.vis = 2; set.once = 1;   /* (v2.1: SIERPINSKI the main one, the owner's) */
     set.usb_full = 0; set.usb_lvl = 80; set.bright = 80; set.speed = 50;
     patch_default(&set.cur);
 }
@@ -170,7 +170,7 @@ static void settings_load(void)
         settings_defaults();
         store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
     }
-    if (!(set.once & 1u)) {                      /* (v2.0, once: SIERPINSKI the main view now, the owner's, for anyone on the old
+    if (!(set.once & 1u)) {                      /* (v2.1, once: SIERPINSKI the main view now, the owner's, for anyone on the old
                                                   * MATRIX; PATCH or a choice kept) */
         if (!set.style && !set.vis) set.vis = 2;
         set.once |= 1u;
@@ -1201,7 +1201,7 @@ static void input(void)
     int held_clip = -1;                          /* (a white key held, not HOME's or SEL's: its clip) */
     if (!home && !(btn >> B_SEL & 1u)) { static const uint8_t WKH[16] = PLAT_WHITE_KEYS; for (int i = 0; i < 16; i++) if (WKH[i] < NKEYS && (keys >> WKH[i] & 1u)) { held_clip = i; break; } }
     if (down >> B_REC & 1u) {
-        if (held_clip >= 0) {                    /* (v2.0, the owner's) a white key held + REC: that clip alone re-rolled, new
+        if (held_clip >= 0) {                    /* (v2.1, the owner's) a white key held + REC: that clip alone re-rolled, new
                                                   * patterns of its kind (kept with the patch; sixteen re-rolls and it's back) */
             uint8_t *x = &set.cur.ext[1 + held_clip / 2]; int sh = (held_clip & 1) * 4, v = (*x >> sh & 15) + 1;
             *x = (uint8_t)((*x & ~(15 << sh)) | (v & 15) << sh); changed(); ui.rec_t = 0;
@@ -1458,7 +1458,7 @@ static void draw_patch(int bx, int by, int bw, int bh)
     }
 }
 
-/* ------------------------------------------------------------------ STYLE VENN and SIERPINSKI (v2.0, the owner's)
+/* ------------------------------------------------------------------ STYLE VENN and SIERPINSKI (v2.1, the owner's)
  * VENN: a fan of eight translucent circles round the middle, two for each oscillator in its colour, the two rings of
  * them turning against each other; each swells with its oscillator's sound and is pushed out by its notes, so they
  * overlap, part and blend (where they cross their colours add, brighter). SIERPINSKI: the triangle of triangles, its

@@ -47,7 +47,7 @@ enum {
     T_GRAINS,   /* four grains at a time, each a short sine on a note of the scale near the played one: SHAPE long .. short */
     T_LOGIC,    /* two pulses at in-tune ratios combined like a logic gate (XOR): SHAPE the pulses' widths */
     T_TERRAIN,  /* wave terrain: an orbit round a surface, turning slowly, read as the wave: SHAPE the surface's folds */
-    /* v2.0 (the owner's: "different types of noise"), the beds' and textures': */
+    /* v2.1 (the owner's: "different types of noise"), the beds' and textures': */
     T_CRACKLE,  /* an old record's crackle: SHAPE how many pops */
     T_RAIN,     /* drops, each a tiny ring high up: SHAPE light .. heavy */
     T_HISS,     /* a tape's hiss with its flutter: SHAPE dark .. bright */
@@ -57,7 +57,7 @@ enum {
     T_DIGINOISE,/* random steps at the note's multiples, few bits: SHAPE coarse .. fine */
     T_METAL,    /* six squares out of tune (an 808's cymbal) rung through a band: SHAPE dark .. bright */
     T_BREATH,   /* noise through a whisper's formants: SHAPE the vowel */
-    /* v2.0's engines (the owner's): */
+    /* v2.1's engines (the owner's): */
     T_808,      /* an 808's bass: a sine dropping into the note, driven: SHAPE clean .. saturated */
     T_BONGO,    /* west-coast: a sine bent and folded through its own low-pass gate, struck: SHAPE the fold and bend */
     T_SPECTRAL, /* six resonances on the scale, breathed on and struck, shimmering: SHAPE few and dark .. many and bright */
@@ -122,7 +122,7 @@ static inline int ldst_of(int pos) { return pos >= NLDST ? DST_ENT + (pos - NLDS
 static inline int cab_to_ok(int from, int to) { return from < NSRC ? (to < NDST || (to >= DST_EXC && to < NCDST)) : ldst_ok(to); }
 
 enum { V_ENV, V_GATE, V_DRONE, V_LEGATO, NUM_VCA };
-enum { VM_ONE, VM_PAIRS, VM_EACH, NUM_VMODES };   /* (EACH, v2.0: every oscillator its own envelope and filter) */
+enum { VM_ONE, VM_PAIRS, VM_EACH, NUM_VMODES };   /* (EACH, v2.1: every oscillator its own envelope and filter) */
 enum { CH_JUNO1, CH_JUNO2, CH_ENSEMBLE, CH_WARBLE, CH_VHS, NUM_CHORUS };   /* CHORUS's types (Patch.drvtype; its amount Patch.drive) */
 enum { CM_GLUE, CM_SP404, CM_FOLD, NUM_CMODES };                     /* COMP's modes (Patch.cmptype) */
 extern const char *const CHORUS_NAME[NUM_CHORUS], *const CMODE_NAME[NUM_CMODES];   /* LEGATO: as GATE, but a note while one sounds doesn't restart it */        /* ENV's VCA: a note's envelope, held as long as the note, always on */
@@ -175,16 +175,16 @@ extern const uint8_t ALGO_MODS[NUM_ALGOS][NSRC];   /* each oscillator's modulato
 int algo_is_mod(int algo, int s);                  /* s modulates another (so isn't heard: its LEVEL its depth) */
 int algo_root(int algo, int s);                    /* the carrier at the end of s's chain (s itself, a carrier) */
 extern const uint8_t PERS_TEMPO[NUM_PERS];
-extern int patch_new;                    /* (v2.0: the personalities remade, a bit each: 15 all) */
+extern int patch_new;                    /* (v2.1: the personalities remade, a bit each: 15 all) */
 
 typedef struct {
     uint8_t type, shape, ent, var;       /* EDIT: TYPE, SHAPE, ENTROPY (v1.7, in DRIVE's byte: its cycle warped, its wave
                                           * bent, then disordered); var: the type's hidden variant (FM's ratio, BITS' wave) */
     int8_t octave; uint8_t ratio, glide, pan;   /* OCTAVE (HOME held: -3..2), RATIO, GLIDE, PAN */
     uint8_t level, sflags, spare1, spare2;   /* LEVEL (HOME: 0 a hidden modulator, heard only through its cables); sflags
-                                          * (v2.0, in a spare byte, 0 in every patch saved before): SX_HOLD */
+                                          * (v2.1, in a spare byte, 0 in every patch saved before): SX_HOLD */
 } SrcP;
-#define EXT_CLIPS 1u                     /* (ext[0], v2.0's rolls: ARRANGE plays through the clips, not v1.5's sections) */
+#define EXT_CLIPS 1u                     /* (ext[0], v2.1's rolls: ARRANGE plays through the clips, not v1.5's sections) */
 #define SX_HOLD 1u                       /* (VOICES EACH: its voice held open, a drone, the others still playing notes: FIZZ's bed) */
 #define SX_AIR 2u                        /* (the first oscillator's only, for the patch: the top left open to ~12 kHz, FIZZ's air) */
 
@@ -239,7 +239,7 @@ typedef struct {
                                           * break, rise), from tick 0 (Expectation Reality's bar) */
     uint8_t cr;                          /* (v1.5) TAKE TURNS: 0 OFF, the sequencers answering each other every half
                                           * bar, bar or two bars (call and response) */
-    uint8_t ext[12];                     /* (room for what comes later: zero) ext[0]: EXT_CLIPS; ext[1..8] (v2.0): each
+    uint8_t ext[12];                     /* (room for what comes later: zero) ext[0]: EXT_CLIPS; ext[1..8] (v2.1): each
                                           * clip's re-rolls, four bits a clip (a white key held + REC), 0 as dealt */
 } Patch;
 #define PATCH_V5_SIZE (sizeof(Patch) - 16)   /* a patch as v1.1-1.3 saved it: all but the last 16 bytes */
