@@ -184,6 +184,7 @@ typedef struct {
     uint8_t level, sflags, spare1, spare2;   /* LEVEL (HOME: 0 a hidden modulator, heard only through its cables); sflags
                                           * (v1.9, in a spare byte, 0 in every patch saved before): SX_HOLD */
 } SrcP;
+#define EXT_CLIPS 1u                     /* (ext[0], v1.9's rolls: ARRANGE plays through the clips, not v1.5's sections) */
 #define SX_HOLD 1u                       /* (VOICES EACH: its voice held open, a drone, the others still playing notes: FIZZ's bed) */
 #define SX_AIR 2u                        /* (the first oscillator's only, for the patch: the top left open to ~12 kHz, FIZZ's air) */
 
@@ -238,7 +239,7 @@ typedef struct {
                                           * break, rise), from tick 0 (Expectation Reality's bar) */
     uint8_t cr;                          /* (v1.5) TAKE TURNS: 0 OFF, the sequencers answering each other every half
                                           * bar, bar or two bars (call and response) */
-    uint8_t ext[12];                     /* (room for what comes later: zero) */
+    uint8_t ext[12];                     /* (room for what comes later: zero) ext[0]: EXT_CLIPS */
 } Patch;
 #define PATCH_V5_SIZE (sizeof(Patch) - 16)   /* a patch as v1.1-1.3 saved it: all but the last 16 bytes */
 #define PATCH_V4_SIZE (PATCH_V5_SIZE - 4 * (NCAB - NCAB0))   /* a patch as v0.3-1.0 saved it: all but the last cables */

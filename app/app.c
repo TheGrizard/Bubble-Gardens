@@ -18,7 +18,8 @@
  *                      playing the same sequences; HOME held + REC: the cables and LFOs rewired
  *   SAVE               keep the patch; PLAY start / stop; HOME held + OCT- / OCT+  back and forward through the patches
  *                      REC replaced; OCT- / OCT+ the keys' octave
- *   white keys         the voice played in the scale (HOME held: the bottom four mute A, B, C, D)
+ *   white keys         (v1.9) the sixteen CLIPS, each next when the playing one ends; HOME held: the voice played in
+ *                      the scale; SEL held: the bottom four mute A, B, C, D
  *   black keys         performance effects while held (high-pass, half, double, freeze, stutter, ratchet, scatter, slide,
  *                      octave down, up, low-pass); HOME held: the randomisers (A's shape, note, cutoff; B's ...) */
 #include "fastmath.h"
@@ -462,7 +463,7 @@ static struct {
     uint32_t splash_t0; int splash_on, touched;
     int oct;                             /* the keys' octave (OCT- / OCT+): -2 .. 2 */
     int8_t key_deg[32];                  /* each key's degree as it went down (its note-off lets that one go) */
-    uint32_t mute_keys;
+    uint32_t mute_keys, note_keys;      /* (white keys down as mutes, SEL's; as notes, HOME's)*/
     uint8_t pend_kind, pend_slot; uint32_t swaps_seen;
 } ui;
 
@@ -1096,7 +1097,7 @@ static float key_depth(uint32_t kk)
     return d;
 }
 
-static void keys_input(uint32_t keys, int home)
+static void keys_input(uint32_t keys, int home, int sel)
 {
     static const uint8_t WK[16] = PLAT_WHITE_KEYS, BK[11] = PLAT_BLACK_KEYS;
     int sn = SCALES[set.cur.scale % NUM_SCALES].n;
@@ -1104,17 +1105,21 @@ static void keys_input(uint32_t keys, int home)
         int kk = WK[i]; uint32_t b = 1u << kk;
         if (kk >= NKEYS) continue;
         int down = (keys & b) && !(ui.keys & b), up = !(keys & b) && (ui.keys & b);
-        if (home && i < NSRC) {                  /* (HOME held: the bottom four mute and unmute) */
-            if (down) { eng.mute[i] = (uint8_t)!eng.mute[i]; ui.mute_keys |= b; ui.home_used = 1; pop(eng.mute[i] ? "MUTED" : "PLAYING", SRC_NAME[i], OSC_C[i]); ui.pop_until = plat_ms() + 700u; }
+        if (sel && i < NSRC) {                   /* (SEL held: the bottom four mute and unmute) */
+            if (down) { eng.mute[i] = (uint8_t)!eng.mute[i]; ui.mute_keys |= b; ui.sel_used = 1; pop(eng.mute[i] ? "MUTED" : "PLAYING", SRC_NAME[i], OSC_C[i]); ui.pop_until = plat_ms() + 700u; }
             continue;
         }
-        if (ui.mute_keys & b) { if (up) ui.mute_keys &= ~b; continue; }   /* (a mute key let go after HOME: nothing) */
-        if (down) {
+        if (ui.mute_keys & b) { if (up) ui.mute_keys &= ~b; continue; }   /* (a mute key let go after SEL: nothing) */
+        if (down && home) {                      /* (HOME held: the voice played in the scale) */
             int vel = touch_vel((uint32_t)kk); if (vel <= 0) vel = 96;
             int deg = i + ui.oct * sn;
-            ui.key_deg[kk] = (int8_t)deg;
+            ui.key_deg[kk] = (int8_t)deg; ui.note_keys |= b; ui.home_used = 1;
             engine_key(&eng, 1, deg, vel); key_events++;
-        } else if (up) engine_key(&eng, 0, ui.key_deg[kk], 0);
+        } else if (down) {                       /* CLIPS: this one next, when the playing one ends */
+            engine_clip(&eng, i); key_events++;
+            char t[16]; t[0] = 0; int_text(i + 1, t); text_cat(t, " "); text_cat(t, CLIP_NAME[i]);
+            pop(i == eng.clip ? "CLIP, AGAIN" : "NEXT CLIP", t, C_TXT); ui.pop_until = plat_ms() + 900u;
+        } else if (up && (ui.note_keys & b)) { engine_key(&eng, 0, ui.key_deg[kk], 0); ui.note_keys &= ~b; }
     }
     /* the black keys: PERFORMANCE EFFECTS while held (the last pressed wins), as Expectation Reality's; with HOME held,
      * the randomisers (a new value at each note) */
@@ -1213,7 +1218,7 @@ static void input(void)
             else { ui.oct = clamp(ui.oct + (k ? 1 : -1), -2, 2); char o[6]; if (ui.oct > 0) { o[0] = '+'; int_text(ui.oct, o + 1); } else int_text(ui.oct, o); pop("KEYS' OCTAVE", o, C_TXT); ui.pop_until = plat_ms() + 700u; }
         }
     }
-    keys_input(keys, home);
+    keys_input(keys, home, (int)(btn >> B_SEL & 1u));
     for (int k = 0; k < 4; k++) {
         if ((d = enc(EN_K1 + k)) == 0) continue;
         if (ui.page != PG_HOME) knob_turn(k, (int)d);
@@ -1235,7 +1240,13 @@ static void input(void)
         uint32_t klit = keys;
         if (ui.lat1) { static const uint8_t BKL[11] = PLAT_BLACK_KEYS; if (BKL[ui.lat1 - 1] < NKEYS) klit |= 1u << BKL[ui.lat1 - 1]; }   /* (a
                                                   * latched effect's key stays lit, as on Expectation Reality) */
-        if (home) { static const uint8_t WKM[16] = PLAT_WHITE_KEYS; for (int s = 0; s < NSRC; s++) klit = eng.mute[s] ? klit & ~(1u << WKM[s]) : klit | 1u << WKM[s]; }
+        {   static const uint8_t WKM[16] = PLAT_WHITE_KEYS;
+            if (btn >> B_SEL & 1u) { for (int s = 0; s < NSRC; s++) klit = eng.mute[s] ? klit & ~(1u << WKM[s]) : klit | 1u << WKM[s]; }   /* (SEL held: the mutes) */
+            else if (!home && WKM[eng.clip & 15] < NKEYS) {   /* (the clip playing lit; the one picked blinking) */
+                klit |= 1u << WKM[eng.clip & 15];
+                if (eng.clip_next >= 0 && (plat_ms() / 250u & 1u) && WKM[eng.clip_next & 15] < NKEYS) klit |= 1u << WKM[eng.clip_next & 15];
+            }
+        }
         plat_lights(lit, klit, used | LED_PLAY_GREEN, 0x7FFFFFFu, 1);
     }
 }
@@ -2105,6 +2116,10 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "heard")) *got = (int)eng.er_notes;
     else if (!strcmp(what, "kicks")) *got = (int)eng.er_kick;
     else if (!strcmp(what, "keysdown")) *got = eng.keys_down;
+    else if (!strcmp(what, "clip")) *got = eng.clip + 1;
+    else if (!strcmp(what, "clipnext")) *got = eng.clip_next + 1;
+    else if (!strcmp(what, "cmute")) *got = eng.cmute[0] | eng.cmute[1] << 1 | eng.cmute[2] << 2 | eng.cmute[3] << 3;
+    else if (!strcmp(what, "ext0")) *got = set.cur.ext[0];
     else if (!strcmp(what, "kbdoct")) *got = ui.oct;
     else if (!strcmp(what, "cables")) *got = patch_ncables(&set.cur);
     else if (!strcmp(what, "clockbpm")) *got = (int)(eng.bpm + 0.5f);

@@ -59,9 +59,10 @@ under the kick and answers the snare, and the drums play in the garden's key.
 | PLAY | stop and start |
 | SEL, or the SELECT knob | choose the oscillator (on the MATRIX page: the slot) |
 | PRESET knob | the chosen oscillator's type, from any page |
-| white keys | play the voice in the scale |
+| white keys | the sixteen **CLIPS** (since v1.9): each next when the playing one ends |
+| HOME held + white keys | play the voice in the scale |
 | black keys | performance effects, held (HOME held: randomisers) |
-| HOME held + the bottom four white keys | mute and unmute A, B, C, D |
+| SEL held + the bottom four white keys | mute and unmute A, B, C, D (HOME held before v1.9) |
 
 The pages, one button each, pressed again for the next:
 
@@ -102,7 +103,8 @@ You can also try it without an FM-1 in the [browser emulator](../emu/).
    stereo, their sounds morphing. Turn **K3 (EVOLVE)** up too: the sequences rewrite themselves and the balance
    shifts every few bars.
 6. **Press LFO** to see the patch: the four oscillators round the filter, the cables between them.
-7. **Play the white keys**: the whole voice, in the scale, over the sequencers.
+7. **Press the white keys**: the sixteen clips, the parts of a track (section 15). Hold **HOME** and play them: the
+   whole voice, in the scale, over the sequencers.
 8. **SAVE** a patch you like. Stop with **PLAY** before switching off, and wait a few seconds: it keeps your settings.
 
 ## 4. How the voice is patched
@@ -211,7 +213,7 @@ At home, **K1 to K4** are the four oscillators' **levels**, 0 to 100. Turning on
 oscillator's letter and type, its level, and a meter of how loud it is right now.
 
 - A level of **0** makes it a **hidden modulator** (HID): silent, but still working on the others through its cables.
-- A muted oscillator shows **MUTE** (HOME + its white key, section 15).
+- A muted oscillator shows **MUTE** (SEL + its white key, section 15).
 
 **Hold HOME** and K1 to K4 are the four **octaves**, -3 to +2, each turn one octave:
 
@@ -859,8 +861,11 @@ the scale's degrees: in A minor, I VI III VII is A minor, F, C, G. The chords ch
 first beat (Expectation Reality's bar, when following its clock). The keys still play the scale as it is, and NOTES
 OUT still sends the key's root each bar (so Expectation Reality's FOLLOW keeps the key). REC no longer deals progressions (since v1.5): set one here by hand if you want the harmony to move.
 
-**ARRANGE** turns the patch into a track that moves in sections, round and round, over 16, 32 or 64 bars counted from
-the first beat (Expectation Reality's bar):
+**ARRANGE** turns the patch into a track. **Since v1.9, on a v1.9 roll, it plays through the sixteen CLIPS by itself**
+(section 15): INTRO, MAIN, MAIN 2, BUILD, PEAK, BREAK, B, B 2, a FILL, PEAK, MAIN 3, GROOVE, SOLO, HALF, B 3, FILL 2,
+round again from MAIN, OUTRO; each clip 4, 8 or 16 bars (ARRANGE's 16, 32 or 64), a fill a quarter of that. A white key
+pressed picks the next one, and ARRANGE carries on from there. On a patch saved before v1.9 it moves in its old
+sections, round and round, over 16, 32 or 64 bars counted from the first beat (Expectation Reality's bar):
 
 | Part of the cycle | Section | What happens |
 |---|---|---|
@@ -971,7 +976,31 @@ line.
 
 ## 15. The keys
 
-**The white keys play the voice in the scale**: bottom to top, the scale's notes from the key's root up (sixteen
+**The white keys are the CLIPS** (since v1.9): sixteen parts of one track, the instrument the same in all of them. Press
+one and it's next: it starts when the playing one ends (four bars, or ARRANGE's length, a fill a quarter of it), its key
+blinking till then; the playing one's key lit. Each is the patterns written anew from the sequencers' own settings (a
+seed of its own) and a choice of which oscillators play; nothing is stored, so a clip is always the same when you come
+back to it, and your sequencer settings carry through all of them:
+
+| Key | Clip | What |
+|---|---|---|
+| 1 | **INTRO** | the low sequencer's oscillators and the bed, sparser |
+| 2 | **MAIN** | everything, the patterns as the patch has them |
+| 3, 4 | **MAIN 2**, **MAIN 3** | everything, new patterns of the same kind (the third a little busier) |
+| 5 | **BUILD** | MAIN's patterns, busier |
+| 6 | **PEAK** | MAIN 2's, busiest |
+| 7, 8, 14 | **B**, **B 2**, **B 3** | the B part: new patterns a fourth up |
+| 9 | **BREAK** | the B part without the low sequencer's oscillators, sparser |
+| 10, 15 | **FILL**, **FILL 2** | a bar of everything twice as fast and busy (the second on the B part) |
+| 11 | **HALF** | MAIN at half speed |
+| 12 | **SOLO** | the other sequencer's oscillators and the bed |
+| 13 | **GROOVE** | the low sequencer's oscillators and the bed |
+| 16 | **OUTRO** | one oscillator and the bed, sparse |
+
+(The low sequencer: the one on a BASSLINE, else the one on the lower oscillators; the bed: an oscillator held open.)
+A new patch starts over at MAIN (at INTRO with ARRANGE on).
+
+**HOME held, the white keys play the voice in the scale**: bottom to top, the scale's notes from the key's root up (sixteen
 notes: two octaves and two notes in a seven-note scale, three in a pentatonic). Every oscillator plays the key's note
 at its own octave and ratio, and the envelope opens, held while a key is down (on GATE and LEGATO; on ENV each key is a
 note's attack and decay; on DRONE the voice is always open and the key just moves it, the FILTER ENV shaping each). Play harder, louder. The sequencers carry on: play over them, or stop with PLAY and play
@@ -1020,7 +1049,7 @@ new random value (sample and hold); press harder for wilder values. In the black
 
 A random NOTE stays in the scale: a few of its notes up or down.
 
-**Mutes.** Hold **HOME** and the bottom four white keys mute and unmute A, B, C and D. While HOME is held they light
+**Mutes.** Hold **SEL** (HOME before v1.9) and the bottom four white keys mute and unmute A, B, C and D. While SEL is held they light
 for the oscillators playing. A muted oscillator fades out, and its notes no longer open the envelope; its cables carry
 on.
 

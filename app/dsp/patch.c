@@ -1473,6 +1473,7 @@ void patch_roll(Patch *p, uint32_t seed, int all)
     if (p->pers == PERS_FIZZ) fizz_define(p, 3);
     new_part(p, seed, 15);                        /* (v1.9: the personalities remade) */
     deal_prog(p, seed); deal_form(p, seed);
+    p->ext[0] |= EXT_CLIPS;                       /* (v1.9: ARRANGE plays through the clips) */
 }
 
 /* FX held + REC (the owner's): new effects for the patch playing, all else as it is: the CHORUS, LO-FI and COMP, their

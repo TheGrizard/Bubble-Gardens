@@ -50,22 +50,27 @@ static int fz_w; static float fz_acc; static int fz_half;
  * above its kick (LOW CUT keeps the garden off the floor) */
 static int root_note(const Patch *p) { return 48 + p->key % 12; }
 
+/* CLIPS: the playing clip's own patterns: its seed's salt, its busier or sparser */
+static uint32_t cl_salt; static int8_t cl_dens;
+#define MUTED(e, s) ((e)->mute[s] | (e)->cmute[s])   /* (yours, HOME's; or the clip's) */
+#define EPSEED(p) ((p)->pseed ^ cl_salt)
 static uint32_t sig_of(const Patch *p, int q)
 {
     const SeqP *s = &p->q[q];
-    uint32_t h = p->pseed * 2654435761u ^ (uint32_t)q * 0x85EBCA6Bu;
+    uint32_t h = EPSEED(p) * 2654435761u ^ (uint32_t)q * 0x85EBCA6Bu;
     h ^= (uint32_t)s->gen << 3 ^ (uint32_t)s->len << 8 ^ (uint32_t)s->rate << 14 ^ (uint32_t)s->range << 18 ^ (uint32_t)s->density << 23;
+    h ^= (uint32_t)(uint8_t)cl_dens * 0x165667B1u;
     h ^= (uint32_t)s->muts * 0xC2B2AE35u ^ (uint32_t)SCALES[p->scale % NUM_SCALES].n * 0x27D4EB2Fu;
     return h | 1u;
 }
 static PatSpec spec_of(const Patch *p, int q)
 {
     const SeqP *s = &p->q[q];
-    PatSpec ps = { s->gen, s->len, s->density, s->rate, (uint8_t)seq_range(s->range, SCALES[p->scale % NUM_SCALES].n), p->scale,
+    PatSpec ps = { s->gen, s->len, (uint8_t)clampi((int)s->density + cl_dens, 0, 100), s->rate, (uint8_t)seq_range(s->range, SCALES[p->scale % NUM_SCALES].n), p->scale,
                    (uint8_t)(p->pers == PERS_FIZZ) };   /* (FIZZ beside Expectation Reality's braindance: its kick on 1 and 3) */
     return ps;
 }
-static uint32_t pat_seed(const Patch *p, int q) { return p->pseed ^ (uint32_t)(q + 1) * 0x9E3779B9u; }
+static uint32_t pat_seed(const Patch *p, int q) { return EPSEED(p) ^ (uint32_t)(q + 1) * 0x9E3779B9u; }
 static void pattern_make(Engine *e, int q)
 {
     const Patch *p = e->p; PatSpec ps = spec_of(p, q); int sn = SCALES[p->scale % NUM_SCALES].n;
@@ -140,6 +145,7 @@ void engine_init(Engine *e, Patch *p)
     for (int v = 0; v < NSRC; v++) { e->V[v].lpf = 0.3f; e->V[v].hpf = 0.003f; }
     for (int c = 0; c < 4; c++) svf_set(&e->lc[c], 120.0f, c & 1 ? 1.31f : 0.54f);   /* (LOW CUT: 24 dB an octave, two stages) */
     e->lc_hz = 120.0f; e->cmp_g = 1.0f; e->dr_mk = 1.0f; e->cm_mk = e->cm_gr = 1.0f; e->ch_dg = 0.35f;
+    e->clip_seed = p->seed + 1u; e->clip_next = -1;   /* (CLIPS: started over at the first block) */
 }
 
 void engine_overload(Engine *e) { e->shed++; }
@@ -227,19 +233,19 @@ static void voice_note(Engine *e, int q, uint32_t t, float sub, int deg, int vel
     }
     if (sp->voicing == VO_RANDOM) {             /* RANDOM: the note to one of the four, any that's heard, a new one each time */
         int cand[NSRC], nc = 0;
-        for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0 && !e->mute[s] && !algo_is_mod(al, s)) cand[nc++] = s;
+        for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0 && !MUTED(e, s) && !algo_is_mod(al, s)) cand[nc++] = s;
         if (nc) { a = cand[rng_int(&e->rng, nc)]; to_a = 1; to_b = 0; }
     }
     if (sp->voicing == VO_CYCLE) {              /* CYCLE: each note to the next heard oscillator, A B C D in turn */
         int cand[NSRC], nc = 0;
-        for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0 && !e->mute[s] && !algo_is_mod(al, s)) cand[nc++] = s;
+        for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0 && !MUTED(e, s) && !algo_is_mod(al, s)) cand[nc++] = s;
         if (nc) { a = cand[Q->cyc++ % nc]; to_a = 1; to_b = 0; }
     }
     int n0 = e->nq;
     if (sp->voicing == VO_WSEQ) {               /* WAVE SEQ: the note to every heard oscillator; a spotlight then steps through
                                                   * them within it (control_src) */
         int any = 0;
-        for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0 && !e->mute[s] && !algo_is_mod(al, s)) { push_ev(e, t, sub, s, deg, vel, gate, flags); any = 1; }
+        for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0 && !MUTED(e, s) && !algo_is_mod(al, s)) { push_ev(e, t, sub, s, deg, vel, gate, flags); any = 1; }
         if (any) to_a = to_b = 0;
     }
     if (to_a) push_ev(e, t, sub, a, deg, vel, gate, flags);
@@ -271,6 +277,7 @@ static uint32_t step_tps(const Engine *e, int q)
         tps = RATE_TICKS[RATE_ORD[at]];
     }
     if (e->pu_eff == PU_HALF) tps *= 2u; else if (e->pu_eff == PU_DOUBLE) tps = tps / 2u < 6u ? 6u : tps / 2u;
+    if (e->clip_rate < 0) tps *= 2u; else if (e->clip_rate > 0) tps = tps / 2u < 6u ? 6u : tps / 2u;   /* (a clip's HALF, its FILL) */
     return tps;
 }
 
@@ -296,7 +303,7 @@ static int bass_seq(const Patch *p)
 static int seq_rests(const Patch *p, int q, uint32_t t)
 {
     int out[NSEQ] = { 0, 0 };
-    if (p->arr && p->arr < NUM_ARR) {
+    if (p->arr && p->arr < NUM_ARR && !(p->ext[0] & EXT_CLIPS)) {
         int part = arr_part(p, t, 0), bq = bass_seq(p);
         if (part < 2) out[!bq] = 1;
         else if (part == 6) out[bq] = 1;
@@ -307,6 +314,77 @@ static int seq_rests(const Patch *p, int q, uint32_t t)
         return (int)((t / span) & 1u) != q;
     }
     return 0;
+}
+
+
+/* ------------------------------------------------------------------ CLIPS (v1.9, the owner's)
+ * Sixteen parts of one track, the instrument the same: each the patterns written anew from the sequencers' own settings
+ * (a seed of its own: MAIN the patch's own), busier or sparser, the B parts a fourth up, a FILL twice as fast for a bar,
+ * HALF half as fast; and which oscillators play (GROOVE the low sequencer's and the bed, SOLO the other's, BREAK the
+ * low one out, OUTRO one voice and the bed). Nothing stored: each clip made from the patch the same every time */
+enum { CM_ALL, CM_GROOVE, CM_SOLO, CM_BREAK, CM_OUTRO };
+static const struct { uint8_t salt; int8_t dens, act; uint8_t mask, fill; int8_t root, rate; } CLIP[NCLIP] = {
+    { 0, -25, -10, CM_GROOVE, 0, 0, 0 },   /* INTRO */      { 0, 0, 0, CM_ALL, 0, 0, 0 },       /* MAIN */
+    { 1, 0, 0, CM_ALL, 0, 0, 0 },          /* MAIN 2 */     { 2, 5, 5, CM_ALL, 0, 0, 0 },       /* MAIN 3 */
+    { 0, 15, 15, CM_ALL, 0, 0, 0 },        /* BUILD */      { 1, 20, 20, CM_ALL, 0, 0, 0 },     /* PEAK */
+    { 3, 0, 0, CM_ALL, 0, 3, 0 },          /* B */          { 4, 5, 5, CM_ALL, 0, 3, 0 },       /* B 2 */
+    { 3, -20, -10, CM_BREAK, 0, 3, 0 },    /* BREAK */      { 5, 25, 25, CM_ALL, 1, 0, 1 },     /* FILL */
+    { 0, 0, 0, CM_ALL, 0, 0, -1 },         /* HALF */       { 2, 0, 0, CM_SOLO, 0, 0, 0 },      /* SOLO */
+    { 1, 0, 0, CM_GROOVE, 0, 0, 0 },       /* GROOVE */     { 6, -5, 0, CM_ALL, 0, 3, 0 },      /* B 3 */
+    { 7, 25, 25, CM_ALL, 1, 3, 1 },        /* FILL 2 */     { 0, -30, -15, CM_OUTRO, 0, 0, 0 }, /* OUTRO */
+};
+const char *const CLIP_NAME[NCLIP] = { "INTRO", "MAIN", "MAIN 2", "MAIN 3", "BUILD", "PEAK", "B", "B 2", "BREAK", "FILL",
+                                       "HALF", "SOLO", "GROOVE", "B 3", "FILL 2", "OUTRO" };
+/* ARRANGE's way through them, round again from MAIN */
+static const uint8_t CLIP_ORD[] = { 0, 1, 2, 4, 5, 8, 6, 7, 9, 5, 3, 12, 11, 10, 13, 14, 1, 15 };
+#define NORD (int)(sizeof CLIP_ORD / sizeof CLIP_ORD[0])
+
+static int clip_arr(const Patch *p) { return p->arr && p->arr < NUM_ARR && (p->ext[0] & EXT_CLIPS); }
+static uint32_t clip_len(const Patch *p, int k)   /* (ticks: ARRANGE's 16, 32, 64 bars: 4, 8, 16 a clip; OFF 4; a FILL a quarter) */
+{
+    uint32_t bars = p->arr && p->arr < NUM_ARR ? 2u << p->arr : 4u;
+    if (CLIP[k].fill) bars = bars / 4u ? bars / 4u : 1u;
+    return bars * (uint32_t)(4 * TPB);
+}
+static void clip_apply(Engine *e, int k)
+{
+    const Patch *p = e->p; k = (k % NCLIP + NCLIP) % NCLIP;
+    e->clip = k;
+    cl_salt = CLIP[k].salt ? (uint32_t)CLIP[k].salt * 0x9E3779B1u : 0u;
+    cl_dens = CLIP[k].dens; e->clip_act = (float)CLIP[k].act * 0.01f; e->clip_root = CLIP[k].root; e->clip_rate = CLIP[k].rate;
+    int bq = bass_seq(p), low = 0, lead = 0, bed = 0, heard = 0;
+    for (int i = 0; i < 2; i++) { low |= 1 << (p->q[bq].to[i] % NSRC); lead |= 1 << (p->q[!bq].to[i] % NSRC); }
+    for (int s = 0; s < NSRC; s++) { if (p->s[s].sflags & SX_HOLD) bed |= 1 << s; if (p->s[s].level) heard |= 1 << s; }
+    int m = 15;
+    switch (CLIP[k].mask) {
+    case CM_GROOVE: m = low | bed; break;
+    case CM_SOLO: m = lead | bed; break;
+    case CM_BREAK: m = (15 & ~low) | bed; break;
+    case CM_OUTRO: m = (1 << (p->q[!bq].to[0] % NSRC)) | bed; break;
+    default: break;
+    }
+    if (!(m & heard & ~bed)) m = 15;             /* (never only the bed, or nothing) */
+    for (int s = 0; s < NSRC; s++) e->cmute[s] = (uint8_t)!(m >> s & 1);
+}
+void engine_clip(Engine *e, int k) { if (k >= 0 && k < NCLIP) e->clip_next = k; }
+/* each block: a new patch starts its clips over; a clip's end: the one picked, else ARRANGE's next, else the same again */
+static void clip_step(Engine *e)
+{
+    const Patch *p = e->p;
+    if (p->seed != e->clip_seed || e->tick < e->clip_t0) {
+        e->clip_seed = p->seed; e->clip_next = -1; e->clip_ord = 0;
+        e->clip_t0 = e->tick / (uint32_t)(4 * TPB) * (uint32_t)(4 * TPB);
+        clip_apply(e, clip_arr(p) ? CLIP_ORD[0] : 1);
+        return;
+    }
+    if (e->tick - e->clip_t0 < clip_len(p, e->clip)) return;
+    e->clip_t0 += clip_len(p, e->clip);
+    int k = e->clip;
+    if (e->clip_next >= 0) {
+        k = e->clip_next; e->clip_next = -1;
+        for (int i = 0; i < NORD; i++) if (CLIP_ORD[i] == k) { e->clip_ord = i; break; }   /* (ARRANGE carries on from it) */
+    } else if (clip_arr(p)) { e->clip_ord = e->clip_ord + 1 >= NORD ? 1 : e->clip_ord + 1; k = CLIP_ORD[e->clip_ord]; }
+    clip_apply(e, k);
 }
 
 static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
@@ -355,7 +433,7 @@ static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
     if (Q->poke) { Q->poke = 0; if (rng_chance(&e->rng, 0.25f * L * L)) rat = rat < 2 ? 2 : rat; }   /* (Expectation Reality's snare:
                                                   * now and then a note doubled, no longer a roll on most of them) */
     Q->last_deg = deg;
-    int full = deg + sp->root + Q->shift + prog_off(p, t);   /* (PROGRESSION: the chord playing at the step's time) */
+    int full = deg + sp->root + Q->shift + e->clip_root + prog_off(p, t);   /* (PROGRESSION: the chord playing at the step's time) */
     /* WARP: the time loosened, the velocity varied; SWING: the off-beat sixteenths (or eighths) late */
     float off = 0.0f;
     if ((tps_i == 24u || tps_i == 48u) && (t / tps_i) & 1u) off += clampf((float)p->swing * 0.01f + e->l_swing, 0.0f, 1.0f) * 0.33f * (float)tps_i;
@@ -364,7 +442,7 @@ static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
                                                   * swell and ebb over two bars (phrases), and each step its own touch (fixed
                                                   * for the step, so the line repeats as played) plus a breath of chance */
         float D = (float)p->dyn * 0.01f;
-        uint32_t h = ((uint32_t)i * 2246822519u) ^ (p->pseed * 3266489917u + (uint32_t)q * 668265263u); h ^= h >> 13; h *= 2654435761u; h ^= h >> 16;
+        uint32_t h = ((uint32_t)i * 2246822519u) ^ (EPSEED(p) * 3266489917u + (uint32_t)q * 668265263u); h ^= h >> 13; h *= 2654435761u; h ^= h >> 16;
         float fixed = (float)(h & 1023u) * (1.0f / 511.5f) - 1.0f;
         float metric = (i & 3) == 0 ? 1.0f : (i & 1) ? -0.7f : 0.1f;
         float swell = sine_c((float)(t % 768u) * (1.0f / 768.0f) + (float)q * 0.37f);
@@ -376,7 +454,7 @@ static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
     /* ACCENT and SLIDE (the sequencer's, beside its type's own: a 303's): which steps, fixed for the step, so the line
      * repeats as written; a sliding step held over into the next, which glides in */
     if (plays && (sp->accent | sp->slide || e->l_acc[q] > 0.0f)) {
-        uint32_t h = ((uint32_t)i * 2654435761u) ^ (p->pseed * 40503u + (uint32_t)q * 977u); h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
+        uint32_t h = ((uint32_t)i * 2654435761u) ^ (EPSEED(p) * 40503u + (uint32_t)q * 977u); h ^= h >> 15; h *= 2246822519u; h ^= h >> 13;
         if ((int)(h % 100u) < sp->accent + (int)(e->l_acc[q] * 100.0f)) flags |= SF_ACCENT;
         if ((int)((h >> 8) % 100u) < sp->slide) flags |= SF_SLIDE;
     }
@@ -449,6 +527,7 @@ void engine_block_begin(Engine *e, int nsub)
         else if (e->keys_down > 0 && --e->keys_down == 0)
             for (int v = 0; v < NSRC; v++) { Voice *V = &e->V[v]; V->off_tick = e->tick; V->off_on = 1; if (V->stage && V->stage < 3 && vca_of(e, v) != V_DRONE) V->stage = 3; }
     }
+    clip_step(e);                                /* CLIPS: the one playing, its patterns below */
     /* a pattern's settings changed (a knob, REC, a saved patch): written anew; a new rate stepping on from the grid */
     for (int q = 0; q < NSEQ; q++) {
         SeqS *Q = &e->Q[q];
@@ -590,14 +669,14 @@ static void start_note(Engine *e, const Ev *v)
     float v1 = 1.0f - (1.0f - vel) * (0.65f + 0.3f * (float)p->dyn * 0.01f);   /* (DYNAMICS widening the soft end too) */
     int acc = (v->flags & SF_ACCENT) != 0;       /* ACCENT, a 303's: louder, the filter envelope opening further and quicker */
     if (acc) v1 = fm_minf(1.0f, v1 + 0.3f);
-    if (!slide && !e->mute[s] && !fol) {        /* (a follower opens nothing: its carrier did) */
+    if (!slide && !MUTED(e, s) && !fol) {        /* (a follower opens nothing: its carrier did) */
         V->acc = (uint8_t)acc;
         if (vca != V_DRONE) V->stage = 1;    /* its voice's envelope, from wherever it is */
         V->vel_t = vca == V_DRONE ? 0.85f : v1;   /* (a drone: one level; the velocity in the filter envelope) */
         if (V->env < 0.02f) V->vel = V->vel_t;    /* (from silence: at once, the attack's own) */
         V->fstage = 1; V->fkey = 0.6f + 0.4f * vel;   /* FILTER ENV, from wherever it is; harder notes open it further */
     }
-    if (!e->mute[s]) {                           /* the struck types struck by every note (a tied one only retuned: a string
+    if (!MUTED(e, s)) {                           /* the struck types struck by every note (a tied one only retuned: a string
                                                   * plucked softly, its pitch being its line's length; KEYS re-voiced) */
         float f = src_freq(p, s, S->note_t);
         switch (sp->type) {
@@ -792,7 +871,7 @@ static void control_mods(Engine *e, float beat, float dts)
     for (int q = 0; q < NSEQ; q++) e->l_gate[q] = e->l_act[q] = 0;
     {   /* ARRANGE: the filter and the busyness following the sections (glided ~70 ms: a section's edge never steps) */
         float f = 0.0f, b = 0.0f;
-        if (p->arr && p->arr < NUM_ARR) {
+        if (p->arr && p->arr < NUM_ARR && !(p->ext[0] & EXT_CLIPS)) {
             float fr; int part = arr_part(p, e->tick, &fr);
             switch (part) {
             case 0: case 1: f = -0.7f; break;
@@ -804,7 +883,7 @@ static void control_mods(Engine *e, float beat, float dts)
             }
         }
         e->arr_f += (f - e->arr_f) * 0.01f; e->arr_b += (b - e->arr_b) * 0.01f;
-        e->l_lp += e->arr_f; for (int q = 0; q < NSEQ; q++) e->l_act[q] += e->arr_b;
+        e->l_lp += e->arr_f; for (int q = 0; q < NSEQ; q++) e->l_act[q] += e->arr_b + e->clip_act;
     }
     /* DRIFT, the mixer (After Images'): the four fading in and out (each at its own pace, never all at once), wandering
      * round the stereo, their timbres and the filter morphing, the effects' amounts too; at 0 everything as set */
@@ -971,7 +1050,7 @@ static void control_src(Engine *e, int s)
         float wt = 1.0f; int q = S->ws_q;
         if (q < NSEQ && p->q[q].voicing == VO_WSEQ) {
             int ord[NSRC], n = 0, me = 0;
-            for (int o = 0; o < NSRC; o++) if (e->S[o].ws_q == q && p->s[o].level > 0 && !e->mute[o]) { if (o == s) me = n; ord[n++] = o; }
+            for (int o = 0; o < NSRC; o++) if (e->S[o].ws_q == q && p->s[o].level > 0 && !MUTED(e, o)) { if (o == s) me = n; ord[n++] = o; }
             uint32_t st = RATE_TICKS[e->Q[q].pat.rate % NUM_RATES] / 2u; if (st > 24u) st = 24u; if (st < 6u) st = 6u;
             if (n > 1) wt = (int)(((e->tk_now - S->ws_t0) / st) % (uint32_t)n) == me ? 1.0f : 0.0f;
             (void)ord;
@@ -1599,7 +1678,7 @@ void engine_block_patch(Engine *e)
         while (ei < e->nq && (float)(int32_t)(e->q[ei].tick - e->tick) + e->q[ei].sub <= tnow) { start_note(e, &e->q[ei]); ei++; }
         uint32_t tk = e->tick + (uint32_t)tnow;
         for (int v = 0; v < NSRC; v++) { Voice *V = &e->V[v]; if (V->off_on && (int32_t)(tk - V->off_tick) >= 0) { V->off_on = 0; const int vc = vca_of(e, v); if ((vc == V_GATE || vc == V_LEGATO) && V->stage && V->stage < 3) V->stage = 3; } }
-        for (int s = 0; s < NSRC; s++) { Src *S = &e->S[s]; float mt = e->mute[s] ? 0.0f : 1.0f; S->mute_g += (mt - S->mute_g) * 0.12f;
+        for (int s = 0; s < NSRC; s++) { Src *S = &e->S[s]; float mt = MUTED(e, s) ? 0.0f : 1.0f; S->mute_g += (mt - S->mute_g) * 0.12f;
             if (S->own_on && (int32_t)(tk - S->own_off) >= 0) S->own_on = 0; }
         /* VOICES ONE: one envelope opened by either sequencer, but each oscillator lives only from its own notes (its own
          * attack and decay, on the envelope's times): never a bass held at its last note droning under the lead's */

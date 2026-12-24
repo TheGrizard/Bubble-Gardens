@@ -145,6 +145,9 @@ static void run(Wav *w, double seconds)
         engine_block_end(&eng);
         if (w) for (int i = 0; i < BLKN; i++) wav_put(w, L[i], R[i]);
         double t = (double)(b + 1) * BLKN / 44100.0;
+        {   static int last = -1;                /* (CLIPS: each one's start told) */
+            if (eng.clip != last) { last = eng.clip; fprintf(stderr, "  %5.1f s: clip %d %s\n", t, eng.clip + 1, CLIP_NAME[eng.clip & 15]); }
+        }
         if (getenv("STOP") && eng.playing && t >= atof(getenv("STOP"))) { eng.playing = 0; engine_all_off(&eng); }
         if (getenv("LFOOFF") && t >= atof(getenv("LFOOFF"))) for (int i = 0; i < NLFO; i++) pt.l[i].depth = 0;   /* (the LFOs off from then: to see what they leave behind) */
         if (getenv("PART")) {                    /* (PART=env|lfo|edit|fx: that part re-dealt every 12 s, as its button + REC) */

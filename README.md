@@ -53,7 +53,9 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
 - **Made for Expectation Reality.** It lives in the middle the drums leave open, ducks under its kick and answers its
   snare, sends the key's root for its FOLLOW, shares its tempos and personalities (FIZZ, BLOOM, TEMPLE, SWAMP with
   BRAINDANCE, FLOORS, CLOUDS, IMPLODE), and locks to its clock over USB, TRS or Bluetooth.
-- **Played and steered by hand.** The white keys play the voice in the scale; the black keys are performance effects
+- **Played and steered by hand.** The white keys are sixteen clips, the parts of one track (intro, main, build, peak,
+  B part, break, fills, outro; ARRANGE plays through them by itself), HOME held they play the voice in the scale; the
+  black keys are performance effects
   while held (half and double time, reverse, freeze, stutter, ratchet, scatter, slide, octaves, a low-pass), with HOME
   random shapes, notes and cutoffs; ENTROPY on each oscillator (its cycle warped, its wave bent, then disordered,
   patchable from LFOs and cables); 303 accents and slides on any sequencer; a frequency shifter; a function generator

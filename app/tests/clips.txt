@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MPL-2.0
+# CLIPS (v1.9): the white keys pick one of sixteen, next when the playing one ends (four bars, ARRANGE off); a v1.9
+# roll's ARRANGE plays through them by itself; a new patch starts them over
+wait 3000
+tap REC
+wait 3000
+expect ext0 1
+expect playing 1
+expect keysdown 0
+key w9 down 100
+wait 100
+key w9 up
+wait 200
+expect clipnext 10
+expect keysdown 0
+wait 16000
+expect clip 10
+expect clipnext 0
+key w11 down 100
+wait 100
+key w11 up
+wait 200
+expect clipnext 12
+wait 16000
+expect clip 12
+key w0 down 100
+wait 100
+key w0 up
+wait 16000
+expect clip 1
+shot clip_intro.png
