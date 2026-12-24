@@ -73,7 +73,7 @@ The pages, one button each, pressed again for the next:
 | EDIT | OSCILLATOR, TUNING |
 | SEQ | SEQUENCER 1, SEQ 1 PLAYS, SEQUENCER 2, SEQ 2 PLAYS, LANES, ACCENTS |
 | ENV | ENVELOPE, FILTER, FILTER ENV |
-| FX | EFFECTS, EFFECTS 2, EFFECTS 3 |
+| FX | EFFECTS, EFFECTS 2, EFFECTS 3, REVERB, REVERB SENDS, ECHO, ECHO SENDS |
 | LFO | MATRIX, LFOS, MOTION |
 | GLO | MACROS, PERSONALITY, VISUALS, SCALE, CHORDS |
 | ARP | MIDI, CHANNELS, USB AUDIO, BLUETOOTH |
@@ -549,8 +549,8 @@ shapes each note.
 | K3 | **COMP**: a compressor squeezing the voice together (its make-up automatic: turning it up never dips the level) | glue to pumping |
 | K4 | **WIDTH**: how far apart the oscillators' pans spread (and, under halfway, how far an LFO pans them). Yours: a roll keeps it, except that BLOOM brings it down to 20 at most (near mono), FIZZ to 45 (since v2.1; 20 before) | mono to wide |
 
-They work on the whole voice, after the envelope, in this order: LO-FI, CHORUS, COMP. There is no reverb or echo: the
-garden stays dry and close, and sits in the same space as the drums. (Each oscillator has an ENTROPY of its own, on the
+They work on the whole voice, after the envelope, in this order: LO-FI, CHORUS, the REVERB and ECHO (since v2.2, below),
+then COMP. (Each oscillator has an ENTROPY of its own, on the
 OSCILLATOR page, before the mix: its wave pulled out of shape inside the patch, where the cables pick it up.)
 
 ### EFFECTS 2 (FX again)
@@ -592,6 +592,60 @@ A **frequency shifter**, Bode-style: every partial moved by the same number of H
 Just off the middle (a Hz or two) it's a slow swirl, a barber-pole phaser; further out, metallic and bell-like, then
 clangorous. It comes before the CHORUS. Patches from before v0.7 come in with it off.
 
+### REVERB (FX four times; new in v2.2)
+
+![REVERB](img/reverb.png)
+
+| Knob | Setting | Range |
+|---|---|---|
+| K1 | **TYPE** | the five below |
+| K2 | **DECAY**: how long it rings (REVERSE: how long a stretch it turns round, too) | short to long |
+| K3 | **TONE** | dark to bright |
+| K4 | **VELOCITY**: which notes go in | SOFT 7 (the quiet ones) → OFF (all alike) → HARD 7 (the loud ones) |
+
+| Type | What it is |
+|---|---|
+| **ROOM** | a small room round the sound: a fifth of a second to a second or two |
+| **SPRING** | two springs, as in an old amp: boingy and splashy, the highs dripping in after the lows |
+| **AMBIENT** | huge and slow, gently moving: up to about ten seconds or more |
+| **REVERSE** | the last moment played backwards, swelling up, in a small space |
+| **GRAINS** | a cloud: grains of the last half second or so, some backwards, some an octave up or down, blurred into a long space |
+
+### REVERB SENDS (FX five times; new in v2.2)
+
+![REVERB SENDS](img/reverbsends.png)
+
+K1 to K4: how much of **A**, **B**, **C** and **D** goes to the reverb, each its own. At 0 an oscillator stays dry.
+(With VOICES on ONE or PAIRS the oscillators sharing a voice share a send too, somewhere between theirs, by their levels.)
+
+### ECHO (FX six times; new in v2.2)
+
+![ECHO](img/echo.png)
+
+| Knob | Setting | Range |
+|---|---|---|
+| K1 | **TYPE** | CLEAN (one plain delay), PING PONG (left, right, left), TAPE (wow and flutter, each repeat darker and thinner; turn TIME and the repeats bend in pitch as the tape speeds up or slows down) |
+| K2 | **TIME** | 15, 40 and 90 MS, then in time: 1/32, 1/16T, 1/16, 1/8T, 1/16D, 1/8, 1/4T, 1/8D, 1/4, 5/16, 1/2T, 1/4D, 1/2 (T a triplet, D dotted; one too long for a slow tempo is halved, still in time) |
+| K3 | **REPEATS** | one to a great many; never running away |
+| K4 | **VELOCITY** | as the REVERB's |
+
+### ECHO SENDS (FX seven times; new in v2.2)
+
+![ECHO SENDS](img/echosends.png)
+
+K1 to K4: how much of **A**, **B**, **C** and **D** goes to the echo.
+
+**Making them move.** Every send, the REVERB's DECAY and TONE and the ECHO's TIME and REPEATS are places in the wiring
+(the MATRIX, below), for LFOs, lanes and cables. The one to try first: a cable FROM **VEL 1** (how hard sequencer 1's
+notes are) TO **A ECHO**: the hard notes thrown out into the echo, the soft ones left dry.
+
+REC deals the types, the settings and the sends to suit the personality (the bass left dry, or nearly, except in
+TEMPLE; one roll in ten dry, never TEMPLE's); FX held + REC deals them again. Patches saved before v2.2 come in with
+every send at 0, sounding as they did.
+
+**Going back** to a firmware before v2.2 isn't safe for your patches: the older one doesn't know the new wiring, and can
+start over with none of them.
+
 ## 11. LFO: the matrix, the LFOs and MOTION
 
 ### MATRIX (LFO)
@@ -608,16 +662,17 @@ or the **SELECT** knob.
 | Knob | A cable (slots 1 to 10) | An LFO (slots 11 to 16) | A lane (17, 18) |
 |---|---|---|
 | K1 **SLOT** | CABLE 1 to CABLE 10 | LFO 1 to LFO 6 | LANE 1, LANE 2 |
-| K2 **FROM** | OFF, an oscillator (A, B, C, D), or a sequencer's melody (SEQ 1, SEQ 2) | its shape (SEQ 1 or SEQ 2: a sequencer's melody) | SEQ 1 or SEQ 2 (its lane: a value on every step) |
-| K3 **TO** | from an oscillator: another's input, its own, or a cutoff; from a sequencer: any destination an LFO has | any destination | any destination |
+| K2 **FROM** | OFF, an oscillator (A, B, C, D), a sequencer's melody (SEQ 1, SEQ 2) or its velocity (VEL 1, VEL 2: since v2.2) | its shape (SEQ 1 or SEQ 2: a sequencer's melody) | SEQ 1 or SEQ 2 (its lane: a value on every step) |
+| K3 **TO** | from an oscillator: another's input, its own, a cutoff, or (since v2.2) an effect; from a sequencer: any destination an LFO has | any destination | any destination |
 | K4 **AMOUNT** | how deep, 0 to 100 | its depth, 0 to 100 | how much, 0 to 100 (0: off) |
 
 ![A lane's slot](img/matrix_lane.png)
 
-So a sequencer is a source three ways. Its **melody**: a cable FROM SEQ 1 or SEQ 2 (as many as you like, one cable for
+So a sequencer is a source four ways. Its **melody**: a cable FROM SEQ 1 or SEQ 2 (as many as you like, one cable for
 each place: the filter, a decay, the chorus, all following the tune), or an LFO on the SEQ 1 or SEQ 2 shape; low notes
 low, high notes high, sliding note to note. Its **lane** (LANE 1, 2): a separate row of values written on its steps,
-nothing to do with the notes' pitches, sliding from one to the next (the same as on SEQ's LANES page). And FUNC and
+nothing to do with the notes' pitches, sliding from one to the next (the same as on SEQ's LANES page). Its
+**velocity** (since v2.2): a cable FROM VEL 1 or VEL 2, or an LFO on that shape: hard notes push up, soft ones down. And FUNC and
 SLEW, the LFO shapes, from its notes.
 
 **Every LFO destination**, for LFOs, lanes and a sequencer's cables: any oscillator's SHAPE, RING, SYNC, PAN or LEVEL;
@@ -626,7 +681,8 @@ LO-FI (their amounts); SHIFT (the frequency shifter's Hz, heard with SHIFT MIX u
 depth); GATE 1, GATE 2 (each sequencer's note lengths, a quarter to four times); BUSY 1, BUSY 2 (each sequencer's
 ACTIVITY: more notes or fewer); COMP, SHIFT MIX and LO-FI TYPE (tape to fold); SWING; RATE 1, RATE 2 (each
 sequencer's speed, up to three steps of its RATE knob either way: half time, double time and between); ACCENT 1,
-ACCENT 2 (how many of each sequencer's notes are accented); VECTOR X and VECTOR Y (below); and, after them, each oscillator's ENTROPY. None of them moves a pitch, so nothing goes out of tune.
+ACCENT 2 (how many of each sequencer's notes are accented); VECTOR X and VECTOR Y (below); and, after them, each oscillator's ENTROPY; and since v2.2 each oscillator's
+REVERB and ECHO (its sends), REV DECAY, REV TONE, ECHO TIME and REPEATS. None of them moves a pitch, so nothing goes out of tune.
 
 **VECTOR X and Y** (as a Prophet VS's joystick): the mix moved round the four oscillators as corners, A and B along the bottom, C and D along the top. An LFO on VECTOR X slides from the left pair to the right; one on Y from the bottom to the top; both together circle round all four. At a corner its oscillator comes up (to twice), the far ones fade out; with nothing on them, the mix is as set.
 
@@ -646,6 +702,10 @@ ACCENT 2 (how many of each sequencer's notes are accented); VECTOR X and VECTOR 
 | **ENTROPY** | (v1.7) pushes its ENTROPY at audio rate: the cycle's warp and the bend thrown about by another wave, a growling, tearing pulse-width modulation |
 
 or the voice's **LOW-PASS** or **HIGH-PASS** cutoff, at audio rate.
+
+Since v2.2 an oscillator's cable reaches the effects too: any REVERB or ECHO send, REV DECAY, REV TONE, ECHO TIME,
+REPEATS, CHORUS, LO-FI, LO-FI TYPE, COMP, SHIFT, SHIFT MIX and WIDTH. There its loudness does the moving, not its
+wave: the louder the bass, the more lo-fi, say.
 
 A cable into **its own** oscillator is feedback (an FM or PM into itself: a sine grows a saw's edge, then noise); its
 depth is held back so it can't run away. **TANGLE** (MOTION, below) scales every cable together and makes
@@ -679,10 +739,10 @@ of tune; an old patch's LFO there now does nothing. For a gentle drift, the CHOR
 | K3 | **RATE** |
 | K4 | **RESTART**: OFF, SEQ 1, SEQ 2 or ANY NOTE: the LFO's cycle begun again at each of those notes (key sync) |
 
-**The thirteen shapes:** SINE, TRIANGLE, RAMP (rising), SAW (falling), SQUARE, **RANDOM** (sample and hold: a new
+**The fifteen shapes:** SINE, TRIANGLE, RAMP (rising), SAW (falling), SQUARE, **RANDOM** (sample and hold: a new
 random value each cycle, held), **SMOOTH** (random wander: a new random value each cycle, slid to), **SEQ 1** and
 **SEQ 2** (a sequencer as a source), **FUNC 1** and **FUNC 2** (a function generator) and **SLEW 1** and **SLEW 2**
-(a sequencer's melody, slewed). The rolls favour RANDOM and SMOOTH.
+(a sequencer's melody, slewed), and since v2.2 **VEL 1** and **VEL 2** (how hard a sequencer's last note was). The rolls favour RANDOM and SMOOTH.
 
 **FUNC 1 and FUNC 2** are a function generator, like Make Noise's Maths: each note of that sequencer starts a rise
 (a quarter of RATE's time) and a fall (the rest), from wherever it is. RATE sets how long: a 1/16 blip to a 32-bar
@@ -1151,6 +1211,8 @@ Wild doesn't mean unusable. Bubble Gardens keeps itself in hand:
   under a drone the held ones quieter). And the balance: the mix's lows (125-500 Hz) and highs (1-4 kHz) are weighed
   over a few seconds and the whole tilted round 700 Hz toward a balance a little darker than pink, slowly: a harsh roll
   calmed by up to 9 dB, a dull one lifted by no more than 3, each still itself.
+- **The reverb and echo.** What feeds back in them is held in, so they can't run away; changing a TYPE fades one out
+  and the next in; and with nothing sent and nothing ringing they cost next to nothing.
 - **The processor.** The four oscillators, their cables and the filter run on one of the FM-1's two cores, the
   effects on the other. Tap HOME at home to see the load and whether anything dropped. (Since v2.1 each oscillator has
   a filter of its own on new rolls, and the VENN and SIERPINSKI visuals draw more than MATRIX: the load is higher than

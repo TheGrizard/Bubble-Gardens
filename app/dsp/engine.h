@@ -62,6 +62,7 @@ typedef struct {
     float rnd_shp, rnd_f; int rnd_deg;   /* the black keys': held till the next note */
     float vshp;                          /* DYNAMICS: its note's velocity in its SHAPE (harder: brighter, more complex) */
     float mute_g;                        /* muted: faded */
+    float vn, rs, es, l_rvs, l_ecs;      /* SPACE: its last note's velocity; its sends now, and the wiring's on them */
     float l_semi, l_shp, l_amp, l_pan, l_lvl, l_ent; int l_deg;   /* the LFOs' and lanes' sum this control step */
     float sync_lfo;                      /* an LFO into its SYNC: its last value (a rising edge strikes it again) */
     Drift dp, dt;                        /* its pitch's wandering (CHAOS), its timbre's (DRIFT) */
@@ -116,6 +117,7 @@ struct Engine {
                                                   * counted, each LFO's rise and fall */
     float lph[NLFO], lval[NLFO], lrnd[NLFO], lrnd_t[NLFO], beat0;   /* (beat0: the block's first beat, for the tied ones) */
     /* this block's sound: the dry mix, the sends (written now), the effects' returns (from the last block's sends) */
+    float snd[2][2][BLKN];               /* SPACE's sends (v2.2): [block][0 the REVERB's, 1 the ECHO's], mono, as dry's */
     float dry[2][2][BLKN]; int dcur;     /* the voice, before the output's effects: two blocks', the patch writing one
                                           * (the first core) while the effects take the other (the second), a block behind */
     int nblk;
@@ -149,11 +151,12 @@ struct Engine {
     /* the voice: one filter, one envelope */
     float att_k, dec_k, fatt_k, fdec_k;  /* the envelopes' rates (ENVELOPE's and FILTER ENV's, MOOD's), shared */
     Voice V[NSRC]; int nv, grp[NSRC];       /* the voices: one (VOICES ONE) or each sequencer's pair's (PAIRS); each oscillator's */
+    float vv[NSEQ], vv_s[NSEQ];          /* each sequencer's last velocity, -1..1 (VEL 1, VEL 2), and slid */
     float qv[NSEQ], qv_s[NSEQ];          /* each sequencer's melody now (and slid), -1..1: SEQ 1, SEQ 2 as LFO shapes */
     float lpq, lk, lcomp; int lp_open, hp_on; float lp_ow, hp_w;   /* (lk: the ladder's feedback, RESO; lcomp its level
                                                   * made up) */   /* the filters' resonance and their fading in and out, shared */
     float l_lp, l_hp, l_reso, rnd_lp, l_dec, l_fdec, l_att, l_fatt, l_sq, l_width, l_tangle, l_gate[NSEQ], l_act[NSEQ];
-    float fxa[6]; volatile float fx_add[5], l_shift;   /* (fx_add: CHORUS, LO-FI, COMP, SHIFT MIX, LO-FI TYPE) */
+    float fxa[10]; volatile float fx_add[9], l_shift;   /* (fx_add: CHORUS, LO-FI, COMP, SHIFT MIX, LO-FI TYPE) */
     float l_swing, l_rate[NSEQ], l_acc[NSEQ], l_vx, l_vy; uint32_t tk_now; uint8_t cur_q; float aix_s[NSRC], cfol[NCAB], arr_f, arr_b;   /* (the LFOs' on SWING, the RATEs, the ACCENTS) */
     int pu_auto, pu_eff, brk_beat; float brk_left;   /* BREAKS: an effect thrown in by itself; pu_eff the one in play */
       /* (the LFOs' on the CHORUS's and LO-FI's amounts and the SHIFT's Hz;

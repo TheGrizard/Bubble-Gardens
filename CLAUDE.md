@@ -40,7 +40,7 @@ percussion. Bubble Gardens is far wilder than After Images and is made above all
 The owner's choices after the first renders (they asked for these, in order): less portamento, lower and darker, not
 basic: cross-modulated mutant FM with different oscillators interacting and layered; HOME = the oscillators' levels,
 HOME held = their octaves; GLO's first page the siblings' macros (MOOD, ACTIVITY, EVOLVE, DRIFT); no time-based
-effects (no reverb or echo): the effects are filters, lo-fi / distortion and compression; the LFO button is a mod
+effects (no reverb or echo; until v2.2, when they asked for both): the effects are filters, lo-fi / distortion and compression; the LFO button is a mod
 matrix with lots of sample-and-hold and random-wander LFOs and some chance of FM, PM and ring mod; the visuals a
 matrix of coloured interconnected lines forming circles and squares, fractal, overlapping, mutating; REC loads a new
 set of sequencers, polymetric, each patched to two oscillators at random; one envelope (and one filter, and the
@@ -308,3 +308,11 @@ effects) shared by all four oscillators: one voice.
   settings' spare byte vis (STYLE left 0 for older firmware), SIERPINSKI the default (once bit 0). GLIDE to ~30 ms, ties
   ~10 ms. Measured: typical new rolls ~158 M instructions/s in callgrind (old ~110-125), four heavy new types 183;
   VENN/SIERPINSKI ~11 M/s more drawing than MATRIX: to be checked on the device.
+- v2.2 (the owner's: "adding in reverb and echo effects, with the sends modifiable by velocity and parameters modifiable
+  from the wiring"): SPACE (dsp/space.h, on the effects' core, half rate, two 64 KB lines in PLAT_POOL): REVERB ROOM
+  SPRING AMBIENT REVERSE GRAINS, ECHO CLEAN PING PONG TAPE; SrcP.rsend/esend (the old spare1/2), the settings in
+  ext[9..11] and ext[0] bits 1-5, XORed with their defaults (spc_get/spc_set) so old patches open dry on sensible ones.
+  Destinations DST_RVS.. after ENTROPY's; oscillator cables into effects (FXTO, CK_CTL) follow loudness; velocity as a
+  cable's FROM (SRC_VEL1) and an LFO shape (LS_VEL1). Pages 27-30, last on FX. patch.c space_deal: the bass dry, one roll
+  in ten dry. RV_RET/EC_RET measured. Callgrind: the voice as before (~115 M/s), the effects' core 38 M dry, 59-76 M wet
+  (GRAINS + TAPE the most). tests/space.txt.

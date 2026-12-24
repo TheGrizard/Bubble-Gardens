@@ -114,12 +114,25 @@ extern const char *const KIND_NAME[NKINDS];
 /* (v1.7) each oscillator's ENTROPY, numbered after EXCITE and FOLLOW (so no saved patch changes): a cable's, an LFO's or
  * a lane's; to an LFO or a lane its place comes after the 55 (ldst_pos, ldst_of) */
 #define DST_ENT (DST_FOL + NSRC)
-#define NCDST (DST_ENT + NSRC)
-#define NLPOS (NLDST + NSRC)              /* an LFO's or a lane's places: the 55, then the four ENTROPYs */
-static inline int ldst_ok(int to) { return to < NLDST || (to >= DST_ENT && to < DST_ENT + NSRC); }
+/* (v2.2) SPACE's, after them all again: each oscillator's sends to the REVERB and the ECHO, then the REVERB's DECAY and
+ * TONE, the ECHO's TIME and REPEATS */
+#define DST_RVS (DST_ENT + NSRC)
+#define DST_ECS (DST_RVS + NSRC)
+#define DST_RDEC (DST_ECS + NSRC)
+#define DST_RTONE (DST_RDEC + 1)
+#define DST_ETIME (DST_RTONE + 1)
+#define DST_EREP (DST_ETIME + 1)
+#define NCDST (DST_EREP + 1)
+#define NLPOS (NLDST + NCDST - DST_ENT)   /* an LFO's or a lane's places: the 55, the four ENTROPYs, SPACE's twelve */
+static inline int ldst_ok(int to) { return to < NLDST || (to >= DST_ENT && to < NCDST); }
 static inline int ldst_pos(int to) { return to >= DST_ENT ? NLDST + (to - DST_ENT) : to; }
 static inline int ldst_of(int pos) { return pos >= NLDST ? DST_ENT + (pos - NLDST) : pos; }
-static inline int cab_to_ok(int from, int to) { return from < NSRC ? (to < NDST || (to >= DST_EXC && to < NCDST)) : ldst_ok(to); }
+/* (v2.2) an oscillator's cable into the output's effects too: its loudness, followed, moving them */
+#define NFXTO 7
+extern const uint8_t FXTO[NFXTO];
+static inline int fxto_of(int to) { for (int i = 0; i < NFXTO; i++) if (FXTO[i] == to) return i; return -1; }
+static inline int cab_ctl(int to) { return to >= DST_RVS || fxto_of(to) >= 0; }   /* (one that follows its loudness) */
+static inline int cab_to_ok(int from, int to) { return from < NSRC ? (to < NDST || (to >= DST_EXC && to < NCDST) || fxto_of(to) >= 0) : ldst_ok(to); }
 
 enum { V_ENV, V_GATE, V_DRONE, V_LEGATO, NUM_VCA };
 enum { VM_ONE, VM_PAIRS, VM_EACH, NUM_VMODES };   /* (EACH, v2.1: every oscillator its own envelope and filter) */
@@ -139,8 +152,8 @@ enum { VO_UNISON, VO_HOCKET, VO_HARMONY, VO_DRONE, VO_CANON, VO_SPLIT, VO_RANDOM
 extern const char *const VOICING_NAME[NUM_VOICINGS];
 
 /* the LFOs' shapes and rates */
-enum { LS_SINE, LS_TRI, LS_RAMP, LS_SAW, LS_SQUARE, LS_RANDOM, LS_SMOOTH, LS_SEQ1, LS_SEQ2, LS_FUNC1, LS_FUNC2, LS_SLEW1, LS_SLEW2,
-       NUM_LSHAPES };   /* SEQ 1, SEQ 2: a sequencer's melody as a source, stepping with its notes; FUNC 1, 2: a function
+enum { LS_SINE, LS_TRI, LS_RAMP, LS_SAW, LS_SQUARE, LS_RANDOM, LS_SMOOTH, LS_SEQ1, LS_SEQ2, LS_FUNC1, LS_FUNC2, LS_SLEW1, LS_SLEW2, LS_VEL1, LS_VEL2,
+       NUM_LSHAPES };   /* (v2.2: VEL 1, VEL 2: how hard each sequencer's last note was) */   /* SEQ 1, SEQ 2: a sequencer's melody as a source, stepping with its notes; FUNC 1, 2: a function
                          * generator (Maths'), a rise and a fall from each of its notes, RATE their length; SLEW 1, 2: its
                          * melody slewed, gliding from note to note, RATE how slowly */
 extern const char *const LSHAPE_NAME[NUM_LSHAPES];
@@ -181,9 +194,19 @@ typedef struct {
     uint8_t type, shape, ent, var;       /* EDIT: TYPE, SHAPE, ENTROPY (v1.7, in DRIVE's byte: its cycle warped, its wave
                                           * bent, then disordered); var: the type's hidden variant (FM's ratio, BITS' wave) */
     int8_t octave; uint8_t ratio, glide, pan;   /* OCTAVE (HOME held: -3..2), RATIO, GLIDE, PAN */
-    uint8_t level, sflags, spare1, spare2;   /* LEVEL (HOME: 0 a hidden modulator, heard only through its cables); sflags
+    uint8_t level, sflags, rsend, esend;  /* (rsend, esend, v2.2: its sends to the REVERB and ECHO, spare before: 0) */
+                                            /* LEVEL (HOME: 0 a hidden modulator, heard only through its cables); sflags
                                           * (v2.1, in a spare byte, 0 in every patch saved before): SX_HOLD */
 } SrcP;
+/* SPACE (v2.2) in the patch's last spare bits, each kept as its difference from a sensible start, so a patch from before
+ * (all zero) opens on them, silent till something's sent: ext[9] the REVERB's DECAY and TONE, ext[10] the ECHO's TIME and
+ * REPEATS, ext[11] how velocity moves each send (-7..7), ext[0] bits 1-3 the REVERB's TYPE, 4-5 the ECHO's */
+enum { RV_ROOM, RV_SPRING, RV_AMBIENT, RV_REVERSE, RV_GRAINS, NUM_REVERBS };
+enum { EC_CLEAN, EC_PING, EC_TAPE, NUM_ECHOS };
+enum { SPC_RTYPE, SPC_RDEC, SPC_RTONE, SPC_RVEL, SPC_ETYPE, SPC_ETIME, SPC_EREP, SPC_EVEL, NUM_SPC };
+#define NUM_ETIMES 16
+extern const char *const REVERB_NAME[NUM_REVERBS], *const ECHO_NAME[NUM_ECHOS], *const ETIME_NAME[NUM_ETIMES];
+extern const float ETIME_VAL[NUM_ETIMES];  /* beats, or (below 0) seconds */
 #define EXT_CLIPS 1u                     /* (ext[0], v2.1's rolls: ARRANGE plays through the clips, not v1.5's sections) */
 #define SX_HOLD 1u                       /* (VOICES EACH: its voice held open, a drone, the others still playing notes: FIZZ's bed) */
 #define SX_AIR 2u                        /* (the first oscillator's only, for the patch: the top left open to ~12 kHz, FIZZ's air) */
@@ -271,6 +294,11 @@ int patch_ncables(const Patch *p);                          /* cables in use */
 void dst_text(int dst, char *out);
 static inline Cable *pcab(Patch *p, int i) { return i < NCAB0 ? &p->c[i] : &p->cx[i - NCAB0]; }
 static inline const Cable *pcab_c(const Patch *p, int i) { return i < NCAB0 ? &p->c[i] : &p->cx[i - NCAB0]; }
+#define SRC_VEL1 (NSRC + NSEQ)           /* (v2.2, the owner's) and from its notes' velocity, VEL 1 / VEL 2: harder up, softer down */
+#define NFROM (NSRC + 2 * NSEQ)
+extern const char *const FROM_NAME[NFROM];
 #define SRC_SEQ1 NSRC                    /* a cable FROM a sequencer (its melody, as SEQ 1 / SEQ 2: v1.1), to any LFO's TO */                          /* "B PITCH", "C PAN" */
 
+int spc_get(const Patch *p, int what);            /* (a VEL -7..7, the others from 0) */
+void spc_set(Patch *p, int what, int v);
 #endif

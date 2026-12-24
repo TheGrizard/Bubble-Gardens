@@ -54,7 +54,27 @@ int prog_off(const Patch *p, uint32_t tick)
 }
 
 const char *const VOICING_NAME[NUM_VOICINGS] = { "UNISON", "HOCKET", "HARMONY", "DRONE", "CANON", "SPLIT", "RANDOM", "CYCLE", "WAVE SEQ" };
-const char *const LSHAPE_NAME[NUM_LSHAPES] = { "SINE", "TRIANGLE", "RAMP", "SAW", "SQUARE", "RANDOM", "SMOOTH", "SEQ 1", "SEQ 2", "FUNC 1", "FUNC 2", "SLEW 1", "SLEW 2" };
+const char *const LSHAPE_NAME[NUM_LSHAPES] = { "SINE", "TRIANGLE", "RAMP", "SAW", "SQUARE", "RANDOM", "SMOOTH", "SEQ 1", "SEQ 2", "FUNC 1", "FUNC 2", "SLEW 1", "SLEW 2", "VEL 1", "VEL 2" };
+const char *const FROM_NAME[NFROM] = { "A", "B", "C", "D", "SEQ 1", "SEQ 2", "VEL 1", "VEL 2" };
+const uint8_t FXTO[NFXTO] = { DST_CHORUS, DST_LOFI, DST_LTYPE, DST_COMP, DST_SHIFT, DST_SHMIX, DST_WIDTH };
+const char *const REVERB_NAME[NUM_REVERBS] = { "ROOM", "SPRING", "AMBIENT", "REVERSE", "GRAINS" };
+const char *const ECHO_NAME[NUM_ECHOS] = { "CLEAN", "PING PONG", "TAPE" };
+const char *const ETIME_NAME[NUM_ETIMES] = { "15 MS", "40 MS", "90 MS", "1/32", "1/16T", "1/16", "1/8T", "1/16D", "1/8", "1/4T", "1/8D", "1/4", "5/16", "1/2T", "1/4D", "1/2" };
+const float ETIME_VAL[NUM_ETIMES] = { -0.015f, -0.040f, -0.090f, 0.125f, 1.0f / 6.0f, 0.25f, 1.0f / 3.0f, 0.375f, 0.5f, 2.0f / 3.0f, 0.75f, 1.0f, 1.25f, 4.0f / 3.0f, 1.5f, 2.0f };
+/* (each one's byte, its lowest bit, its bits, and what 0 stands for) */
+static const struct { uint8_t at, sh, bits, def; } SPCF[NUM_SPC] = { { 0, 1, 3, 0 }, { 9, 0, 4, 6 }, { 9, 4, 4, 9 }, { 11, 0, 4, 0 }, { 0, 4, 2, 0 }, { 10, 0, 4, 10 }, { 10, 4, 4, 6 }, { 11, 4, 4, 0 } };
+int spc_get(const Patch *p, int w)
+{
+    int m = (1 << SPCF[w].bits) - 1, v = ((p->ext[SPCF[w].at] >> SPCF[w].sh) & m) ^ SPCF[w].def;
+    if (w == SPC_RVEL || w == SPC_EVEL) { if (v > 7) v -= 16; return v < -7 ? -7 : v; }
+    if (w == SPC_RTYPE) return v % NUM_REVERBS;
+    return w == SPC_ETYPE ? v % NUM_ECHOS : v;
+}
+void spc_set(Patch *p, int w, int v)
+{
+    int m = (1 << SPCF[w].bits) - 1; uint8_t *b = &p->ext[SPCF[w].at];
+    *b = (uint8_t)((*b & ~(m << SPCF[w].sh)) | (((v & m) ^ SPCF[w].def) << SPCF[w].sh));
+}
 const char *const LRATE_NAME[NUM_LRATES] = { "4 BARS", "2 BARS", "1 BAR", "1/2", "1/4", "1/8", "1/16", "1/4T", "1/8T", "1/16T",
                                              "0.05 HZ", "0.1 HZ", "0.25 HZ", "0.6 HZ", "1.5 HZ", "4 HZ", "9 HZ", "20 HZ", "45 HZ", "110 HZ",
                                              "8 BARS", "16 BARS", "32 BARS" };
@@ -101,7 +121,13 @@ void dst_text(int dst, char *out)
     else if (dst >= DST_ACC1 && dst < DST_VECX) b = dst == DST_ACC1 ? "ACCENT 1" : "ACCENT 2";
     else if (dst >= DST_EXC && dst < DST_FOL) { a = SRC_NAME[dst - DST_EXC]; b = "EXCITE"; }
     else if (dst >= DST_FOL && dst < DST_ENT) { a = SRC_NAME[dst - DST_FOL]; b = "FOLLOW"; }
-    else if (dst >= DST_ENT && dst < NCDST) { a = SRC_NAME[dst - DST_ENT]; b = "ENTROPY"; }
+    else if (dst >= DST_RVS && dst < DST_ECS) { a = SRC_NAME[dst - DST_RVS]; b = "REVERB"; }
+    else if (dst >= DST_ECS && dst < DST_RDEC) { a = SRC_NAME[dst - DST_ECS]; b = "ECHO"; }
+    else if (dst == DST_RDEC) b = "REV DECAY";
+    else if (dst == DST_RTONE) b = "REV TONE";
+    else if (dst == DST_ETIME) b = "ECHO TIME";
+    else if (dst == DST_EREP) b = "REPEATS";
+    else if (dst >= DST_ENT && dst < DST_RVS) { a = SRC_NAME[dst - DST_ENT]; b = "ENTROPY"; }
     else if (dst == DST_VECX) b = "VECTOR X";
     else if (dst == DST_VECY) b = "VECTOR Y";
     else { a = SRC_NAME[(dst - DST_LEVEL) % NSRC]; b = "LEVEL"; }
@@ -308,7 +334,7 @@ static void deal_source(Patch *p, Rng *r, int s, int as_mod)
     q->var = (uint8_t)rng_int(r, 8);
     { int o = rng_int(r, 100); q->octave = (int8_t)(o < 70 ? 0 : o < 85 ? -1 : 1); }
     q->glide = (uint8_t)(rng_chance(r, 0.08f) ? rr(r, 3, 15) : 0);   /* (a slide is rare and short) */
-    q->sflags = q->spare1 = q->spare2 = 0;
+    q->sflags = q->rsend = q->esend = 0;
     if (as_mod) {
         q->level = 0;
         static const uint8_t HARM[NUM_RATIOS - 5] = { 5, 1, 2, 0, 1, 3, 4 };   /* (the old dice kept, but only harmonic ratios:
@@ -1422,6 +1448,58 @@ static void new_swamp(Patch *p, Rng *z, int what)
     }
 }
 
+/* SPACE dealt (v2.2, the owner's): each personality its own kinds of room and echo, each of its four roles its own sends,
+ * the bass always dry; velocity throwing the hard notes into the echo, or sinking the soft ones into the reverb. One roll
+ * in ten dry. what: 1 the sends, 8 the sends and the settings, 4 the wiring */
+typedef struct { uint8_t rl, rh, el, eh; } SendR;
+static void space_deal(Patch *p, uint32_t seed, int what)
+{
+    static const SendR SR_[NUM_PERS][NSRC] = {
+        { { 6, 20, 8, 30 }, { 20, 50, 25, 65 }, { 0, 0, 0, 0 }, { 20, 45, 0, 15 } },      /* FIZZ: lead, detail, bass, bed */
+        { { 0, 0, 0, 0 }, { 14, 38, 25, 60 }, { 18, 45, 20, 55 }, { 15, 40, 0, 0 } },      /* BLOOM: bass, stab, partner, bed */
+        { { 30, 60, 0, 12 }, { 40, 75, 0, 20 }, { 40, 70, 30, 65 }, { 25, 60, 0, 25 } },   /* TEMPLE: drones, arp, texture */
+        { { 15, 40, 0, 22 }, { 0, 0, 0, 0 }, { 32, 65, 20, 55 }, { 0, 12, 0, 0 } } };      /* SWAMP: chords, sub, voice, crackle */
+    static const uint8_t RT[NUM_PERS][NUM_REVERBS] = { { 3, 3, 1, 2, 4 }, { 4, 2, 2, 1, 1 }, { 0, 0, 6, 2, 4 }, { 3, 5, 2, 2, 1 } };
+    static const uint8_t ET[NUM_PERS][NUM_ECHOS] = { { 3, 5, 2 }, { 2, 3, 4 }, { 1, 4, 4 }, { 1, 1, 6 } };
+    static const uint8_t DEC[NUM_PERS][2] = { { 2, 8 }, { 4, 9 }, { 8, 14 }, { 4, 10 } }, TON[NUM_PERS][2] = { { 8, 14 }, { 6, 11 }, { 5, 11 }, { 4, 9 } }, REP[NUM_PERS][2] = { { 3, 9 }, { 6, 11 }, { 7, 12 }, { 5, 10 } };
+    static const uint8_t TM[NUM_PERS][NUM_ETIMES] = {
+        { 1, 2, 2, 2, 3, 2, 3, 4, 1, 1, 3, 0, 3, 0, 0, 0 }, { 0, 0, 0, 0, 0, 0, 1, 3, 2, 2, 6, 2, 4, 0, 1, 0 },
+        { 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 5, 2, 3, 2, 3, 2 }, { 0, 0, 1, 0, 0, 0, 1, 1, 2, 4, 5, 4, 0, 0, 1, 0 } };
+    const int pe = p->pers % NUM_PERS;
+    Rng z; rng_seed(&z, seed ^ 0x59ACEu);
+    int dry = rng_chance(&z, 0.1f) && pe != PERS_TEMPLE;
+    if (what & 9) for (int s = 0; s < NSRC; s++) {
+        const SendR *r = &SR_[pe][s];
+        p->s[s].rsend = (uint8_t)(dry ? 0 : rr(&z, r->rl, r->rh)); p->s[s].esend = (uint8_t)(dry || !rng_chance(&z, 0.8f) ? 0 : rr(&z, r->el, r->eh));
+        if (r->rh == 0) p->s[s].rsend = 0;
+        if (r->eh == 0) p->s[s].esend = 0;
+    }
+    if (what & 8) {
+        spc_set(p, SPC_RTYPE, pick(&z, RT[pe], NUM_REVERBS)); spc_set(p, SPC_ETYPE, pick(&z, ET[pe], NUM_ECHOS)); spc_set(p, SPC_ETIME, pick(&z, TM[pe], NUM_ETIMES));
+        spc_set(p, SPC_RDEC, rr(&z, DEC[pe][0], DEC[pe][1])); spc_set(p, SPC_RTONE, rr(&z, TON[pe][0], TON[pe][1])); spc_set(p, SPC_EREP, rr(&z, REP[pe][0], REP[pe][1]));
+        spc_set(p, SPC_EVEL, rng_chance(&z, 0.75f) ? rr(&z, 3, 7) : 0); spc_set(p, SPC_RVEL, rng_chance(&z, 0.5f) ? -rr(&z, 2, 6) : rr(&z, 0, 4));
+    }
+    if ((what & 4) && !dry) {                    /* (the wiring into it: one LFO, and now and then a velocity) */
+        static const uint8_t MS[NUM_PERS] = { 1, 1, 2, 2 };   /* (each one's most played with) */
+        int i = 5, x = rng_int(&z, 100), s = MS[pe];
+        if (x < 22) lfo(p, i, LS_SMOOTH, rr(&z, 10, 11), DST_RVS + s, rr(&z, 35, 70));
+        else if (x < 44) lfo(p, i, rng_chance(&z, 0.5f) ? LS_RANDOM : LS_SMOOTH, rr(&z, 1, 3), DST_ECS + s, rr(&z, 40, 80));
+        else if (x < 56) lfo(p, i, LS_SMOOTH, 10, DST_RDEC, rr(&z, 30, 60));
+        else if (x < 68) lfo(p, i, LS_SMOOTH, rr(&z, 10, 11), DST_EREP, rr(&z, 25, 50));
+        else if (x < 78 && (pe == PERS_FIZZ || pe == PERS_TEMPLE)) lfo(p, i, LS_RANDOM, rr(&z, 0, 2), DST_ETIME, rr(&z, 30, 60));
+    }
+    if ((what & 1) && !dry && rng_chance(&z, 0.6f)) {   /* (a sequencer's velocity patched to one of its own two's sends: the
+                                                  * hard notes thrown out into the space, the soft ones left dry) */
+        int s = -1, n = 0;
+        for (int k = 0; k < NSRC; k++) if (SR_[pe][k].eh && (p->q[0].to[0] == k || p->q[0].to[1] == k || p->q[1].to[0] == k || p->q[1].to[1] == k) && rng_int(&z, ++n) == 0) s = k;
+        for (int i = 0; s >= 0 && i < NCAB; i++) if (!pcab(p, i)->on) {
+            Cable *c = pcab(p, i); c->on = 1; c->from = (uint8_t)(SRC_VEL1 + (p->q[0].to[0] == s || p->q[0].to[1] == s ? 0 : 1));
+            c->to = (uint8_t)((rng_chance(&z, 0.7f) ? DST_ECS : DST_RVS) + s); c->amt = (uint8_t)rr(&z, 35, 75);
+            break;
+        }
+    }
+}
+
 /* the parts dealt (what: 1 the instrument, 2 the sequencers, 4 the LFOs, 8 the effects) on a seed of their own */
 static void new_part(Patch *p, uint32_t seed, int what)
 {
@@ -1437,6 +1515,7 @@ static void new_part(Patch *p, uint32_t seed, int what)
         }
     }
     if (what & 1) clean_cables(p);
+    space_deal(p, seed, what);
 }
 
 void patch_roll(Patch *p, uint32_t seed, int all)
@@ -1731,11 +1810,11 @@ int patch_ok(const Patch *p)
     for (int s = 0; s < NSRC; s++) {
         const SrcP *q = &p->s[s];
         if (q->type >= NUM_TYPES || q->shape > 100 || q->ent > 100 || q->octave < -3 || q->octave > 2 || q->ratio >= NUM_RATIOS) return 0;
-        if (q->glide > 100 || q->pan > 100 || q->level > 100) return 0;
+        if (q->glide > 100 || q->pan > 100 || q->level > 100 || q->rsend > 100 || q->esend > 100) return 0;
     }
     for (int i = 0; i < NCAB; i++) { const Cable *c = pcab_c(p, i);   /* (from an oscillator, to its inputs or the cutoffs; from a
                                                   * sequencer, to anything an LFO can) */
-        if (c->on > 1 || c->from >= NSRC + NSEQ || !cab_to_ok(c->from, c->to) || c->amt > 100) return 0; }
+        if (c->on > 1 || c->from >= NFROM || !cab_to_ok(c->from, c->to) || c->amt > 100) return 0; }
     for (int i = 0; i < NLFO; i++) if (p->ltrig[i] >= NUM_LTRIG) return 0;
     if (p->dyn > 100 || p->brk > 100 || p->algo >= NUM_ALGOS || p->prog >= NUM_PROGS || p->prog_bars > 2 || p->arr >= NUM_ARR || p->cr >= NUM_CR) return 0;
     for (int i = 0; i < NLFO; i++) if (p->l[i].shape >= NUM_LSHAPES || p->l[i].rate >= NUM_LRATES || !ldst_ok(p->l[i].to) || p->l[i].depth > 100) return 0;

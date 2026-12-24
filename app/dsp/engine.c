@@ -42,6 +42,9 @@ static inline float noise_bi(uint32_t *s) { return (float)(int32_t)xs(s) * (1.0f
 static int16_t fz_buf[FZ_N] PLAT_POOL;
 static int fz_w; static float fz_acc; static int fz_half;
 
+#include "space.h"
+static Space spc PLAT_POOL;
+
 /* the garden's register: the key's root between C3 and B3 (131-247 Hz), the first pair's notes from there and the
  * second's a third to a fifth above: low mids, layered, under the 2 kHz where Expectation Reality's hats live and
  * above its kick (LOW CUT keeps the garden off the floor) */
@@ -142,6 +145,7 @@ void engine_init(Engine *e, Patch *p)
     for (int v = 0; v < NSRC; v++) { e->V[v].lpf = 0.3f; e->V[v].hpf = 0.003f; }
     for (int c = 0; c < 4; c++) svf_set(&e->lc[c], 120.0f, c & 1 ? 1.31f : 0.54f);   /* (LOW CUT: 24 dB an octave, two stages) */
     e->lc_hz = 120.0f; e->cmp_g = 1.0f; e->dr_mk = 1.0f; e->cm_mk = e->cm_gr = 1.0f; e->ch_dg = 0.35f;
+    space_init(&spc);
     e->clip_seed = p->seed + 1u; e->clip_next = -1;   /* (CLIPS: started over at the first block) */
 }
 
@@ -641,7 +645,8 @@ static void start_note(Engine *e, const Ev *v)
     S->deg = deg;
     S->ws_q = v->q; S->ws_t0 = v->tick;          /* (WAVE SEQ's: whose note it is, since when) */
     S->note_t = (float)(root_note(p) + deg_note(sc, 0, deg));
-    for (int q = 0; q < NSEQ; q++) if (v->flags & (EF_Q1 << q)) { e->qv[q] = (float)v->qv * 0.01f; e->qtrig[q]++; }
+    for (int q = 0; q < NSEQ; q++) if (v->flags & (EF_Q1 << q)) { e->qv[q] = (float)v->qv * 0.01f; e->vv[q] = clampf((vel - 0.62f) * 2.6f, -1.0f, 1.0f); e->qtrig[q]++; }
+    S->vn = vel;                                 /* (SPACE's: how hard, for its sends) */
     e->ntrig++;
     if (p->panning > 50) S->pan_rt = rng_bi(&e->rng) * 0.5f;   /* (PANNING's MOVE: a new place, up to all the way across) */
     /* LEGATO (a mono synth's, as Lemonade Sandwich's): a note while the last is still held ties to it: no new attack, no
@@ -785,6 +790,7 @@ static float lfo_value(Engine *e, int i, float beat, float dts)
     case LS_SQUARE: return ph < 0.5f ? 1.0f : -1.0f;
     case LS_RANDOM: if (wrapped) e->lrnd[i] = rng_bi(&e->rng); return e->lrnd[i];   /* sample and hold */
     case LS_SEQ1: case LS_SEQ2: return e->qv[l->shape - LS_SEQ1];   /* a sequencer's melody, stepping with its notes */
+    case LS_VEL1: case LS_VEL2: return e->vv_s[l->shape - LS_VEL1];   /* (v2.2: a sequencer's last velocity, slid to over ~10 ms) */
     case LS_FUNC1: case LS_FUNC2: {              /* FUNC: a Maths-like function, each of its sequencer's notes starting a rise
                                                   * (a quarter of RATE's time) and a fall (the rest), from wherever it is; 0..1 */
         float T = LR_TIED(r) ? LRATE_VAL[r] * 60.0f / fm_maxf(e->bpm, 20.0f) : 1.0f / LRATE_VAL[r];
@@ -851,6 +857,9 @@ static void mod_to(Engine *e, int to, float v, float d, int stepped, float hz)
     else if (to >= DST_ACC1 && to < DST_VECX) e->l_acc[to - DST_ACC1] += v * d * 0.6f;
     else if (to == DST_VECX) e->l_vx += v * d * 0.5f;   /* (VECTOR: the mix moved round the four, a whole sweep at full depth) */
     else if (to == DST_VECY) e->l_vy += v * d * 0.5f;
+    else if (to >= DST_RVS && to < DST_ECS) e->S[to - DST_RVS].l_rvs += v * d * 0.7f;   /* (v2.2: SPACE's) */
+    else if (to >= DST_ECS && to < DST_RDEC) e->S[to - DST_ECS].l_ecs += v * d * 0.7f;
+    else if (to >= DST_RDEC && to < NCDST) e->fxa[6 + to - DST_RDEC] += v * d * (to == DST_ETIME ? 1.0f : 0.5f);
     else if (to >= DST_ENT && to < DST_ENT + NSRC) e->S[to - DST_ENT].l_ent += v * d * 0.5f;   /* (v1.7: ENTROPY, half its range
                                                   * either way at full depth) */
     else e->S[(to - DST_LEVEL) % NSRC].l_lvl *= 1.0f - fm_minf(1.0f, d) * (0.5f - 0.5f * v);
@@ -865,11 +874,11 @@ static int first_heard(const Patch *p) { for (int s = 0; s < NSRC; s++) if (p->s
 static void control_mods(Engine *e, float beat, float dts)
 {
     const Patch *p = e->p;
-    for (int s = 0; s < NSRC; s++) { Src *S = &e->S[s]; S->l_semi = S->l_shp = S->l_pan = S->l_ent = 0; S->l_amp = S->l_lvl = 1; S->l_deg = 0; }
+    for (int s = 0; s < NSRC; s++) { Src *S = &e->S[s]; S->l_semi = S->l_shp = S->l_pan = S->l_ent = S->l_rvs = S->l_ecs = 0; S->l_amp = S->l_lvl = 1; S->l_deg = 0; }
     e->l_lp = e->l_hp = e->l_reso = 0; e->l_dec = e->l_fdec = e->l_att = e->l_fatt = 0;
     e->fx_add[0] = e->fxa[0]; e->fx_add[1] = e->fxa[1]; e->l_shift = e->fxa[2];   /* (the last block's, whole, to the FX core) */
-    e->fx_add[2] = e->fxa[3]; e->fx_add[3] = e->fxa[4]; e->fx_add[4] = e->fxa[5];
-    e->l_sq = e->l_width = e->l_tangle = 0; for (int k = 0; k < 6; k++) e->fxa[k] = 0;
+    e->fx_add[2] = e->fxa[3]; e->fx_add[3] = e->fxa[4]; e->fx_add[4] = e->fxa[5]; for (int k = 0; k < 4; k++) e->fx_add[5 + k] = e->fxa[6 + k];
+    e->l_sq = e->l_width = e->l_tangle = 0; for (int k = 0; k < 10; k++) e->fxa[k] = 0;
     e->l_swing = e->l_vx = e->l_vy = 0; for (int q = 0; q < NSEQ; q++) e->l_rate[q] = e->l_acc[q] = 0;
     for (int q = 0; q < NSEQ; q++) e->l_gate[q] = e->l_act[q] = 0;
     {   /* ARRANGE: the filter and the busyness following the sections (glided ~70 ms: a section's edge never steps) */
@@ -952,11 +961,15 @@ static void control_mods(Engine *e, float beat, float dts)
         e->lfo_now[i] = v;
         if (d > 0.0f) mod_to(e, l->to, v, d, l->shape == LS_RANDOM || l->shape == LS_SQUARE || l->shape == LS_SEQ1 || l->shape == LS_SEQ2, hz);
     }
-    for (int q = 0; q < NSEQ; q++) e->qv_s[q] += (e->qv[q] - e->qv_s[q]) * 0.07f;
+    for (int q = 0; q < NSEQ; q++) { e->qv_s[q] += (e->qv[q] - e->qv_s[q]) * 0.07f; e->vv_s[q] += (e->vv[q] - e->vv_s[q]) * 0.07f; }
+    for (int i = 0; i < NCAB; i++) {             /* (v2.2) an oscillator's cable into an effect: its loudness, followed */
+        const Cable *c = pcab_c(p, i);
+        if (c->on && c->from < NSRC && c->amt && cab_ctl(c->to)) mod_to(e, c->to, clamp01(e->cfol[i] * 2.5f), (float)c->amt * 0.01f, 0, 0.0f);
+    }
     for (int i = 0; i < NCAB; i++) {             /* a sequencer's cables (v1.1, the owner's: one melody to as many places as
                                                   * there are cables): its melody, slid to, into anything an LFO can reach */
         const Cable *c = pcab_c(p, i);
-        if (c->on && c->from >= NSRC && c->from < NSRC + NSEQ && c->amt) mod_to(e, c->to, e->qv_s[c->from - NSRC], (float)c->amt * 0.01f, 0, 0.0f);
+        if (c->on && c->from >= NSRC && c->from < NFROM && c->amt) mod_to(e, c->to, c->from >= SRC_VEL1 ? e->vv_s[c->from - SRC_VEL1] : e->qv_s[c->from - NSRC], (float)c->amt * 0.01f, 0, 0.0f);
     }
     for (int q = 0; q < NSEQ; q++) {             /* the lanes: each step's value, slid to over ~10 ms */
         SeqS *Q = &e->Q[q]; const SeqP *sp = &p->q[q];
@@ -1130,6 +1143,7 @@ static void control_voice(Engine *e)
 static inline float blep_(float t, float dt) { return blep(t, dt); }
 #define CK_EXCITE 10                     /* (a cable's EXCITE and FOLLOW inputs, beside the K_ kinds) */
 #define CK_FOLLOW 11
+#define CK_CTL 13                        /* (v2.2: into an effect: its loudness only followed here) */
 #define CK_ENT 12                        /* (v1.7: ENTROPY, at audio rate) */
 
 /* one oscillator's next sample. fmv: its FM inputs' sum; po: its PM (in cycles); shp: SHAPE now */
@@ -1653,14 +1667,15 @@ void engine_block_patch(Engine *e)
             float v = drift_step(&e->cw[i], &e->rng, (float)n / SR * (1.0f + 3.0f * Dh));
             want *= clampf(1.0f + v * (T * 0.8f + Dh * 0.9f), 0.0f, 2.5f);
         }
-        if (c->on && ((c->to < DST_LP && c->from == c->to / NKINDS) || (c->to >= DST_EXC && c->to < NCDST && c->from == (c->to - DST_EXC) % NSRC))) want = fm_minf(want, 0.9f);   /* (into itself: feedback, held in) */
+        if (c->on && ((c->to < DST_LP && c->from == c->to / NKINDS) || (c->to >= DST_EXC && c->to < DST_RVS && c->from == (c->to - DST_EXC) % NSRC))) want = fm_minf(want, 0.9f);   /* (into itself: feedback, held in) */
         float a0 = e->cab_lvl[i];
         e->cab_lvl[i] = want;
         if (want <= 0.0f && a0 <= 0.0f) continue;
         cf[nc] = c->from; ct[nc] = c->to < DST_LP ? c->to / NKINDS : c->to; ck[nc] = c->to < DST_LP ? c->to % NKINDS : -1;
         if (c->to >= DST_EXC && c->to < DST_FOL) { ct[nc] = c->to - DST_EXC; ck[nc] = CK_EXCITE; }
         else if (c->to >= DST_FOL && c->to < DST_ENT) { ct[nc] = c->to - DST_FOL; ck[nc] = CK_FOLLOW; }
-        else if (c->to >= DST_ENT && c->to < NCDST) { ct[nc] = c->to - DST_ENT; ck[nc] = CK_ENT; }
+        else if (c->to >= DST_ENT && c->to < DST_RVS) { ct[nc] = c->to - DST_ENT; ck[nc] = CK_ENT; }
+        else if (cab_ctl(c->to)) { ct[nc] = 0; ck[nc] = CK_CTL; }
         ci[nc] = i; ca[nc] = a0; cd[nc] = (want - a0) / (float)n; nc++;
     }
     /* VOICES: ONE, every oscillator through the one voice; PAIRS, each sequencer's two through their own (an oscillator
@@ -1704,6 +1719,26 @@ void engine_block_patch(Engine *e)
                 } else e->aix_s[m] = 0.0f;
             }
         }
+        /* SPACE's sends (v2.2): each oscillator's own, moved by the wiring and by how hard its note was, glided; a voice
+         * holding several (VOICES ONE, PAIRS) sends as they do together, weighed by their levels */
+        float vr[NSRC] = { 0, 0, 0, 0 }, ve[NSRC] = { 0, 0, 0, 0 }, vrd[NSRC], ved[NSRC];
+        {   float r0[NSRC] = { 0, 0, 0, 0 }, e0[NSRC] = { 0, 0, 0, 0 }, r1[NSRC] = { 0, 0, 0, 0 }, e1[NSRC] = { 0, 0, 0, 0 }, wt[NSRC] = { 0, 0, 0, 0 };
+            const float rv = (float)spc_get(p, SPC_RVEL) * (3.0f / 7.0f), ev = (float)spc_get(p, SPC_EVEL) * (3.0f / 7.0f);
+            for (int s = 0; s < NSRC; s++) {
+                Src *S = &e->S[s]; const float hv = S->vn > 0.0f ? S->vn - 0.62f : 0.0f, w = (float)p->s[s].level + 0.01f; const int g = e->grp[s];
+                float a = clamp01(((float)p->s[s].rsend * 0.01f + S->l_rvs) * clampf(1.0f + rv * hv, 0.0f, 2.0f)), b = clamp01(((float)p->s[s].esend * 0.01f + S->l_ecs) * clampf(1.0f + ev * hv, 0.0f, 2.0f));
+                r0[g] += S->rs * w; e0[g] += S->es * w; wt[g] += w;
+                S->rs += (a * a * 1.4f - S->rs) * 0.12f; S->es += (b * b * 1.4f - S->es) * 0.12f;
+                if (S->rs < 1e-6f) S->rs = 0.0f;
+                if (S->es < 1e-6f) S->es = 0.0f;
+                r1[g] += S->rs * w; e1[g] += S->es * w;
+            }
+            for (int v = 0; v < e->nv; v++) {
+                float iw = wt[v] > 0.0f ? 1.0f / wt[v] : 0.0f;
+                vr[v] = r0[v] * iw; ve[v] = e0[v] * iw; vrd[v] = (r1[v] * iw - vr[v]) / (float)BLK; ved[v] = (e1[v] * iw - ve[v]) / (float)BLK;
+            }
+        }
+        float *oRs = e->snd[e->dcur][0] + sb * BLK, *oEs = e->snd[e->dcur][1] + sb * BLK;
         int heard[NSRC];                         /* (EACH: the oscillators heard, each through its own voice) */
         for (int s = 0; s < NSRC; s++) heard[s] = p->s[s].level && !(al && algo_is_mod(al, s));
         beat += dbeat;
@@ -1740,6 +1775,10 @@ void engine_block_patch(Engine *e)
                 case K_SYNC: if (x > 0.0f && F->last2 <= 0.0f && a > 0.05f) sy[ct[c]] = 1; break;
                 case CK_EXCITE: ex[ct[c]] += clampf(a * x, -1.5f, 1.5f); break;
                 case CK_ENT: en[ct[c]] += a * 0.5f * x; break;
+                case CK_CTL: {                   /* (as it's heard: through its voice's envelope) */
+                    const Voice *V = &e->V[e->grp[cf[c]]]; float f = fm_fabsf(x) * V->env * V->vel, *fe = &e->cfol[ci[c]];
+                    *fe += (f - *fe) * (f > *fe ? 0.02f : 0.0004f); break;
+                }
                 case CK_FOLLOW: {                /* (the source's loudness followed: quick up, ~60 ms down) */
                     float f = fm_fabsf(x), *fe = &e->cfol[ci[c]];
                     *fe += (f - *fe) * (f > *fe ? 0.02f : 0.0004f);
@@ -1784,7 +1823,7 @@ void engine_block_patch(Engine *e)
              * DRIFT crossing that line never switches them in with a jump) */
             e->lp_ow += ((e->lp_open ? 1.0f : 0.0f) - e->lp_ow) * 0.003f;
             e->hp_w += ((e->hp_on ? 1.0f : 0.0f) - e->hp_w) * 0.003f;
-            float outL = 0, outR = 0;
+            float outL = 0, outR = 0, sR_ = 0, sE_ = 0;
             for (int v = 0; v < e->nv; v++) {    /* each voice through its own filter and envelope */
                 Voice *V = &e->V[v];
                 if (each && !heard[v]) continue;  /* (a hidden modulator: nothing of its own to filter) */
@@ -1824,12 +1863,14 @@ void engine_block_patch(Engine *e)
                     sumL += (h0 - sumL) * e->hp_w; sumR += (h1 - sumR) * e->hp_w;
                 }
                 float g = V->env * V->vel;
-                if (each) { outL += sumL * g * gls[v]; outR += sumL * g * grs[v]; }
-                else { outL += sumL * g; outR += sumR * g; }
+                float mo;
+                if (each) { float y = sumL * g; outL += y * gls[v]; outR += y * grs[v]; mo = y * (gls[v] + grs[v]) * 0.5f; }
+                else { outL += sumL * g; outR += sumR * g; mo = (sumL + sumR) * g * 0.5f; }
+                sR_ += mo * vr[v]; sE_ += mo * ve[v]; vr[v] += vrd[v]; ve[v] += ved[v];
                 V->lpf += V->lpf_d; V->hpf += V->hpf_d;
             }
             int i = sb * BLK + j;
-            oL[i] = outL; oR[i] = outR;
+            oL[i] = outL; oR[i] = outR; oRs[j] = sR_; oEs[j] = sE_;
         }
         /* the screen's waves: each oscillator's samples laid on one cycle at its pitch's phase, from the block's first
          * sub-block only (each block catching a different stretch of the cycle, so it fills within a few blocks); the
@@ -2121,6 +2162,16 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
                 }
             }
             e->ch_w = w;
+        }
+        {   /* SPACE (v2.2): the REVERB and the ECHO from the sends, added here so COMP, LOW CUT, the dip under Expectation
+             * Reality's kick and the leveller hold them with the rest */
+            float ts = ETIME_VAL[spc_get(p, SPC_ETIME)];
+            ts = (ts < 0.0f ? -ts : ts * 60.0f / fm_maxf(e->bpm, 20.0f)) * fm_exp2f(clampf(e->fx_add[7], -1.0f, 1.0f));
+            const int et = spc_get(p, SPC_ETYPE); const float mx = et == EC_PING ? 0.72f : 1.45f;
+            while (ts > mx) ts *= 0.5f;          /* (a slow tempo's long ones: halved, still in time) */
+            space_run(&spc, &e->snd[e->dcur ^ 1][0][sb * BLK], &e->snd[e->dcur ^ 1][1][sb * BLK], bl, br,
+                      spc_get(p, SPC_RTYPE), clamp01((float)spc_get(p, SPC_RDEC) * (1.0f / 15.0f) + e->fx_add[5]), clamp01((float)spc_get(p, SPC_RTONE) * (1.0f / 15.0f) + e->fx_add[6]),
+                      et, ts, clamp01((float)spc_get(p, SPC_EREP) * (1.0f / 15.0f) + e->fx_add[8]), e->clean_g);
         }
         {   /* COMP (its ears: quick to rise, slow to fall, as COMP TYPE says), LOW CUT, the top (a gentle slope from ~6 kHz,
              * the air above left to Expectation Reality's hats, aliasing tamed), Expectation Reality's kick (the garden

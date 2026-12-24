@@ -77,6 +77,8 @@ static uint8_t *field(Patch *p, const char *k)
     if (k[0] == 'o' && k[1] == 'c' && k[2] >= '0' && k[2] <= '3' && !k[3]) return (uint8_t *)&p->s[k[2] - '0'].octave;
     if (k[0] == 'd' && k[1] == 'r' && k[2] >= '0' && k[2] <= '3' && !k[3]) return &p->s[k[2] - '0'].ent;
     if (k[0] == 's' && k[1] == 'h' && k[2] >= '0' && k[2] <= '3' && !k[3]) return &p->s[k[2] - '0'].shape;
+    if (k[0] == 'r' && k[1] == 's' && k[2] >= '0' && k[2] <= '3' && !k[3]) return &p->s[k[2] - '0'].rsend;
+    if (k[0] == 'e' && k[1] == 's' && k[2] >= '0' && k[2] <= '3' && !k[3]) return &p->s[k[2] - '0'].esend;
     return 0;
 }
 static int env_i(const char *k, int def) { const char *v = getenv(k); return v ? atoi(v) : def; }
@@ -93,6 +95,7 @@ static void apply_env(Patch *p)
     while (set && *set) {
         char k[16]; int v, n = 0;
         if (sscanf(set, "%15[a-z0-9]=%d%n", k, &v, &n) < 2) break;
+        if (!strncmp(k, "spc", 3)) { spc_set(p, k[3] - '0', v); set += n; if (*set == ',') set++; continue; }   /* (SPACE's: SPC_*) */
         uint8_t *f = field(p, k); if (f) *f = (uint8_t)v; else fprintf(stderr, "SET: no %s\n", k);
         set += n; if (*set == ',') set++;
     }
@@ -117,7 +120,9 @@ static void describe(const Patch *p)
         fprintf(stderr, "  %s %-6s shape %3d ent %3d oct %+d %s lvl %d%s\n", SRC_NAME[s], TYPE_NAME[q->type], q->shape, q->ent, q->octave, RATIO_NAME[q->ratio], q->level, q->level ? "" : " (hidden)");
     }
     fprintf(stderr, "  voice: %s %s a%d d%d squelch %d  low-pass %d reso %d high-pass %d  out: CHORUS %d LO-FI %d TYPE %d COMP %d DYN %d\n", VCA_NAME[p->vca], p->vmode == VM_EACH ? "EACH" : p->vmode == VM_PAIRS ? "PAIRS" : "ONE", p->attack, p->decay, p->squelch, p->lp, p->reso, p->hp, p->drive, p->lofi, p->lofitype, p->comp, p->dyn);
-    for (int i = 0; i < NCAB; i++) if (pcab_c(p, i)->on) { char d[16]; dst_text(pcab_c(p, i)->to, d); fprintf(stderr, "  cable %s -> %s %d\n", pcab_c(p, i)->from < NSRC ? SRC_NAME[pcab_c(p, i)->from] : pcab_c(p, i)->from == SRC_SEQ1 ? "SEQ 1" : "SEQ 2", d, pcab_c(p, i)->amt); }
+    fprintf(stderr, "  REVERB %s decay %d tone %d vel %d sends %d %d %d %d  ECHO %s %s repeats %d vel %d sends %d %d %d %d\n", REVERB_NAME[spc_get(p, SPC_RTYPE)], spc_get(p, SPC_RDEC), spc_get(p, SPC_RTONE), spc_get(p, SPC_RVEL),
+            p->s[0].rsend, p->s[1].rsend, p->s[2].rsend, p->s[3].rsend, ECHO_NAME[spc_get(p, SPC_ETYPE)], ETIME_NAME[spc_get(p, SPC_ETIME)], spc_get(p, SPC_EREP), spc_get(p, SPC_EVEL), p->s[0].esend, p->s[1].esend, p->s[2].esend, p->s[3].esend);
+    for (int i = 0; i < NCAB; i++) if (pcab_c(p, i)->on) { char d[16]; dst_text(pcab_c(p, i)->to, d); fprintf(stderr, "  cable %s -> %s %d\n", FROM_NAME[pcab_c(p, i)->from % NFROM], d, pcab_c(p, i)->amt); }
     for (int i = 0; i < NLFO; i++) { char d[16]; dst_text(p->l[i].to, d); fprintf(stderr, "  LFO %d %s %s -> %s %d\n", i + 1, LSHAPE_NAME[p->l[i].shape], LRATE_NAME[p->l[i].rate], d, p->l[i].depth); }
     for (int q = 0; q < NSEQ; q++) { const SeqP *s = &p->q[q]; char d[16]; dst_text(s->lane_to, d);
         fprintf(stderr, "  SEQ %d -> %s+%s %s len %d %s dens %d %s range %d root %d lane -> %s %d\n", q + 1, SRC_NAME[s->to[0]], SRC_NAME[s->to[1]], GEN_NAME[s->gen], s->len, RATE_NAME[s->rate], s->density,

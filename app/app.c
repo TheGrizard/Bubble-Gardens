@@ -369,15 +369,16 @@ static const char *const NOTE_NAME[12] = { "C", "C#", "D", "D#", "E", "F", "F#",
 
 /* ------------------------------------------------------------------ the pages */
 enum { PG_HOME, PG_OSC, PG_TUNE, PG_SEQ1, PG_PLAY1, PG_SEQ2, PG_PLAY2, PG_LANES, PG_ACCENT, PG_ENV, PG_FILTER, PG_FENV, PG_FX, PG_FX2, PG_FX3, PG_MATRIX,
-       PG_LFOS, PG_MOTION, PG_MACROS, PG_PERS, PG_VISUALS, PG_SCALE, PG_CHORDS, PG_MIDI, PG_CHAN, PG_USB, PG_BT, NPAGES };
+       PG_LFOS, PG_MOTION, PG_MACROS, PG_PERS, PG_VISUALS, PG_SCALE, PG_CHORDS, PG_MIDI, PG_CHAN, PG_USB, PG_BT,
+       PG_RV, PG_RVS, PG_EC, PG_ECS, NPAGES };   /* (v2.2: the REVERB's and the ECHO's, FX's four last) */
 static const char *const PAGE_NAME[NPAGES] = { "HOME", "OSCILLATOR", "TUNING", "SEQUENCER 1", "SEQ 1 PLAYS", "SEQUENCER 2",
     "SEQ 2 PLAYS", "LANES", "ACCENTS", "ENVELOPE", "FILTER", "FILTER ENV", "EFFECTS", "EFFECTS 2", "EFFECTS 3", "MATRIX", "LFOS", "MOTION", "MACROS", "PERSONALITY", "VISUALS",
-    "SCALE", "CHORDS", "MIDI", "CHANNELS", "USB AUDIO", "BLUETOOTH" };
+    "SCALE", "CHORDS", "MIDI", "CHANNELS", "USB AUDIO", "BLUETOOTH", "REVERB", "REVERB SENDS", "ECHO", "ECHO SENDS" };
 static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_ENV, B_ENV, B_ENV, B_FX, B_FX, B_FX, B_LFO,
-    B_LFO, B_LFO, B_GLO, B_GLO, B_GLO, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_ARP };
+    B_LFO, B_LFO, B_GLO, B_GLO, B_GLO, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_ARP, B_FX, B_FX, B_FX, B_FX };
 enum { K_NONE, K_PCT, K_TYPE, K_RATIO, K_OCT, K_PAN, K_GEN, K_LEN, K_RATE, K_VOICING, K_RANGE, K_LDST, K_OSCS, K_VCA,
        K_LOWCUT, K_SLOT, K_FROM, K_TO, K_AMT, K_LFO, K_LSHAPE, K_LRATE, K_PERS, K_ALGO, K_PROG, K_PBARS, K_ARR, K_CR, K_STYLE, K_KEY, K_SCALE, K_TEMPO, K_ONOFF,
-       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING, K_VMODE, K_SHIFT, K_LTRIG,
+       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING, K_VMODE, K_SHIFT, K_LTRIG, K_SPC,
        K_BT, K_BTDEV, K_BTLINK };   /* (Bluetooth's last: from K_BT on, knob_turn treats a knob as Bluetooth's) */
 /* where: 0 the patch, 1 the chosen oscillator, 2 the settings, 3 sequencer 1, 4 sequencer 2, 5 the matrix's slot,
  * 6 the chosen LFO */
@@ -416,7 +417,14 @@ static const Knob PAGES[NPAGES][4] = {
     { { "LISTEN CH", K_LCH, 2, SO(listen_ch) }, { "OUT CH", K_CH, 2, SO(out_ch) }, { "", K_NONE, 2, 0 }, { "", K_NONE, 2, 0 } },
     { { "OUTPUT", K_ROUTE, 2, SO(usb_full) }, { "", K_NONE, 2, 0 }, { "CONTROL", K_REC, 2, SO(usb_full) }, { "GAIN", K_ULVL, 2, SO(usb_lvl) } },
     { { "BT MIDI", K_BT, 2, SO(bt_on) }, { "DEVICE", K_BTDEV, 2, 0 }, { "", K_NONE, 2, 0 }, { "CONNECT", K_BTLINK, 2, 0 } },
+    /* (K_SPC: off the setting, SPC_*, kept in the patch's spare bits; where 8, the sends: K1 to K4 A to D) */
+    { { "TYPE", K_SPC, 5, SPC_RTYPE }, { "DECAY", K_SPC, 5, SPC_RDEC }, { "TONE", K_SPC, 5, SPC_RTONE }, { "VELOCITY", K_SPC, 5, SPC_RVEL } },
+    { { "A", K_PCT, 8, SO_(rsend) }, { "B", K_PCT, 8, SO_(rsend) }, { "C", K_PCT, 8, SO_(rsend) }, { "D", K_PCT, 8, SO_(rsend) } },
+    { { "TYPE", K_SPC, 5, SPC_ETYPE }, { "TIME", K_SPC, 5, SPC_ETIME }, { "REPEATS", K_SPC, 5, SPC_EREP }, { "VELOCITY", K_SPC, 5, SPC_EVEL } },
+    { { "A", K_PCT, 8, SO_(esend) }, { "B", K_PCT, 8, SO_(esend) }, { "C", K_PCT, 8, SO_(esend) }, { "D", K_PCT, 8, SO_(esend) } },
 };
+static const uint8_t SPC_HI[NUM_SPC] = { NUM_REVERBS - 1, 15, 15, 7, NUM_ECHOS - 1, 15, 15, 7 };
+static int spc_vel(int w) { return w == SPC_RVEL || w == SPC_EVEL; }
 static int page_has_osc(int pg) { return pg == PG_OSC || pg == PG_TUNE; }
 
 #define C_TXT RGB(232, 232, 232)
@@ -480,6 +488,7 @@ static uint8_t *knob_ptr(int pg, int k)
     case 6: return (uint8_t *)&set.cur.l[ui.lfo] + kn->off;
     case 7: return &set.cur.ltrig[ui.lfo];
     case 5: return 0;
+    case 8: return (uint8_t *)&set.cur.s[k] + kn->off;
     default: return (uint8_t *)&set.cur + kn->off;
     }
 }
@@ -538,9 +547,10 @@ static int slot_is_lfo(void) { return ui.slot >= NCAB && !slot_is_lane(); }
 static Cable *slot_cab(void) { return pcab(&set.cur, ui.slot % NCAB); }
 /* (an oscillator's cable's TO in the knob's order: its inputs and the cutoffs, then EXCITE A-D, FOLLOW A-D and ENTROPY
  * A-D; a sequencer's as an LFO's: the 55, then ENTROPY A-D) */
-static int cab_pos(const Cable *c) { return c->from < NSRC ? (c->to >= DST_EXC ? NDST + (c->to - DST_EXC) : c->to) : ldst_pos(c->to); }
-static int cab_unpos(const Cable *c, int v) { return c->from < NSRC ? (v < NDST ? v : DST_EXC + (v - NDST)) : ldst_of(v); }
-static int cab_dom(const Cable *c) { return c->from < NSRC ? NDST + 3 * NSRC : NLPOS; }
+#define CPOS_FX (NDST + NCDST - DST_EXC)  /* (then, v2.2, the output's effects) */
+static int cab_pos(const Cable *c) { return c->from < NSRC ? (fxto_of(c->to) >= 0 ? CPOS_FX + fxto_of(c->to) : c->to >= DST_EXC ? NDST + (c->to - DST_EXC) : c->to) : ldst_pos(c->to); }
+static int cab_unpos(const Cable *c, int v) { return c->from < NSRC ? (v < NDST ? v : v >= CPOS_FX ? FXTO[v - CPOS_FX] : DST_EXC + (v - NDST)) : ldst_of(v); }
+static int cab_dom(const Cable *c) { return c->from < NSRC ? CPOS_FX + NFXTO : NLPOS; }
 static int no_pitch(int dst) { return !(dst < DST_LP && dst % NKINDS <= K_PM); }   /* (an LFO's, a lane's: the pitch not one) */
 static int ldst_step(int to, int d)              /* (an LFO's or a lane's TO turned: the pitch stepped over) */
 {
@@ -611,7 +621,7 @@ static void knob_text(int pg, int k, char *s)
         if (slot_is_lane()) { text_cat(s, "SEQ "); int_text(ui.slot - NCAB - NLFO + 1, s + 4); }
         else if (slot_is_lfo()) { text_cat(s, LSHAPE_NAME[slot_lfo()->shape % NUM_LSHAPES]); }
         else if (!slot_cab()->on) text_cat(s, "OFF");
-        else text_cat(s, slot_cab()->from < NSRC ? SRC_NAME[slot_cab()->from] : slot_cab()->from == SRC_SEQ1 ? "SEQ 1" : "SEQ 2");
+        else text_cat(s, FROM_NAME[slot_cab()->from % NFROM]);
         break;
     case K_TO: if (slot_is_lane()) dst_text(slot_lane()->lane_to, s); else if (slot_is_lfo()) dst_text(slot_lfo()->to, s); else if (slot_cab()->on) dst_text(slot_cab()->to, s); else text_cat(s, "-"); break;
     case K_AMT: int_text(slot_is_lane() ? slot_lane()->lane_amt : slot_is_lfo() ? slot_lfo()->depth : slot_cab()->amt, s); break;
@@ -653,6 +663,13 @@ static void knob_text(int pg, int k, char *s)
         if (v < 8) text_cat(s, "SPREAD"); else if (v < 44) text_cat(s, "BLEND"); else if (v <= 56) text_cat(s, "AS SET");
         else { text_cat(s, "MOVE "); char t[4]; int_text((v - 50) * 2, t); text_cat(s, t); }
         break;
+    case K_SPC: {
+        int w = kn->off, x = spc_get(&set.cur, w);
+        if (w == SPC_RTYPE) text_cat(s, REVERB_NAME[x]); else if (w == SPC_ETYPE) text_cat(s, ECHO_NAME[x]); else if (w == SPC_ETIME) text_cat(s, ETIME_NAME[x]);
+        else if (spc_vel(w)) { if (!x) text_cat(s, "OFF"); else { text_cat(s, x > 0 ? "HARD " : "SOFT "); int_text(x > 0 ? x : -x, s + 5); } }
+        else int_text((x * 100 + 7) / 15, s);
+        break;
+    }
     case K_LCH: int_text(v + 1, s); break;
     case K_CH: { int_text(v + 1, s); text_cat(s, "-"); char t[4]; int_text(v + 3, t); text_cat(s, t); break; }
     default: int_text(v, s); break;
@@ -683,7 +700,7 @@ static float knob_frac(int pg, int k)
     case K_CTYPE: return (float)v / (NUM_CMODES - 1);
     case K_LOWCUT: return (float)v / (NUM_LOWCUTS - 1);
     case K_SLOT: return (float)ui.slot / (NSLOT - 1);
-    case K_FROM: return slot_is_lane() ? 1.0f : slot_is_lfo() ? (float)slot_lfo()->shape / (NUM_LSHAPES - 1) : slot_cab()->on ? (float)(slot_cab()->from + 1) / (NSRC + NSEQ) : 0.0f;
+    case K_FROM: return slot_is_lane() ? 1.0f : slot_is_lfo() ? (float)slot_lfo()->shape / (NUM_LSHAPES - 1) : slot_cab()->on ? (float)(slot_cab()->from + 1) / NFROM : 0.0f;
     case K_TO: return slot_is_lane() ? (float)ldst_pos(slot_lane()->lane_to) / (NLPOS - 1) : slot_is_lfo() ? (float)ldst_pos(slot_lfo()->to) / (NLPOS - 1) : (float)cab_pos(slot_cab()) / (cab_dom(slot_cab()) - 1);
     case K_AMT: return (float)(slot_is_lane() ? slot_lane()->lane_amt : slot_is_lfo() ? slot_lfo()->depth : slot_cab()->amt) / 100.0f;
     case K_LFO: return (float)ui.lfo / (NLFO - 1);
@@ -704,6 +721,7 @@ static float knob_frac(int pg, int k)
     case K_BT: return (float)BT_MODE * 0.5f;
     case K_BTDEV: { int n = btdev_count(); return n > 1 ? (float)btdev_pick() / (float)(n - 1) : (float)(n > 0); }
     case K_BTLINK: return btdev_ready() ? 1.0f : btdev_busy() ? 0.5f : 0.0f;
+    case K_SPC: { int w = kn->off, x = spc_get(&set.cur, w); return spc_vel(w) ? (float)(x + 7) / 14.0f : (float)x / (float)SPC_HI[w]; }
     case K_LCH: return (float)v / 15.0f;
     case K_CH: return (float)v / 13.0f;
     default: return (float)v / 100.0f;
@@ -932,7 +950,7 @@ static void slot_turn(int kind, int d)
     } else {
         Cable *c = slot_cab();
         if (kind == K_FROM) {
-            int v = c->on ? c->from + 1 : 0; v = clamp(v + d, 0, NSRC + NSEQ);   /* (off, A..D, then SEQ 1, SEQ 2: a sequencer's
+            int v = c->on ? c->from + 1 : 0; v = clamp(v + d, 0, NFROM);   /* (off, A..D, then SEQ 1, SEQ 2: a sequencer's
                                                   * melody to anything an LFO reaches, as many places as there are cables) */
             c->on = (uint8_t)(v > 0); if (v) c->from = (uint8_t)(v - 1);
             if (c->on && !c->amt) c->amt = 40;
@@ -954,6 +972,13 @@ static void knob_turn(int k, int d)
 {
     const Knob *kn = knob_of(ui.page, k); uint8_t *p = knob_ptr(ui.page, k); uint8_t was = p ? *p : 0;
     if (kn->kind == K_NONE) return;
+    if (kn->kind == K_SPC) {                     /* (v2.2: the REVERB's and the ECHO's, in the patch's spare bits) */
+        int w = kn->off, x = clamp(spc_get(&set.cur, w) + d, spc_vel(w) ? -7 : 0, SPC_HI[w]);
+        spc_set(&set.cur, w, x); if (eng.pend_on) spc_set(&eng.pend, w, x);
+        changed(); ui.last_knob = k; ui.knob_at = plat_ms(); ui.pop_until = 0;
+        if (ann_on()) { char s[24]; knob_text(ui.page, k, s); say_text(kn->name, s); }
+        return;
+    }
     if (kn->where == 5 || kn->kind == K_LFO) {   /* (the matrix's slot; which LFO) */
         if (kn->kind == K_LFO) ui.lfo = clamp(ui.lfo + d, 0, NLFO - 1); else slot_turn(kn->kind, d);
         if (kn->kind != K_SLOT && kn->kind != K_LFO) changed();
@@ -1427,7 +1452,7 @@ static void draw_patch(int bx, int by, int bw, int bh)
         if (!c->on || c->from >= NSRC) continue;   /* (a sequencer's cable: no oscillator to draw it from) */
         int x0, y0, x1, y1;
         node_xy(c->from % NSRC, bx, by, bw, bh, &x0, &y0);
-        node_xy(c->to < DST_LP ? c->to / NKINDS : c->to >= DST_EXC ? (c->to - DST_EXC) % NSRC : 4, bx, by, bw, bh, &x1, &y1);
+        node_xy(c->to < DST_LP ? c->to / NKINDS : c->to >= DST_EXC && c->to < DST_RDEC ? (c->to - DST_EXC) % NSRC : 4, bx, by, bw, bh, &x1, &y1);
         int sel = ui.page == PG_MATRIX && ui.slot == i;
         uint16_t col = sel ? C_WHITE : dim(OSC_C[c->from % NSRC], br * (0.3f + 0.7f * clamp01(eng.cab_lvl[i])));
         if (x0 == x1 && y0 == y1) { shape(x0, y0 - r - 4, (float)r * 0.5f, 0.0f, 0.0f, col); continue; }   /* (into itself: a loop) */
@@ -1840,8 +1865,9 @@ static void draw_panel_rows(int y0)
             "ITS OWN LENGTH: POLYMETERS", "WHICH TWO IT PLAYS, AND HOW", "EACH SEQUENCER'S MODULATION LANE", "A 303'S ACCENTS AND SLIDES", "THE ONE ENVELOPE FOR ALL FOUR",
             "THE ONE FILTER FOR ALL FOUR", "EACH NOTE OPENS THE LOW PASS", "THE OUTPUT'S EFFECTS", "EACH EFFECT'S CHARACTER, PANNING", "THE FREQUENCY SHIFTER", "CABLES, LFOS, LANES: SELECT TOO", "THE LFOS' SHAPES AND RATES",
             "TANGLE: HOW HARD THE CABLES BITE", "WHERE IT GOES", "WHAT REC DEALS", "THE SCREEN", "THE NOTES, THE TEMPO",
-            "CHORDS, AND THE SONG'S SHAPE", "SYNC, AND EXPECTATION REALITY HEARD", "HEARD ON ONE, OUT ON THREE", "THE RECORDING'S LEVEL", "" };
-        _Static_assert(PG_CHORDS == 22 && NPAGES == 27, "a hint for every page (v1.8: CHORDS had none, the rest a page late)");
+            "CHORDS, AND THE SONG'S SHAPE", "SYNC, AND EXPECTATION REALITY HEARD", "HEARD ON ONE, OUT ON THREE", "THE RECORDING'S LEVEL", "",
+            "VELOCITY: WHICH NOTES GO IN", "HOW MUCH OF EACH GOES IN", "VELOCITY: WHICH NOTES GO IN", "HOW MUCH OF EACH GOES IN" };
+        _Static_assert(PG_CHORDS == 22 && PG_RV == 27 && NPAGES == 31, "a hint for every page (v1.8: CHORDS had none, the rest a page late)");
         const char *h = pg == PG_BT ? bt_hint() : HINT[pg];
         cv_text(6, y0 + 26, &FONT_XS, h, dim(C_SUB, 0.8f));
     }
@@ -1995,7 +2021,8 @@ static int text_check(void)
     keep = set; int kp = ui.page, ks = ui.sel, kslot = ui.slot, klfo = ui.lfo;
     for (int pg = 1; pg < NPAGES; pg++) {
         ui.page = pg;
-        int hw = 6 + text_w(&FONT_B, PAGE_NAME[pg]) + 8 + 4 * 8;   /* (the name, then up to four page dots) */
+        int hw = 6 + text_w(&FONT_B, PAGE_NAME[pg]) + 8;   /* (the name, then its button's page dots) */
+        for (int q = 1; q < NPAGES; q++) if (PAGE_BTN[q] == PAGE_BTN[pg]) hw += 8;
         if (page_has_osc(pg)) { int rw = 234 - text_w(&FONT_B, "D"); if (hw > rw - 4) { __builtin_printf("OVERLAP %s: the page name runs into the oscillator's letter\n", PAGE_NAME[pg]); n++; } }
         else if (hw > 238) { __builtin_printf("OVERLAP %s: the page name past the edge\n", PAGE_NAME[pg]); n++; }
         for (int k = 0; k < 4; k++) {
@@ -2014,7 +2041,7 @@ static int text_check(void)
                     __builtin_printf("OVERLAP %s K%d: the name \"%s\" (%d px; 58 fit)\n", PAGE_NAME[pg], k + 1, nm, w); n++; }
             }
             if (kn->kind == K_NONE || kn->kind >= K_BT || kn->kind == K_REC) continue;
-            int room = k < 3 && knob_of(pg, k + 1)->kind == K_NONE ? 112 : 56, worst = 0, slots = kn->where == 5 ? NCAB + NLFO + 2 : 1;
+            int room = k < 3 && knob_of(pg, k + 1)->kind == K_NONE ? 112 : 56, worst = 0, slots = kn->where == 5 && kn->kind != K_SPC ? NCAB + NLFO + 2 : 1;
             char wv[24] = "", fv[24] = "";
             int fworst = 0;
             for (int sl = 0; sl < slots; sl++) {
@@ -2135,7 +2162,12 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "arr")) *got = set.cur.arr;
     else if (!strcmp(what, "clipnext")) *got = eng.clip_next + 1;
     else if (!strcmp(what, "cmute")) *got = eng.cmute[0] | eng.cmute[1] << 1 | eng.cmute[2] << 2 | eng.cmute[3] << 3;
-    else if (!strcmp(what, "ext0")) *got = set.cur.ext[0];
+    else if (!strcmp(what, "ext0")) *got = set.cur.ext[0] & 1;
+    else if (!strncmp(what, "spc", 3)) *got = spc_get(&set.cur, atoi(what + 3) % NUM_SPC);
+    else if (!strcmp(what, "savedsends")) { int k = 0; for (int i = 0; i < set.nsaved; i++) for (int o = 0; o < NSRC; o++) k += set.saved[i].s[o].rsend + set.saved[i].s[o].esend; *got = k; }
+    else if (!strncmp(what, "rsend", 5)) *got = set.cur.s[atoi(what + 5) & 3].rsend;
+    else if (!strncmp(what, "esend", 5)) *got = set.cur.s[atoi(what + 5) & 3].esend;
+    else if (!strcmp(what, "ext0all")) *got = set.cur.ext[0];
     else if (!strcmp(what, "kbdoct")) *got = ui.oct;
     else if (!strcmp(what, "cables")) *got = patch_ncables(&set.cur);
     else if (!strcmp(what, "clockbpm")) *got = (int)(eng.bpm + 0.5f);

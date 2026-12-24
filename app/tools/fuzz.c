@@ -29,16 +29,18 @@ static void scramble(Patch *p, int how)
 #undef K
     p->tempo = (uint8_t)ri(161); p->key = (uint8_t)ri(12); p->scale = (uint8_t)ri(NUM_SCALES); p->lowcut = (uint8_t)ri(NUM_LOWCUTS);
     p->vca = (uint8_t)ri(NUM_VCA); p->prog = (uint8_t)ri(NUM_PROGS); p->prog_bars = (uint8_t)ri(3); p->arr = (uint8_t)ri(NUM_ARR); p->cr = (uint8_t)ri(NUM_CR); p->algo = (uint8_t)(ri(3) ? 0 : ri(NUM_ALGOS)); p->vmode = (uint8_t)ri(NUM_VMODES); p->drvtype = (uint8_t)ri(NUM_CHORUS); p->cmptype = (uint8_t)ri(NUM_CMODES);
+    for (int i = 9; i < 12; i++) p->ext[i] = (uint8_t)ri(256);
+    p->ext[0] = (uint8_t)ri(64);
     for (int s = 0; s < NSRC; s++) {
         SrcP *q = &p->s[s];
         q->type = (uint8_t)ri(NUM_TYPES); q->shape = (uint8_t)ri(101); q->ent = (uint8_t)ri(101); q->var = (uint8_t)ri(256);
         q->octave = (int8_t)(ri(6) - 3); q->ratio = (uint8_t)ri(NUM_RATIOS); q->glide = (uint8_t)ri(101); q->pan = (uint8_t)ri(101);
-        q->level = (uint8_t)(ri(4) ? ri(101) : 0);
+        q->level = (uint8_t)(ri(4) ? ri(101) : 0); q->rsend = (uint8_t)(ri(3) ? ri(101) : 0); q->esend = (uint8_t)(ri(3) ? ri(101) : 0);
     }
     for (int i = 0; i < NCAB; i++) {
         Cable *c = pcab(p, i);
-        c->on = (uint8_t)ri(2); c->from = (uint8_t)ri(NSRC + NSEQ); c->to = (uint8_t)(c->from < NSRC ? ri(NDST) : ldst_of(ri(NLPOS)));
-        if (c->from < NSRC && ri(3) == 0) c->to = (uint8_t)(DST_EXC + ri(3 * NSRC));   /* (EXCITE, FOLLOW, ENTROPY) */
+        c->on = (uint8_t)ri(2); c->from = (uint8_t)ri(NFROM); c->to = (uint8_t)(c->from < NSRC ? ri(NDST) : ldst_of(ri(NLPOS)));
+        if (c->from < NSRC && ri(3) == 0) c->to = (uint8_t)(ri(3) ? DST_EXC + ri(NCDST - DST_EXC) : FXTO[ri(NFXTO)]);   /* (EXCITE, FOLLOW, ENTROPY, SPACE's; the effects) */
         c->amt = (uint8_t)(how == 2 ? 100 : ri(101));
     }
     for (int i = 0; i < NLFO; i++) {
