@@ -222,7 +222,8 @@ oscillator's letter and type, its level, and a meter of how loud it is right now
 ![Octaves](img/octaves.png)
 
 Tap **HOME** at home for the FM-1's health: the processor's load, **2 CORES** (both working, as they should), any
-**DROPS** (moments the sound couldn't keep up), and whether saving works:
+**DROPS** (moments the sound couldn't keep up), and whether saving works. After the CPU, in brackets (since v2.3), each core's
+own load, the oscillators' + the effects', and EASED if the guard has something faded out (section 19):
 
 ![Info](img/info.png)
 
@@ -1213,10 +1214,12 @@ Wild doesn't mean unusable. Bubble Gardens keeps itself in hand:
   calmed by up to 9 dB, a dull one lifted by no more than 3, each still itself.
 - **The reverb and echo.** What feeds back in them is held in, so they can't run away; changing a TYPE fades one out
   and the next in; and with nothing sent and nothing ringing they cost next to nothing.
-- **The processor.** The four oscillators, their cables and the filter run on one of the FM-1's two cores, the
-  effects on the other. Tap HOME at home to see the load and whether anything dropped. (Since v2.1 each oscillator has
-  a filter of its own on new rolls, and the VENN and SIERPINSKI visuals draw more than MATRIX: the load is higher than
-  before, though within what the FM-1 handled on the heaviest older patches.)
+- **The processor.** The four oscillators, their cables and the filters run on one of the FM-1's two cores, the
+  effects on the other. Tap HOME at home to see the load and whether anything dropped. (v2.1 and v2.2 asked too much of
+  it, and dropped; v2.3 does the same sound in far less work.)
+- **The guard** (v2.3). If either core comes close to its limit, something is faded out before the sound can break up:
+  the reverb and echo, or a held bed or the quietest oscillator, never the last one. HOME's page then says EASED; it
+  fades back by itself after about twelve seconds with room to spare.
 
 ## 20. When something's not right
 
@@ -1230,7 +1233,8 @@ Wild doesn't mean unusable. Bubble Gardens keeps itself in hand:
 - **Following a clock and nothing plays**: with CLOCK IN it waits for the leader's Start.
 - **Expectation Reality isn't following the key**: on it, LISTEN on, LISTEN CH 1-4, FOLLOW on; on Bubble Gardens,
   NOTES OUT on, OUT CH 1-3.
-- **Crackles or drops**: tap HOME at home. It shows the processor's load, any drops, and 2 CORES or 1 CORE. Power off
+- **Crackles or drops**: v2.1 or v2.2? Install the newest: they overloaded the FM-1. Otherwise tap HOME at home. It shows
+  the processor's load, any drops, and 2 CORES or 1 CORE. Power off
   and on for both cores. Tell me what it shows, and the patch.
 
 ## 21. Words used in this guide

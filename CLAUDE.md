@@ -316,3 +316,13 @@ effects) shared by all four oscillators: one voice.
   cable's FROM (SRC_VEL1) and an LFO shape (LS_VEL1). Pages 27-30, last on FX. patch.c space_deal: the bass dry, one roll
   in ten dry. RV_RET/EC_RET measured. Callgrind: the voice as before (~115 M/s), the effects' core 38 M dry, 59-76 M wet
   (GRAINS + TAPE the most). tests/space.txt.
+- v2.3 (the owner's reading of v2.2 on the device, 27 December 2026: 140 %, 2,500 drops in 30 s; v2.1's never read):
+  callgrind's instruction count can't see the device's instruction cache (32 KB, both cores'): the sample-at-a-time loop
+  was 35 KB of code (57 with the effects). Now dsp/voice.h: short loops of a control step, one job each (envelopes, each
+  type's own kernel op_/oe_/om_ = alone, with ENTROPY, with cables, the ladder, the mix); oscillators in cable order, only
+  those in a loop with each other a sample at a time (osc_loop); the effects in dsp/fx.c, run from RAM (FX_RAM,
+  .c1_text: the linker refuses any call out of it; 31.2 of 32 KB used). Same sound (tools/render against v2.2: bands
+  within 0.3 dB, loudness curves 0.96-1.00, the least where GRAINS' dice or a feedback loop differ). Callgrind: the voice
+  46-99 M/s (was 95-127), the effects 28-66 (was 30-79). The guard (engine.c guard_step). HOME: CPU % (voice+effects).
+  ALWAYS check the device's code, not just callgrind: a branch whose release.yml prints app/build/bubble-gardens.dis, and
+  ask the owner for HOME's reading. Pool 335,980 of 344,064: nearly full.

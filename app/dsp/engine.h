@@ -3,7 +3,7 @@
  * through the cables (so any source can modulate any other, itself included, and loops feed back a sample late); three
  * LFOs and the two sequencers' lanes moving them at the control rate; the two sequencers dealing notes from a clock of
  * 96 ticks a beat (as Expectation Reality's, so their polymeters stay locked to it for hours); the mixer and the
- * output's effects (a DJ filter, drive, lo-fi, a compressor: no reverb or echo, the owner's choice); Expectation Reality heard (its kick ducks the garden, its snare pokes it). Plain C, no hardware calls: the
+ * output's effects (fx.c); Expectation Reality heard (its kick ducks the garden, its snare pokes it). Plain C, no hardware calls: the
  * FM-1, the host simulator and tools/render. */
 #ifndef BG_ENGINE_H
 #define BG_ENGINE_H
@@ -58,7 +58,6 @@ typedef struct {
     float kr[4], kp[4], kenv, kt; int kstrike;   /* KEYS: its chord's four tones (ratios to the note, phases), struck and fading */
     float pan_r, pan_rt;                 /* PANNING's MOVE: its random place now, and where it's going (each note anew) */
     uint32_t wp;                         /* the screen's: a steady phase at its pitch, to catch one cycle of its wave */
-    float wb[BLK];                       /* (this sub-block's samples, for it) */
     float rnd_shp, rnd_f; int rnd_deg;   /* the black keys': held till the next note */
     float vshp;                          /* DYNAMICS: its note's velocity in its SHAPE (harder: brighter, more complex) */
     float mute_g;                        /* muted: faded */
@@ -95,6 +94,14 @@ typedef struct {
     float lG, lGd, linv, linvd;          /* (the ladder's coefficients, worked out every 8 samples and glided between) */
 } Voice;
 
+/* (v2.3) the output's effects run from RAM on the device, out of the way of the one instruction cache both cores share
+ * (32 KB): the first core's oscillators have it to themselves. Called through PLAT_FAR (plat.h); it calls nothing that isn't
+ * with it */
+#ifdef PLAT_HOST
+#define FX_RAM
+#else
+#define FX_RAM __attribute__((section(".c1_text")))
+#endif
 typedef struct Engine Engine;
 struct Engine {
     Patch *p;                            /* the settings it follows (the app's); EVOLVE counts up its muts */
@@ -117,6 +124,7 @@ struct Engine {
                                                   * counted, each LFO's rise and fall */
     float lph[NLFO], lval[NLFO], lrnd[NLFO], lrnd_t[NLFO], beat0;   /* (beat0: the block's first beat, for the tied ones) */
     /* this block's sound: the dry mix, the sends (written now), the effects' returns (from the last block's sends) */
+    struct { int rtype, etype; float rdec, rtone, time_s, rep; } spk;   /* (SPACE's settings, worked out before its core starts) */
     float snd[2][2][BLKN];               /* SPACE's sends (v2.2): [block][0 the REVERB's, 1 the ECHO's], mono, as dry's */
     float dry[2][2][BLKN]; int dcur;     /* the voice, before the output's effects: two blocks', the patch writing one
                                           * (the first core) while the effects take the other (the second), a block behind */
@@ -190,7 +198,11 @@ struct Engine {
     int frozen_pos[NSEQ];
     /* costs, the load guard */
     uint32_t (*clock)(void);
-    float cost_patch, cost_fx;
+    float cost_patch, cost_fx;           /* (each part's last block, on the clock's 24 ticks a microsecond) */
+    /* THE GUARD (v2.3): the load watched, each core's, as a part of the block's time (load[0] the oscillators', [1] the
+     * effects'); held over 92 % for about an eighth of a second, something is faded out before the sound can break up: the REVERB
+     * and ECHO when it's the effects', a held bed or the quietest oscillator when it's theirs; back when there's room */
+    float load[2], g_wait, g_hold; uint8_t guard, cores, eased, eased_fx; float space_g;
     float gov; volatile uint32_t shed; uint32_t shed_seen;
     volatile int clean;                  /* USB AUDIO's OUTPUT CLEAN: the garden without the output's effects */
     float clean_g;
@@ -205,7 +217,8 @@ void engine_init(Engine *e, Patch *p);
 extern void (*engine_note_hook)(int s, uint32_t tick, int note, float vel, int tie, int flags);
 void engine_block_begin(Engine *e, int nsub);   /* the clock, the sequencers, the LFOs (one core) */
 void engine_block_patch(Engine *e);             /* the four sources together, a sample at a time */
-void engine_block_mix(Engine *e, float *outL, float *outR);   /* the output's effects, on the last block's voice (either
+void engine_fx_init(void);              /* (fx.c: the effects' lines) */
+void engine_block_mix(Engine *e, float *outL, float *outR) FX_RAM;   /* the output's effects, on the last block's voice (either
                                                   * core, beside engine_block_patch) */
 void engine_block_end(Engine *e);               /* after both: the voice's two blocks swapped */
 void engine_clip(Engine *e, int k);             /* a white key: clip k (0..15) next, when the playing one ends */

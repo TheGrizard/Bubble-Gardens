@@ -35,7 +35,7 @@ for f in sorted(pathlib.Path("app").rglob("*.[ch]")):
         if m: print(f"FAIL: {f}:{no}: {m.group(0)} looks like a hardware address to the FM-1's build"); bad = 1
 sys.exit(bad)
 PY
-for f in app/dsp/engine.c app/dsp/patch.c app/dsp/seq.c app/dsp/dsp_init.c; do
+for f in app/dsp/engine.c app/dsp/fx.c app/dsp/patch.c app/dsp/seq.c app/dsp/dsp_init.c; do
     clang -ffreestanding -nostdlibinc -fsyntax-only -Wno-everything -Ibase/include -Iapp/dsp -Iapp "$f" 2>"$out/free.log" || { cat "$out/free.log"; echo "FAIL: $f won't build freestanding"; fail=1; }
 done
 for t in app/tests/*.txt; do

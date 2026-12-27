@@ -295,7 +295,7 @@ static void midi_in(void)
 }
 
 static float *mixL, *mixR;
-static void mix_job(uint32_t mask) { (void)mask; engine_block_mix(&eng, mixL, mixR); }
+static void mix_job(uint32_t mask) { (void)mask; PLAT_FAR(engine_block_mix)(&eng, mixL, mixR); }   /* (it runs from RAM: engine.h's FX_RAM) */
 static volatile uint32_t c2_late;
 
 static volatile int vol_ready, audio_in;
@@ -318,6 +318,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         if (was_out >= 0 && out != was_out && set.playing) { if (out) eng.sync_req = 1; plat_midi_send(0x0Fu | (out ? 0xFAu : 0xFCu) << 8, MIDI_TO); }
         was_out = out;
     }
+    eng.cores = two_cores && plat_cpu2_on() ? 2 : 1;
     engine_block_begin(&eng, nsub);
     /* the voice on this core; the effects on the last block's voice on the second, at the same time */
     mixL = L; mixR = R;
@@ -349,6 +350,9 @@ void app_init(void)
     save_end = plat_ms() | 1u;
     engine_init(&eng, &set.cur);
     eng.clock = plat_ticks24;
+#ifndef PLAT_HOST
+    eng.guard = 1;                               /* (the simulator's clock is the computer's: nothing to guard) */
+#endif
     eng.midi = midi_send;
     eng.playing = set.playing;
     two_cores = plat_cpu2_set(1) == 0;
@@ -903,8 +907,9 @@ static void play_toggle(void)
 
 static void info(void)
 {
-    char s[28] = "CPU ", n[8];
-    int_text((int32_t)plat_cpu_pct(), n); text_cat(s, n); text_cat(s, "%");
+    char s[40] = "CPU ", n[8];
+    int_text((int32_t)plat_cpu_pct(), n); text_cat(s, n); text_cat(s, "% (");   /* (then each core's part: the sounds, the effects) */
+    int_text((int32_t)(eng.load[0] * 100.0f + 0.5f), n); text_cat(s, n); text_cat(s, "+"); int_text((int32_t)(eng.load[1] * 100.0f + 0.5f), n); text_cat(s, n); text_cat(s, eng.eased || eng.eased_fx ? ") EASED" : ")");
     pop("BUBBLE GARDENS", s, store_ok ? C_TXT : C_RED);
     text_cat(ui.pop_3, two_cores && plat_cpu2_on() ? "2 CORES" : "1 CORE");
     if (!(two_cores && plat_cpu2_on())) {
