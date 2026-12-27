@@ -325,4 +325,4 @@ effects) shared by all four oscillators: one voice.
   within 0.3 dB, loudness curves 0.96-1.00, the least where GRAINS' dice or a feedback loop differ). Callgrind: the voice
   46-99 M/s (was 95-127), the effects 28-66 (was 30-79). The guard (engine.c guard_step). HOME: CPU % (voice+effects).
   ALWAYS check the device's code, not just callgrind: a branch whose release.yml prints app/build/bubble-gardens.dis, and
-  ask the owner for HOME's reading. Pool 335,980 of 344,064: nearly full.
+  ask the owner for HOME's reading. Pool nearly full (the build wants 8 KB of it free): the voices' own small buffers are in RAM. READ the whole build log: a trial build ending in anything but the .rfm1 name is a real failure.

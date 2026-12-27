@@ -10,8 +10,8 @@
 #define NOINL __attribute__((noinline))
 #define ALWAYS inline __attribute__((always_inline))
 typedef struct { const float *fm, *pm, *sh, *ex, *en, *env; const uint8_t *sy; int n; } OscIn;
-static float bx[NSRC][BLK + 2] PLAT_POOL;        /* each oscillator's step: [0], [1] the two samples before it */
-static float b_fm[NSRC][BLK] PLAT_POOL, b_pm[NSRC][BLK] PLAT_POOL, b_sh[NSRC][BLK] PLAT_POOL, b_ex[NSRC][BLK] PLAT_POOL, b_en[NSRC][BLK] PLAT_POOL, b_am[NSRC][BLK] PLAT_POOL;
+static float bx[NSRC][BLK + 2];        /* each oscillator's step: [0], [1] the two samples before it */
+static float b_fm[NSRC][BLK], b_pm[NSRC][BLK], b_sh[NSRC][BLK], b_ex[NSRC][BLK], b_en[NSRC][BLK], b_am[NSRC][BLK];
 static uint8_t b_sy[NSRC][BLK] PLAT_POOL;
 static float b_env[NSRC][BLK] PLAT_POOL, b_evl[NSRC][BLK] PLAT_POOL;   /* each voice's envelope; and times its velocity */
 static float b_sum[2][BLK] PLAT_POOL, b_mo[BLK] PLAT_POOL, b_cut[2][BLK] PLAT_POOL, b_fz[BLK] PLAT_POOL, b_zero[BLK] PLAT_POOL;
