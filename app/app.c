@@ -1680,7 +1680,7 @@ static void disc_add(int cx, int cy, float r, uint16_t col, float a)
 }
 
 /* a circle's edge: each row's stretch of it, only the rows in this band; a: added that much to what's there (0: over it) */
-static void ring(int cx, int cy, float r, uint16_t c, float a)
+static void ring_draw(int cx, int cy, float r, uint16_t c, float a)
 {
     const uint32_t add = a > 0.0f ? spread565(c, a) : 0u;
     if (r < 1.5f || (a > 0.0f && !add)) return;
@@ -1739,18 +1739,18 @@ static void draw_venn(int bx, int by, int bw, int bh)
         int x = cx + (int)(d * sine_c(a + 0.25f)), y = cy + (int)(d * sine_c(a));
         float al = br * (heard ? 0.2f + 0.3f * lv + 0.25f * pu : 0.07f), ed = br * (heard ? 0.35f + 0.5f * lv : 0.15f);
         if (!outer) disc_add(x, y, r, OSC_C[s], al);   /* (the four filled, blending; the other four their echoes in line) */
-        if (vis_z < 0.02f) shape(x, y, r, 0.0f, 0.0f, dim(OSC_C[s], ed)); else ring(x, y, r, dim(OSC_C[s], fm_minf(1.0f, ed * 1.2f)), 0.0f);   /* (its edge, drawn) */
+        if (vis_z < 0.02f) shape(x, y, r, 0.0f, 0.0f, dim(OSC_C[s], ed)); else ring_draw(x, y, r, dim(OSC_C[s], fm_minf(1.0f, ed * 1.2f)), 0.0f);   /* (its edge, drawn) */
         /* closer in, each holds a fan of its own, and each of those another: the whole again, smaller, turning the other way */
         if (w <= 0.0f || x + (int)r < 0 || x - (int)r > 239) continue;
         for (int q = 0; q < NSRC; q++) {
             float a1 = (float)q / (float)NSRC - 2.0f * a + 0.05f * sine_c(vn_ph[(k + q) & 7]), r1 = r * (0.4f + 0.06f * eng.env_s[q]);
             int x1 = x + (int)(r * 0.42f * sine_c(a1 + 0.25f)), y1 = y + (int)(r * 0.42f * sine_c(a1));
             if (x1 + (int)r1 < 0 || x1 - (int)r1 > 239) continue;
-            ring(x1, y1, r1, OSC_C[q], fm_minf(0.7f, ed) * 0.75f * w);
+            ring_draw(x1, y1, r1, OSC_C[q], fm_minf(0.7f, ed) * 0.75f * w);
             const float w2 = clamp01(vis_z - 1.0f); if (w2 <= 0.0f || outer) continue;
             for (int t = 0; t < NSRC; t++) {
                 float a2 = (float)t / (float)NSRC + 3.0f * a; int x2 = x1 + (int)(r1 * 0.42f * sine_c(a2 + 0.25f)), y2 = y1 + (int)(r1 * 0.42f * sine_c(a2));
-                ring(x2, y2, r1 * 0.42f, OSC_C[t], fm_minf(0.7f, ed) * 0.5f * w2);
+                ring_draw(x2, y2, r1 * 0.42f, OSC_C[t], fm_minf(0.7f, ed) * 0.5f * w2);
             }
         }
     }
