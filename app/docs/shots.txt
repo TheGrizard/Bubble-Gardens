@@ -27,6 +27,9 @@ shot osc.png
 tap EDIT
 wait 2800
 shot tune.png
+tap EDIT
+wait 2800
+shot sends.png
 tap SEQ
 wait 2800
 shot clips.png
@@ -56,13 +59,10 @@ wait 2800
 shot fenv.png
 tap FX
 wait 2800
-shot reverbsends.png
+shot reverbecho.png
 tap FX
 wait 2800
 shot reverb.png
-tap FX
-wait 2800
-shot echosends.png
 tap FX
 wait 2800
 shot echo.png

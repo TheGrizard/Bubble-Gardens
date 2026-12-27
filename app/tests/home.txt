@@ -51,7 +51,6 @@ tap FX
 tap FX
 tap FX
 tap FX
-tap FX
 wait 200
 expect page 12
 shot fx.png

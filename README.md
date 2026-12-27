@@ -61,7 +61,7 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   patchable from LFOs and cables); 303 accents and slides on any sequencer; a frequency shifter; a function generator
   and slew as mod sources; LFOs that restart on each note, from a sixteenth to 32 bars; a chorus (JUNO I and II, ENSEMBLE, WARBLE, VHS), lo-fi (tape wow and flutter, digital
   crunch, distortion and wavefolding, blending one into the next) and compression (GLUE, SP-404 tape saturation, FOLD) on the output; since v2.2 five reverbs (ROOM, SPRING, AMBIENT, REVERSE,
-  GRAINS) and three echoes (CLEAN, PING PONG, TAPE), each oscillator with its own sends, moved by the notes' velocity and
+  GRAINS) and three echoes (CLEAN, PING PONG, TAPE), one knob each for how much (the bass kept dry underneath, each oscillator's own send there if you want it), moved by the notes' velocity and
   the wiring; panning from a fixed spread to a random panner.
 - **A mutating matrix on the screen.** Coloured lines forming circles and squares, each edged with its oscillator's
   waveform as it sounds, overlapping, splitting into smaller ones with every note, morphing into other shapes. Or (since

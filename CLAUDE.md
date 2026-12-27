@@ -351,3 +351,8 @@ effects) shared by all four oscillators: one voice.
   Never one that lasted till a restart from BREAKS alone: ask if it still happens. The guard lets back at 72 % (60 before:
   a patch at 65 % stayed EASED). `app/tools/fuzz` now fails on nothing left to hear, and runs in run_tests.sh. Without
   ALGO, BREAKS or those clips the sound is bit for bit v2.5's.
+- v2.7 (the owner's: "have them global like the other effects"; "where you adjust the levels for me so it's clean"): REVERB +
+  ECHO (page 28, FX's first): one amount each (K_SEND: the most any oscillator sends; `send_turn` moves all four with their
+  balance kept, noted in RAM as the knob's first turned) and each one's VELOCITY; AMOUNT again as K4 of REVERB and ECHO; page
+  30 is now EDIT's SENDS (the chosen oscillator's two). Nothing new in the patch. REC deals the balance as before; from all
+  dry `space_balance` (patch.c) gives one: basses out, beds held back. At 90: the low end within 1.5 dB of dry.

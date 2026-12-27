@@ -1448,6 +1448,25 @@ static void new_swamp(Patch *p, Rng *z, int what)
     }
 }
 
+/* (v2.7) a clean balance for a patch with nothing sent: each oscillator's share of the REVERB (echo 0) or the ECHO (1), 0..100. The
+ * bass and the lowest left out (a touch in TEMPLE's reverb, whose drones live in it), the beds and noises held back and never
+ * echoed, a hidden one nothing; the rest, the leads and chords, all the way */
+void space_balance(const Patch *p, int echo, uint8_t *out)
+{
+    const int te = p->pers == PERS_TEMPLE; int best = -1, any = 0;
+    for (int s = 0; s < NSRC; s++) {
+        const SrcP *q = &p->s[s]; int bass = q->type == T_SUB || q->type == T_808 || q->type == T_RUMBLE || q->octave < 0, v = 100;
+        for (int i = 0; i < NSEQ; i++) if (p->q[i].gen == G_BASS && (p->q[i].to[0] == s || p->q[i].to[1] == s)) bass = 1;
+        const int noise = q->type == T_NOISE || (q->type >= T_CRACKLE && q->type <= T_BREATH && q->type != T_GLASS && q->type != T_METAL), bed = noise || (q->sflags & SX_HOLD);
+        if (bass) v = te && !echo ? 50 : 0;
+        else if (bed) v = echo ? 0 : 50;
+        if (!q->level) v = 0;
+        out[s] = (uint8_t)v; any |= v;
+        if (q->level && (best < 0 || q->octave > p->s[best].octave)) best = s;
+    }
+    if (!any) out[best < 0 ? 0 : best] = 100;    /* (nothing but bass and beds: the highest) */
+}
+
 /* SPACE dealt (v2.2, the owner's): each personality its own kinds of room and echo, each of its four roles its own sends,
  * the bass always dry; velocity throwing the hard notes into the echo, or sinking the soft ones into the reverb. One roll
  * in ten dry. what: 1 the sends, 8 the sends and the settings, 4 the wiring */

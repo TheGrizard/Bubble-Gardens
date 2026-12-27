@@ -379,15 +379,16 @@ static const char *const NOTE_NAME[12] = { "C", "C#", "D", "D#", "E", "F", "F#",
 /* ------------------------------------------------------------------ the pages */
 enum { PG_HOME, PG_OSC, PG_TUNE, PG_SEQ1, PG_PLAY1, PG_SEQ2, PG_PLAY2, PG_LANES, PG_ACCENT, PG_ENV, PG_FILTER, PG_FENV, PG_FX, PG_FX2, PG_FX3, PG_MATRIX,
        PG_LFOS, PG_MOTION, PG_MACROS, PG_PERS, PG_VISUALS, PG_SCALE, PG_CHORDS, PG_MIDI, PG_CHAN, PG_USB, PG_BT,
-       PG_RV, PG_RVS, PG_EC, PG_ECS, PG_CLIPS, NPAGES };   /* (v2.2: the REVERB's and the ECHO's, FX's four last) */
+       PG_RV, PG_RVS, PG_EC, PG_ECS, PG_CLIPS, NPAGES };   /* (v2.2: the REVERB's and the ECHO's; v2.7: PG_RVS both their amounts, FX's
+                                                  * first, PG_ECS each oscillator's own sends, EDIT's last) */
 static const char *const PAGE_NAME[NPAGES] = { "HOME", "OSCILLATOR", "TUNING", "SEQUENCER 1", "SEQ 1 PLAYS", "SEQUENCER 2",
     "SEQ 2 PLAYS", "LANES", "ACCENTS", "ENVELOPE", "FILTER", "FILTER ENV", "EFFECTS", "EFFECTS 2", "EFFECTS 3", "MATRIX", "LFOS", "MOTION", "MACROS", "PERSONALITY", "VISUALS",
-    "SCALE", "CHORDS", "MIDI", "CHANNELS", "USB AUDIO", "BLUETOOTH", "REVERB", "REVERB SENDS", "ECHO", "ECHO SENDS", "CLIPS" };
+    "SCALE", "CHORDS", "MIDI", "CHANNELS", "USB AUDIO", "BLUETOOTH", "REVERB", "REVERB + ECHO", "ECHO", "SENDS", "CLIPS" };
 static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_ENV, B_ENV, B_ENV, B_FX, B_FX, B_FX, B_LFO,
-    B_LFO, B_LFO, B_GLO, B_GLO, B_GLO, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_ARP, B_FX, B_FX, B_FX, B_FX, B_SEQ };
-/* the order a button's pages come in (v2.4, the owner's: FX's begin with the REVERB's and the ECHO's, the sends first; v2.5: SEQ's with CLIPS):
+    B_LFO, B_LFO, B_GLO, B_GLO, B_GLO, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_ARP, B_FX, B_FX, B_FX, B_EDIT, B_SEQ };
+/* the order a button's pages come in (v2.4, the owner's: FX's begin with the REVERB's and the ECHO's, how much first; v2.5: SEQ's with CLIPS):
  * the pages' own numbers stay as they were */
-static const uint8_t PAGE_ORD[NPAGES] = { PG_HOME, PG_RVS, PG_RV, PG_ECS, PG_EC, PG_CLIPS, PG_OSC, PG_OSC + 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26 };
+static const uint8_t PAGE_ORD[NPAGES] = { PG_HOME, PG_RVS, PG_RV, PG_EC, PG_CLIPS, PG_OSC, PG_OSC + 1, PG_ECS, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26 };
 _Static_assert(PG_OSC == 1 && PG_FX == 12 && PG_BT == 26, "PAGE_ORD goes by the pages' numbers");
 /* button b's pages: how many, and pg's place among them */
 static int page_dots(int pg, int *at)
@@ -398,7 +399,7 @@ static int page_dots(int pg, int *at)
 }
 enum { K_NONE, K_PCT, K_TYPE, K_RATIO, K_OCT, K_PAN, K_GEN, K_LEN, K_RATE, K_VOICING, K_RANGE, K_LDST, K_OSCS, K_VCA,
        K_LOWCUT, K_SLOT, K_FROM, K_TO, K_AMT, K_LFO, K_LSHAPE, K_LRATE, K_PERS, K_ALGO, K_PROG, K_PBARS, K_ARR, K_CR, K_STYLE, K_KEY, K_SCALE, K_TEMPO, K_ONOFF,
-       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING, K_VMODE, K_SHIFT, K_LTRIG, K_SPC, K_ZOOM, K_CLIP,
+       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING, K_VMODE, K_SHIFT, K_LTRIG, K_SPC, K_ZOOM, K_CLIP, K_SEND,
        K_BT, K_BTDEV, K_BTLINK };   /* (Bluetooth's last: from K_BT on, knob_turn treats a knob as Bluetooth's) */
 /* where: 0 the patch, 1 the chosen oscillator, 2 the settings, 3 sequencer 1, 4 sequencer 2, 5 the matrix's slot,
  * 6 the chosen LFO */
@@ -437,16 +438,44 @@ static const Knob PAGES[NPAGES][4] = {
     { { "LISTEN CH", K_LCH, 2, SO(listen_ch) }, { "OUT CH", K_CH, 2, SO(out_ch) }, { "", K_NONE, 2, 0 }, { "", K_NONE, 2, 0 } },
     { { "OUTPUT", K_ROUTE, 2, SO(usb_full) }, { "", K_NONE, 2, 0 }, { "CONTROL", K_REC, 2, SO(usb_full) }, { "GAIN", K_ULVL, 2, SO(usb_lvl) } },
     { { "BT MIDI", K_BT, 2, SO(bt_on) }, { "DEVICE", K_BTDEV, 2, 0 }, { "", K_NONE, 2, 0 }, { "CONNECT", K_BTLINK, 2, 0 } },
-    /* (K_SPC: off the setting, SPC_*, kept in the patch's spare bits; where 8, the sends: K1 to K4 A to D) */
-    { { "TYPE", K_SPC, 5, SPC_RTYPE }, { "DECAY", K_SPC, 5, SPC_RDEC }, { "TONE", K_SPC, 5, SPC_RTONE }, { "VELOCITY", K_SPC, 5, SPC_RVEL } },
-    { { "A", K_PCT, 8, SO_(rsend) }, { "B", K_PCT, 8, SO_(rsend) }, { "C", K_PCT, 8, SO_(rsend) }, { "D", K_PCT, 8, SO_(rsend) } },
-    { { "TYPE", K_SPC, 5, SPC_ETYPE }, { "TIME", K_SPC, 5, SPC_ETIME }, { "REPEATS", K_SPC, 5, SPC_EREP }, { "VELOCITY", K_SPC, 5, SPC_EVEL } },
-    { { "A", K_PCT, 8, SO_(esend) }, { "B", K_PCT, 8, SO_(esend) }, { "C", K_PCT, 8, SO_(esend) }, { "D", K_PCT, 8, SO_(esend) } },
+    /* (K_SPC: off the setting, SPC_*, kept in the patch's spare bits; K_SEND: how much of all four, off 0 the REVERB, 1 the ECHO) */
+    { { "TYPE", K_SPC, 5, SPC_RTYPE }, { "DECAY", K_SPC, 5, SPC_RDEC }, { "TONE", K_SPC, 5, SPC_RTONE }, { "AMOUNT", K_SEND, 5, 0 } },
+    { { "REVERB", K_SEND, 5, 0 }, { "VELOCITY", K_SPC, 5, SPC_RVEL }, { "ECHO", K_SEND, 5, 1 }, { "VELOCITY", K_SPC, 5, SPC_EVEL } },   /* (v2.7, the owner's) */
+    { { "TYPE", K_SPC, 5, SPC_ETYPE }, { "TIME", K_SPC, 5, SPC_ETIME }, { "REPEATS", K_SPC, 5, SPC_EREP }, { "AMOUNT", K_SEND, 5, 1 } },
+    { { "REVERB", K_PCT, 1, SO_(rsend) }, { "ECHO", K_PCT, 1, SO_(esend) }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 } },
     { { "CLIP", K_CLIP, 5, 0 }, { "ARRANGE", K_ARR, 0, PO(arr) }, { "TAKE TURNS", K_CR, 0, PO(cr) }, { "", K_NONE, 0, 0 } },   /* (v2.5, the owner's: from CHORDS) */
 };
 static const uint8_t SPC_HI[NUM_SPC] = { NUM_REVERBS - 1, 15, 15, 7, NUM_ECHOS - 1, 15, 15, 7 };
 static int spc_vel(int w) { return w == SPC_RVEL || w == SPC_EVEL; }
-static int page_has_osc(int pg) { return pg == PG_OSC || pg == PG_TUNE; }
+static int page_has_osc(int pg) { return pg == PG_OSC || pg == PG_TUNE || pg == PG_ECS; }
+/* how much goes to the REVERB (k 0) or the ECHO (1): the most any oscillator sends. Turning it moves all four together, the balance
+ * between them kept (REC's, or set by hand on EDIT's SENDS; from all dry, space_balance's: the bass left out). The balance is
+ * noted as the knob's first turned, so down to nothing and back up again is the same */
+static uint8_t *send_of(Patch *p, int k, int s) { return k ? &p->s[s].esend : &p->s[s].rsend; }
+static int send_amount(const Patch *p, int k) { int m = 0; for (int s = 0; s < NSRC; s++) { int v = k ? p->s[s].esend : p->s[s].rsend; if (v > m) m = v; } return m; }
+static void send_put(Patch *p, int k, const uint8_t *bal, int to)
+{
+    int top = 1; for (int s = 0; s < NSRC; s++) if (bal[s] > top) top = bal[s];
+    for (int s = 0; s < NSRC; s++) *send_of(p, k, s) = (uint8_t)((bal[s] * to + top / 2) / top);
+}
+static void send_turn(int k, int d)
+{
+    static struct { uint32_t seed; uint8_t bal[NSRC], was[NSRC], on; } M[2];
+    Patch *p = &set.cur; int same = M[k].on && M[k].seed == p->seed;
+    for (int s = 0; s < NSRC; s++) same &= *send_of(p, k, s) == M[k].was[s];
+    if (!same) {
+        M[k].on = 1; M[k].seed = p->seed;
+        if (send_amount(p, k)) for (int s = 0; s < NSRC; s++) M[k].bal[s] = *send_of(p, k, s);
+        else space_balance(p, k, M[k].bal);
+    }
+    const int to = clamp(send_amount(p, k) + d * 2, 0, 100);
+    send_put(p, k, M[k].bal, to);
+    for (int s = 0; s < NSRC; s++) M[k].was[s] = *send_of(p, k, s);
+    if (eng.pend_on) {                           /* (a patch waiting for its bar: its own balance, as much) */
+        uint8_t b[NSRC]; if (send_amount(&eng.pend, k)) for (int s = 0; s < NSRC; s++) b[s] = *send_of(&eng.pend, k, s); else space_balance(&eng.pend, k, b);
+        send_put(&eng.pend, k, b, to);
+    }
+}
 
 #define C_TXT RGB(232, 232, 232)
 #define C_SUB RGB(150, 150, 160)
@@ -673,6 +702,7 @@ static void knob_text(int pg, int k, char *s)
     case K_PROG: text_cat(s, PROG_NAME[v % NUM_PROGS]); break;
     case K_ARR: text_cat(s, !v && eng.arr_latch ? "LATCHED" : ARR_NAME[v % NUM_ARR]); break;   /* (LATCHED: from the keys, OCT+ + a white key) */
     case K_CLIP: text_cat(s, CLIP_NAME[clip_shown()]); break;
+    case K_SEND: { int a = send_amount(&set.cur, kn->off); if (a) int_text(a, s); else text_cat(s, "OFF"); break; }
     case K_CR: text_cat(s, CR_NAME[v % NUM_CR]); break;
     case K_PBARS: text_cat(s, v == 0 ? "1 BAR" : v == 1 ? "2 BARS" : "4 BARS"); break;
     case K_ULVL: int_text(v, s); break;
@@ -717,6 +747,7 @@ static float knob_frac(int pg, int k)
     switch (kn->kind) {
     case K_NONE: return 0.0f;
     case K_CLIP: return (float)clip_shown() / 15.0f;
+    case K_SEND: return (float)send_amount(&set.cur, kn->off) * 0.01f;
     case K_ZOOM: return zoomable() ? (float)set.zoom / (float)ZOOM_MAX : 0.0f;
     case K_REC: return (float)(v & 1);
     case K_ROUTE: return (float)(v >> 1 & 1);
@@ -1021,6 +1052,12 @@ static void knob_turn(int k, int d)
         return;
     }
     if (kn->kind == K_ARR && eng.arr_latch) { eng.arr_latch = 0; if (d < 0 && !set.cur.arr) { ui.last_knob = k; ui.knob_at = plat_ms(); return; } }   /* (its latch let go) */
+    if (kn->kind == K_SEND) {
+        send_turn(kn->off, d);
+        changed(); ui.last_knob = k; ui.knob_at = plat_ms(); ui.pop_until = 0;
+        if (ann_on()) { char s[24]; knob_text(ui.page, k, s); say_text(kn->name, s); }
+        return;
+    }
     if (kn->kind == K_SPC) {                     /* (v2.2: the REVERB's and the ECHO's, in the patch's spare bits) */
         int w = kn->off, x = clamp(spc_get(&set.cur, w) + d, spc_vel(w) ? -7 : 0, SPC_HI[w]);
         spc_set(&set.cur, w, x); if (eng.pend_on) spc_set(&eng.pend, w, x);
@@ -2138,7 +2175,7 @@ static void draw_panel_rows(int y0)
             "THE ONE FILTER FOR ALL FOUR", "EACH NOTE OPENS THE LOW PASS", "THE OUTPUT'S EFFECTS", "EACH EFFECT'S CHARACTER, PANNING", "THE FREQUENCY SHIFTER", "CABLES, LFOS, LANES: SELECT TOO", "THE LFOS' SHAPES AND RATES",
             "TANGLE: HOW HARD THE CABLES BITE", "WHERE IT GOES", "WHAT REC DEALS", "THE SCREEN", "THE NOTES, THE TEMPO",
             "THE CHORDS IT MOVES THROUGH", "SYNC, AND EXPECTATION REALITY HEARD", "HEARD ON ONE, OUT ON THREE", "THE RECORDING'S LEVEL", "",
-            "LOUD OR QUIET NOTES GO IN MORE", "HOW MUCH OF EACH GOES IN", "LOUD OR QUIET NOTES GO IN MORE", "HOW MUCH OF EACH GOES IN", "" };
+            "THE REVERB'S CHARACTER", "HOW MUCH; LOUD OR QUIET NOTES MORE", "THE ECHO'S CHARACTER", "HOW MUCH OF THIS ONE GOES IN", "" };
         _Static_assert(PG_CHORDS == 22 && PG_RV == 27 && PG_CLIPS == 31 && NPAGES == 32, "a hint for every page (v1.8: CHORDS had none, the rest a page late)");
         const char *h = pg == PG_BT ? bt_hint() : HINT[pg]; char ch[40];
         if (pg == PG_CLIPS) {                    /* (what's playing, and what comes after it) */
@@ -2316,7 +2353,7 @@ static int text_check(void)
                     __builtin_printf("OVERLAP %s K%d: the name \"%s\" (%d px; 58 fit)\n", PAGE_NAME[pg], k + 1, nm, w); n++; }
             }
             if (kn->kind == K_NONE || kn->kind >= K_BT || kn->kind == K_REC) continue;
-            int room = k < 3 && knob_of(pg, k + 1)->kind == K_NONE ? 112 : 56, worst = 0, slots = kn->where == 5 && kn->kind != K_SPC && kn->kind != K_CLIP ? NCAB + NLFO + 2 : 1;
+            int room = k < 3 && knob_of(pg, k + 1)->kind == K_NONE ? 112 : 56, worst = 0, slots = kn->where == 5 && kn->kind != K_SPC && kn->kind != K_CLIP && kn->kind != K_SEND ? NCAB + NLFO + 2 : 1;
             char wv[24] = "", fv[24] = "";
             int fworst = 0;
             for (int sl = 0; sl < slots; sl++) {
@@ -2444,6 +2481,8 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "ext0")) *got = set.cur.ext[0] & 1;
     else if (!strncmp(what, "spc", 3)) *got = spc_get(&set.cur, atoi(what + 3) % NUM_SPC);
     else if (!strcmp(what, "savedsends")) { int k = 0; for (int i = 0; i < set.nsaved; i++) for (int o = 0; o < NSRC; o++) k += set.saved[i].s[o].rsend + set.saved[i].s[o].esend; *got = k; }
+    else if (!strcmp(what, "ramount")) *got = send_amount(&set.cur, 0);
+    else if (!strcmp(what, "eamount")) *got = send_amount(&set.cur, 1);
     else if (!strncmp(what, "rsend", 5)) *got = set.cur.s[atoi(what + 5) & 3].rsend;
     else if (!strncmp(what, "esend", 5)) *got = set.cur.s[atoi(what + 5) & 3].esend;
     else if (!strcmp(what, "ext0all")) *got = set.cur.ext[0];

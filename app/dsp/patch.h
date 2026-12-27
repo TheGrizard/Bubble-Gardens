@@ -289,6 +289,7 @@ void patch_roll_env(Patch *p, uint32_t seed);               /* ENV held + REC: n
 void patch_roll_lfos(Patch *p, uint32_t seed);              /* LFO held + REC: new LFOs, the rest kept */
 void patch_roll_timbres(Patch *p, uint32_t seed);           /* EDIT held + REC: the oscillators kept, their sounds moved */
 void patch_type_changed(Patch *p, int src);                 /* EDIT's TYPE turned: its variant dealt to suit */
+void space_balance(const Patch *p, int echo, uint8_t *out);  /* a clean share of the REVERB or ECHO for each oscillator */
 void patch_name(uint32_t seed, char *out);                  /* two words: VELVET SPORE */
 int patch_ncables(const Patch *p);                          /* cables in use */
 void dst_text(int dst, char *out);
