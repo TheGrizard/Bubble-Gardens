@@ -343,3 +343,11 @@ effects) shared by all four oscillators: one voice.
   view: strips of 30 rows in the canvas's two halves, each drawn while the last is sent, up to 40 pictures a second (25);
   `line_soft`, `ring_soft` (8 strengths), VENN in fractions of a pixel. PG_CLIPS (31, first on SEQ): CLIP, ARRANGE, TAKE
   TURNS (the last two from CHORDS); ARRANGE kept through REC, a personality and the history (`patch_queue`), as LOW CUT.
+- v2.6 (the owner's: "algo and breaks knobs should be sticky"; "if I turn breaks up whilst playing it goes silent and I have
+  to stop and start"): ALGO and BREAKS kept with ARRANGE (`patch_queue`). The silences, found in the simulator: an ALGORITHM's
+  carriers left out by a clip, faded out by EVOLVE or hidden (`audible`, `levels_set`, `clip_apply` with `algo_root`), a long
+  note cut short by the other sequencer's on the same carrier; BREAKS' HALF / DOUBLE throwing a sequencer of bar-long steps off
+  its chord (left at its own speed now) and FREEZE on a rest (the last note); TAKE TURNS while the clip has one sequencer out.
+  Never one that lasted till a restart from BREAKS alone: ask if it still happens. The guard lets back at 72 % (60 before:
+  a patch at 65 % stayed EASED). `app/tools/fuzz` now fails on nothing left to hear, and runs in run_tests.sh. Without
+  ALGO, BREAKS or those clips the sound is bit for bit v2.5's.

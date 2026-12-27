@@ -42,6 +42,22 @@ static int root_note(const Patch *p) { return 48 + p->key % 12; }
 /* CLIPS: the playing clip's own patterns: its seed's salt, its busier or sparser */
 static uint32_t cl_salt; static int8_t cl_dens;
 #define MUTED(e, s) ((e)->mute[s] | (e)->cmute[s] | ((e)->eased >> (s) & 1u))   /* (yours, HOME's; the clip's; or the guard's) */
+/* (v2.6) an oscillator's LEVEL as it plays: with an ALGORITHM on whose carriers are all hidden, those heard at 60, so
+ * turning ALGO can't silence a patch (e->lvl, worked out each block) */
+static void levels_set(Engine *e)
+{
+    const Patch *p = e->p; const int al = p->algo < NUM_ALGOS ? p->algo : 0; int any = !al;
+    for (int s = 0; s < NSRC; s++) { e->lvl[s] = p->s[s].level; if (al && p->s[s].level && !algo_is_mod(al, s)) any = 1; }
+    if (!any) for (int s = 0; s < NSRC; s++) if (!algo_is_mod(al, s)) e->lvl[s] = 60;
+}
+/* whether it can be heard now: a LEVEL, no ALGORITHM's modulator, not muted, not faded out by EVOLVE */
+static int audible(const Engine *e, int s)
+{
+    const int al = e->p->algo < NUM_ALGOS ? e->p->algo : 0;
+    return e->lvl[s] && !algo_is_mod(al, s) && !MUTED(e, s) && e->S[s].ev_t >= 0.2f;
+}
+int engine_audible(const Engine *e) { int n = 0; for (int s = 0; s < NSRC; s++) n += audible(e, s); return n; }   /* (the tests': 0, nothing
+                                                  * can be heard whatever's played) */
 #define EPSEED(p) ((p)->pseed ^ cl_salt)
 static uint32_t sig_of(const Patch *p, int q)
 {
@@ -115,8 +131,9 @@ void engine_init(Engine *e, Patch *p)
         S->mute_g = 1; S->ks_len = 100; S->ks_gl = 1; S->l_lvl = 1;
         S->dp.len = 2.5f + 1.3f * (float)s; S->dt.len = 4.0f + 2.1f * (float)s;
         S->dl.len = 7.0f + 2.3f * (float)s; S->dn.len = 5.0f + 1.9f * (float)s;   /* (each its own pace: they never move together) */
-        S->ev_g = S->ev_t = 1.0f;
+        S->ev_g = S->ev_t = 1.0f; S->dcap = s ? 0.95f : 0.5f;
     }
+    levels_set(e);
     for (int q = 0; q < NSEQ; q++) pattern_make(e, q);
     e->bpm = (float)(p->tempo + 40); e->rate = e->bpm * ((float)TPB / 60.0f) / SR;
     e->gov = 1.0f; e->lev_g = e->lev_gc = 1.0f; e->duck_g = 1.0f; e->midi_ch = 0; e->cur_q = 255;
@@ -203,7 +220,7 @@ static void voice_note(Engine *e, int q, uint32_t t, float sub, int deg, int vel
 {
     const Patch *p = e->p; const SeqP *sp = &p->q[q]; SeqS *Q = &e->Q[q];
     e->cur_q = (uint8_t)q;                       /* (its events marked as this sequencer's) */
-    int a = sp->to[0] % NSRC, b = sp->to[1] % NSRC, bh = p->s[b].level == 0, ah = p->s[a].level == 0;
+    int a = sp->to[0] % NSRC, b = sp->to[1] % NSRC, bh = e->lvl[b] == 0, ah = e->lvl[a] == 0;
     int to_a = 1, to_b = 1, deg_b = deg; uint32_t tb = t;
     switch (sp->voicing) {
     case VO_HOCKET: to_a = !(Q->count & 1u); to_b = !to_a; break;
@@ -223,19 +240,19 @@ static void voice_note(Engine *e, int q, uint32_t t, float sub, int deg, int vel
     }
     if (sp->voicing == VO_RANDOM) {             /* RANDOM: the note to one of the four, any that's heard, a new one each time */
         int cand[NSRC], nc = 0;
-        for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0 && !MUTED(e, s) && !algo_is_mod(al, s)) cand[nc++] = s;
+        for (int s = 0; s < NSRC; s++) if (e->lvl[s] > 0 && !MUTED(e, s) && !algo_is_mod(al, s)) cand[nc++] = s;
         if (nc) { a = cand[rng_int(&e->rng, nc)]; to_a = 1; to_b = 0; }
     }
     if (sp->voicing == VO_CYCLE) {              /* CYCLE: each note to the next heard oscillator, A B C D in turn */
         int cand[NSRC], nc = 0;
-        for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0 && !MUTED(e, s) && !algo_is_mod(al, s)) cand[nc++] = s;
+        for (int s = 0; s < NSRC; s++) if (e->lvl[s] > 0 && !MUTED(e, s) && !algo_is_mod(al, s)) cand[nc++] = s;
         if (nc) { a = cand[Q->cyc++ % nc]; to_a = 1; to_b = 0; }
     }
     int n0 = e->nq;
     if (sp->voicing == VO_WSEQ) {               /* WAVE SEQ: the note to every heard oscillator; a spotlight then steps through
                                                   * them within it (control_src) */
         int any = 0;
-        for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0 && !MUTED(e, s) && !algo_is_mod(al, s)) { push_ev(e, t, sub, s, deg, vel, gate, flags); any = 1; }
+        for (int s = 0; s < NSRC; s++) if (e->lvl[s] > 0 && !MUTED(e, s) && !algo_is_mod(al, s)) { push_ev(e, t, sub, s, deg, vel, gate, flags); any = 1; }
         if (any) to_a = to_b = 0;
     }
     if (to_a) push_ev(e, t, sub, a, deg, vel, gate, flags);
@@ -266,7 +283,9 @@ static uint32_t step_tps(const Engine *e, int q)
         at = clampi(at + (int)fm_floorf(e->l_rate[q] + 0.5f), 0, NUM_RATES - 1);
         tps = RATE_TICKS[RATE_ORD[at]];
     }
-    if (e->pu_eff == PU_HALF) tps *= 2u; else if (e->pu_eff == PU_DOUBLE) tps = tps / 2u < 6u ? 6u : tps / 2u;
+    if (e->pu_eff != e->pu && tps >= (uint32_t)BAR) { }   /* (v2.6: BREAKS leave a sequencer of chords or drones, a bar a step or more, at its own
+                                                  * speed: thrown off it for a beat, it missed its chord and was silent for bars) */
+    else if (e->pu_eff == PU_HALF) tps *= 2u; else if (e->pu_eff == PU_DOUBLE) tps = tps / 2u < 6u ? 6u : tps / 2u;
     if (e->clip_rate < 0) tps *= 2u; else if (e->clip_rate > 0) tps = tps / 2u < 6u ? 6u : tps / 2u;   /* (a clip's HALF, its FILL) */
     return tps;
 }
@@ -290,8 +309,9 @@ static int bass_seq(const Patch *p)
 }
 /* whether a sequencer rests at a tick: ARRANGE's sections, or TAKE TURNS (each its own window, the first sequencer first;
  * not while a section has one of them out: the other plays on alone). A rest only skips the notes: the pattern runs on */
-static int seq_rests(const Patch *p, int q, uint32_t t)
+static int seq_rests(const Engine *e, int q, uint32_t t)
 {
+    const Patch *p = e->p;
     int out[NSEQ] = { 0, 0 };
     if (p->arr && p->arr < NUM_ARR && !(p->ext[0] & EXT_CLIPS)) {
         int part = arr_part(p, t, 0), bq = bass_seq(p);
@@ -299,7 +319,8 @@ static int seq_rests(const Patch *p, int q, uint32_t t)
         else if (part == 6) out[bq] = 1;
     }
     if (out[0] || out[1]) return out[q];
-    if (p->cr && p->cr < NUM_CR) {
+    if (p->cr && p->cr < NUM_CR && !e->clip_alone) {   /* (v2.6: nor while the clip leaves only one of them heard: it had half its
+                                                  * bars silent) */
         uint32_t span = (uint32_t)(2 * TPB) << (p->cr - 1);
         return (int)((t / span) & 1u) != q;
     }
@@ -339,24 +360,33 @@ static uint32_t clip_len(const Patch *p, int k)   /* (ticks: ARRANGE's 16, 32, 6
 static int clip_var_of(const Patch *p, int k) { return (p->ext[1 + (k & 15) / 2] >> ((k & 1) * 4)) & 15; }   /* (its re-rolls) */
 static void clip_apply(Engine *e, int k)
 {
-    const Patch *p = e->p; k = (k % NCLIP + NCLIP) % NCLIP;
+    const Patch *p = e->p; k = (k % NCLIP + NCLIP) % NCLIP; const int al = p->algo < NUM_ALGOS ? p->algo : 0;
+    levels_set(e); e->clip_algo = p->algo;
     e->clip = k; e->clip_var = (uint8_t)clip_var_of(p, k);
     {   uint32_t sl = (uint32_t)CLIP[k].salt + 16u * e->clip_var;   /* (re-rolled: a seed of its own again) */
         cl_salt = sl ? sl * 0x9E3779B1u : 0u; }
     cl_dens = CLIP[k].dens; e->clip_act = (float)CLIP[k].act * 0.01f; e->clip_root = CLIP[k].root; e->clip_rate = CLIP[k].rate;
     int bq = bass_seq(p), low = 0, lead = 0, bed = 0, heard = 0;
-    for (int i = 0; i < 2; i++) { low |= 1 << (p->q[bq].to[i] % NSRC); lead |= 1 << (p->q[!bq].to[i] % NSRC); }
-    for (int s = 0; s < NSRC; s++) { if (p->s[s].sflags & SX_HOLD) bed |= 1 << s; if (p->s[s].level) heard |= 1 << s; }
+    for (int i = 0; i < 2; i++) { low |= 1 << algo_root(al, p->q[bq].to[i] % NSRC); lead |= 1 << algo_root(al, p->q[!bq].to[i] % NSRC); }   /* (v2.6:
+                                                  * an ALGORITHM's note goes to its carrier: that's what plays) */
+    for (int s = 0; s < NSRC; s++) { if (algo_is_mod(al, s)) continue; if (p->s[s].sflags & SX_HOLD) bed |= 1 << s; if (e->lvl[s]) heard |= 1 << s; }
     int m = 15;
     switch (CLIP[k].mask) {
     case CM_GROOVE: m = low | bed; break;
     case CM_SOLO: m = lead | bed; break;
     case CM_BREAK: m = (15 & ~low) | bed; break;
-    case CM_OUTRO: m = (1 << (p->q[!bq].to[0] % NSRC)) | bed; break;
+    case CM_OUTRO: m = (1 << algo_root(al, p->q[!bq].to[0] % NSRC)) | bed; break;
     default: break;
     }
     if (!(m & heard & ~bed)) m = 15;             /* (never only the bed, or nothing) */
-    for (int s = 0; s < NSRC; s++) e->cmute[s] = (uint8_t)!(m >> s & 1);
+    for (int s = 0; s < NSRC; s++) e->cmute[s] = (uint8_t)!(m >> algo_root(al, s) & 1);   /* (its modulators with it) */
+    int qh = 0;                                  /* (the sequencers with something heard in it) */
+    for (int q = 0; q < NSEQ; q++) {
+        const int vo = p->q[q].voicing;
+        if (vo == VO_RANDOM || vo == VO_CYCLE || vo == VO_WSEQ) qh |= 1 << q;   /* (these play whichever's heard) */
+        for (int i = 0; i < 2; i++) if ((m & heard) >> algo_root(al, p->q[q].to[i] % NSRC) & 1) qh |= 1 << q;
+    }
+    e->clip_alone = (uint8_t)(qh == 1 || qh == 2);
 }
 void engine_clip(Engine *e, int k) { if (k >= 0 && k < NCLIP) e->clip_next = k; }
 void engine_clip_arrange(Engine *e, int k, int on) { engine_clip(e, k); e->arr_latch = (uint8_t)(on != 0); }
@@ -375,6 +405,7 @@ static void clip_step(Engine *e)
         clip_apply(e, clip_arr_on(e) ? CLIP_ORD[0] : 1);
         return;
     }
+    if (p->algo != e->clip_algo) clip_apply(e, e->clip);   /* (ALGO turned: which ones play worked out again) */
     if (clip_var_of(p, e->clip) != e->clip_var) clip_apply(e, e->clip);   /* (the playing one re-rolled: its new patterns at once) */
     if (e->tick - e->clip_t0 < clip_len(p, e->clip)) return;
     e->clip_t0 += clip_len(p, e->clip);
@@ -388,8 +419,9 @@ static void clip_step(Engine *e)
 
 static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
 {
-    if (seq_rests(e->p, q, t)) return;
-    Patch *p = e->p; SeqS *Q = &e->Q[q]; const SeqP *sp = &p->q[q];
+    Patch *p = e->p; SeqS *Q = &e->Q[q]; Q->last_t = t;
+    if (seq_rests(e, q, t)) return;
+    const SeqP *sp = &p->q[q];
     int len = Q->pat.len ? Q->pat.len : 16;
     float tps = (float)tps_i;                    /* (the step as it plays: its rolls and gates fit it) */
     int pu = e->pu_eff;
@@ -415,7 +447,9 @@ static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
     if (plays && st->prob < 100 && E >= 0.25f && !rng_chance(&e->rng, (float)st->prob * 0.01f)) plays = 0;
     int stut = pu == PU_STUTTER || pu == PU_RATCHET;
     if (!plays && !stut) return;
-    int deg = plays ? st->deg : Q->last_deg, vel = plays ? st->vel : 70, gate = st->gate ? st->gate : 4, rat = st->rat ? st->rat : 1, flags = st->flags & (SF_SLIDE | SF_ACCENT);
+    if (plays && pu != PU_FREEZE) Q->last_i = i;
+    int deg = plays ? st->deg : Q->last_deg, vel = plays ? st->vel : 70, gate = st->gate ? st->gate : 4, rat = st->rat ? st->rat : 1, flags = st->flags & (pu == PU_FREEZE ? SF_ACCENT : SF_SLIDE | SF_ACCENT);   /* (FREEZE: struck
+                                                  * each time, never sliding on from itself till it's died away) */
     /* CHAOS: rolls, skips, octave throws, a step played again, a note from anywhere in the scale */
     int sn = SCALES[p->scale % NUM_SCALES].n;
     if (C > 0.0f) {
@@ -486,7 +520,7 @@ static void patch_switch(Engine *e, uint32_t at)
         e->pend.mood = p->mood; e->pend.activity = p->activity; e->pend.evolve = p->evolve; e->pend.drift = p->drift;
         e->pend.link = p->link; e->pend.tangle = p->tangle; e->pend.flow = p->flow; e->pend.chaos = p->chaos;
     }
-    *p = e->pend;
+    *p = e->pend; levels_set(e);
     for (int q = 0; q < NSEQ; q++) {
         pattern_make(e, q);
         uint32_t tps = RATE_TICKS[e->Q[q].pat.rate % NUM_RATES];
@@ -511,13 +545,13 @@ static void guard_step(Engine *e, float dt)
         else {
             int best = -1, on = 0; float lv = 1e9f;
             for (int s = 0; s < NSRC; s++) {
-                if (!e->p->s[s].level || MUTED(e, s)) continue;
+                if (!e->lvl[s] || MUTED(e, s)) continue;
                 float w = (float)e->p->s[s].level - (e->p->s[s].sflags & SX_HOLD ? 200.0f : 0.0f);
-                on++; if (w < lv) { lv = w; best = s; }
+                on += audible(e, s); if (w < lv) { lv = w; best = s; }
             }
-            if (on > 1) e->eased |= (uint8_t)(1u << best); else e->eased_fx = 1;   /* (never the last one) */
+            if (best >= 0 && on - audible(e, best) > 0) e->eased |= (uint8_t)(1u << best); else e->eased_fx = 1;   /* (never the last one heard) */
         }
-    } else if (now < 0.60f && (e->eased || e->eased_fx)) {
+    } else if (now < 0.72f && (e->eased || e->eased_fx)) {
         if ((e->g_hold -= dt) <= 0.0f) { e->eased = e->eased_fx = 0; e->g_wait = 0.4f; }
     }
 }
@@ -561,7 +595,14 @@ void engine_block_begin(Engine *e, int nsub)
         else if (e->keys_down > 0 && --e->keys_down == 0)
             for (int v = 0; v < NSRC; v++) { Voice *V = &e->V[v]; V->off_tick = e->tick; V->off_on = 1; if (V->stage && V->stage < 3 && vca_of(e, v) != V_DRONE) V->stage = 3; }
     }
+    levels_set(e);
     clip_step(e);                                /* CLIPS: the one playing, its patterns below */
+    {   /* (v2.6) DRIFT's first heard, the one never fading below half: one that can be heard, no ALGORITHM's modulator, not one the
+         * clip leaves out; and EVOLVE's faded ones back in, quickly, if a clip or ALGO changing left nothing else to hear */
+        int f = -1; for (int s = NSRC - 1; s >= 0; s--) if (audible(e, s)) f = s;
+        if (f < 0) for (int s = 0; s < NSRC; s++) if (e->S[s].ev_t < 0.2f && !MUTED(e, s)) { e->S[s].ev_t = 1.0f; e->S[s].ev_q = 1; }
+        e->first = f < 0 ? 0 : f;
+    }
     /* a pattern's settings changed (a knob, REC, a saved patch): written anew; a new rate stepping on from the grid */
     for (int q = 0; q < NSEQ; q++) {
         SeqS *Q = &e->Q[q];
@@ -600,8 +641,15 @@ void engine_block_begin(Engine *e, int nsub)
         if (!p->brk || !e->playing) e->pu_auto = 0;
         e->pu_eff = e->pu ? e->pu : e->pu_auto;
     }
-    if (e->pu_eff != PU_FREEZE) for (int q = 0; q < NSEQ; q++) e->frozen_pos[q] = e->Q[q].pos > 0 ? e->Q[q].pos - 1 : 0;   /* (FREEZE: the step
-                                                  * playing as it was pressed, again and again) */
+    if (e->pu_eff != PU_FREEZE) {                /* (FREEZE: the step playing as it was pressed, again and again; v2.6: where
+                                                  * neither sequencer's is a note, the last note each played, never a silence) */
+        int any = 0;
+        for (int q = 0; q < NSEQ; q++) {
+            const SeqS *Q = &e->Q[q]; const int len = Q->pat.len ? Q->pat.len : 16, i = Q->pos > 0 ? (Q->pos - 1) % len : 0;
+            e->frozen_pos[q] = i; any |= Q->pat.s[i].lvl && Q->pat.s[i].lvl >= Q->thr;
+        }
+        if (!any) for (int q = 0; q < NSEQ; q++) e->frozen_pos[q] = e->Q[q].last_i;
+    }
     if (e->playing) {
         /* the bars: the key's root out on the first channel, each bar (Expectation Reality's FOLLOW) */
         while (e->last_bar * BAR + BAR <= end) { e->last_bar++; midi_note(e, 0, 36 + p->key, 90, (int)((float)TPB / (e->rate * (float)BLKN))); }
@@ -618,7 +666,11 @@ void engine_block_begin(Engine *e, int nsub)
             uint32_t tps = step_tps(e, q);
             if (tps != Q->eff_tps) {             /* (a new speed, and back: the next step onto its grid, so the sequencer comes
                                                   * back in time with the bar, and Expectation Reality, not a fraction off) */
-                Q->next_tick = (Q->next_tick + tps - 1u) / tps * tps; Q->eff_tps = tps;
+                uint32_t nt = Q->next_tick;      /* (v2.6: HALF, DOUBLE or a clip's speed come and gone: the first step of the new
+                                                  * speed after the last played, never waiting out a slow one's: a bar's steps at
+                                                  * HALF could leave a sequencer silent for bars) */
+                if (e->pu_eff != e->pu_was || e->clip_rate != e->rate_was) { nt = Q->count ? Q->last_t + 1u : nt; if ((int32_t)(nt - e->tick) < 0) nt = e->tick; }
+                Q->next_tick = (nt + tps - 1u) / tps * tps; Q->eff_tps = tps;
             }
             int guard = 0;
             while ((int32_t)(Q->next_tick - (uint32_t)LOOK - end) <= 0 && guard++ < 16) {
@@ -628,6 +680,7 @@ void engine_block_begin(Engine *e, int nsub)
                 if (Q->pos < 0) Q->pos += Q->pat.len * 64;
             }
         }
+        e->pu_was = e->pu_eff; e->rate_was = e->clip_rate;
         if (e->midi && e->midi_clock) {          /* MIDI clock out: 24 a beat */
             int guard = 0;
             while ((int32_t)(e->clk_tick - end) <= 0 && guard++ < 32) { e->midi(0x0Fu | 0xF8u << 8); e->clk_tick += 4u; }
@@ -784,7 +837,10 @@ static void start_note(Engine *e, const Ev *v)
         }
     }
     if (fol) { S->own_on = 1; S->own_off = v->tick + v->gate; if (!tie) S->own_att = 1; e->events[s]++; return; }
-    V->off_tick = v->tick + v->gate; V->off_on = 1;
+    {   uint32_t off = v->tick + v->gate;        /* (v2.6: an ALGORITHM's carrier with both sequencers on it, a long note and a short one: held till the
+                                                  * longer ends, not cut off by the short one's gate with bars of nothing after) */
+        if (al && V->off_on && (int32_t)(V->off_tick - off) > 0) off = V->off_tick;
+        V->off_tick = off; V->off_on = 1; }
     S->own_on = 1; S->own_off = V->off_tick; if (!tie) S->own_att = 1;
     UiNote u = { (uint8_t)s, (uint8_t)clampi((int)S->note_t, 0, 127), v->vel };
     e->uiq[e->uiq_head % UI_Q] = u; e->uiq_head++;
@@ -898,8 +954,6 @@ static void mod_to(Engine *e, int to, float v, float d, int stepped, float hz)
  * swells) */
 static inline float att_oct(int a) { return a <= 70 ? (float)a * 0.1f : 7.0f + (float)(a - 70) * (4.7f / 30.0f); }
 
-static int first_heard(const Patch *p) { for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0) return s; return 0; }
-
 static void control_mods(Engine *e, float beat, float dts)
 {
     const Patch *p = e->p;
@@ -934,14 +988,14 @@ static void control_mods(Engine *e, float beat, float dts)
      * never the pitch) */
     const float Dh = clamp01((D - 0.5f) * 2.0f), ddt = dts * (1.0f + 4.0f * Dh);
     {
-        int heard = 0; for (int s = 0; s < NSRC; s++) heard += p->s[s].level > 0;
         for (int s = 0; s < NSRC; s++) {
             Src *S = &e->S[s];
             float wl = drift_step(&S->dl, &e->rng, ddt), wn = drift_step(&S->dn, &e->rng, ddt), wt = drift_step(&S->dt, &e->rng, ddt);
+            S->dcap += ((s == e->first ? 0.5f : 0.95f) - S->dcap) * 0.02f;
             if (D > 0.0f) {
                 /* (a fade: from as set down to nearly out, the more DRIFT the deeper; the first heard one never below
                  * half, so it never all fades away) */
-                float out = clamp01(0.55f + 0.9f * wl) * D * (s == first_heard(p) && heard > 0 ? 0.5f : 0.95f);
+                float out = clamp01(0.55f + 0.9f * wl) * D * S->dcap;
                 S->l_lvl *= 1.0f - out;
                 S->l_pan += wn * (D * 0.4f + Dh * 0.4f);
                 S->l_shp += wt * (D * 0.3f + Dh * 0.6f);
@@ -950,7 +1004,7 @@ static void control_mods(Engine *e, float beat, float dts)
             float w = drift_step(&S->dp, &e->rng, dts);
             if (C > 0.0f) S->l_semi += w * C * (0.06f + 0.55f * C * C);
             /* EVOLVE's sections: each level glided to its section's over ~2 s */
-            S->ev_g += (S->ev_t - S->ev_g) * (dts * 0.6f);
+            S->ev_g += (S->ev_t - S->ev_g) * (dts * (S->ev_q ? 6.0f : 0.6f)); if (S->ev_g > 0.95f) S->ev_q = 0;
             S->l_lvl *= S->ev_g;
         }
         float bf = drift_step(&e->df, &e->rng, ddt);
@@ -968,12 +1022,12 @@ static void control_mods(Engine *e, float beat, float dts)
             e->ev_sec = sec;
             if (E <= 0.0f) for (int s = 0; s < NSRC; s++) e->S[s].ev_t = 1.0f;
             else if (rng_chance(&e->rng, 0.15f + 0.6f * E)) {
-                int cand[NSRC], nc = 0, outn = 0, heard = 0;
-                for (int s = 0; s < NSRC; s++) if (p->s[s].level > 0) { cand[nc++] = s; heard++; if (e->S[s].ev_t < 0.2f) outn++; }
+                int cand[NSRC], nc = 0, heard = 0;
+                for (int s = 0; s < NSRC; s++) if (e->lvl[s] > 0 && !algo_is_mod(p->algo, s)) { cand[nc++] = s; heard += audible(e, s); }   /* (v2.6: only what's heard) */
                 if (nc) {
-                    Src *S = &e->S[cand[rng_int(&e->rng, nc)]];
+                    const int s = cand[rng_int(&e->rng, nc)]; Src *S = &e->S[s];
                     if (S->ev_t < 0.2f) S->ev_t = 1.0f;                                   /* (out: back in) */
-                    else if (outn < heard - 1 && rng_chance(&e->rng, 0.3f + 0.4f * E)) S->ev_t = 0.0f;   /* (out, never the last) */
+                    else if (heard - audible(e, s) > 0 && rng_chance(&e->rng, 0.3f + 0.4f * E)) S->ev_t = 0.0f;   /* (out, never the last) */
                     else S->ev_t = 0.35f + 0.65f * rng_f(&e->rng);                         /* (a new level) */
                 }
             }
@@ -1047,7 +1101,7 @@ static void control_src(Engine *e, int s)
          * the level) */
         S->eb_nk = 1.2f / (fm_fabsf(soft_clip((0.6f + S->eb_o) * S->eb_g) - S->eb_so) + fm_fabsf(soft_clip((S->eb_o - 0.6f) * S->eb_g) - S->eb_so));
     }
-    float lvl = (float)sp->level * 0.01f; lvl *= lvl;
+    float lvl = (float)e->lvl[s] * 0.01f; lvl *= lvl;
     float g = lvl * TGAIN[sp->type % NUM_TYPES] * S->l_lvl * S->l_amp * S->mute_g;
     if (sp->type == T_SCANNED) {                 /* SCANNED: the masses moved a step (springs to their neighbours, pulled
                                                   * back to a sine, damped), what the cables pushed in added where the
@@ -1095,7 +1149,7 @@ static void control_src(Engine *e, int s)
         float wt = 1.0f; int q = S->ws_q;
         if (q < NSEQ && p->q[q].voicing == VO_WSEQ) {
             int ord[NSRC], n = 0, me = 0;
-            for (int o = 0; o < NSRC; o++) if (e->S[o].ws_q == q && p->s[o].level > 0 && !MUTED(e, o)) { if (o == s) me = n; ord[n++] = o; }
+            for (int o = 0; o < NSRC; o++) if (e->S[o].ws_q == q && e->lvl[o] > 0 && !MUTED(e, o) && !algo_is_mod(p->algo, o)) { if (o == s) me = n; ord[n++] = o; }
             uint32_t st = RATE_TICKS[e->Q[q].pat.rate % NUM_RATES] / 2u; if (st > 24u) st = 24u; if (st < 6u) st = 6u;
             if (n > 1) wt = (int)(((e->tk_now - S->ws_t0) / st) % (uint32_t)n) == me ? 1.0f : 0.0f;
             (void)ord;
@@ -1157,8 +1211,8 @@ static void control_voice(Engine *e)
     for (int v = 0; v < e->nv; v++) {            /* each voice's cutoff following its own oscillators' notes */
         Voice *V = &e->V[v];
         float key = 0; int nk = 0;               /* (its heard oscillators' pitch, for the cutoff to follow) */
-        for (int s = 0; s < NSRC; s++) if (p->s[s].level && e->grp[s] == v) { key += e->S[s].note; nk++; }
-        if (!nk) for (int s = 0; s < NSRC; s++) if (p->s[s].level) { key += e->S[s].note; nk++; }
+        for (int s = 0; s < NSRC; s++) if (e->lvl[s] && e->grp[s] == v) { key += e->S[s].note; nk++; }
+        if (!nk) for (int s = 0; s < NSRC; s++) if (e->lvl[s]) { key += e->S[s].note; nk++; }
         key = nk ? key / (float)nk : 60.0f;
         float fc = 60.0f * fm_exp2f(lp * 8.0f + (key - 60.0f) * kt * (1.0f / 12.0f) + (m - 0.5f) * 2.5f + e->l_lp + e->rnd_lp + e->pu_lp);
         float fo = clampf(2.0f * PI_F * fc / SR, 0.002f, 0.85f);
@@ -1763,7 +1817,7 @@ void engine_block_patch(Engine *e)
         {   float r1[NSRC] = { 0, 0, 0, 0 }, e1[NSRC] = { 0, 0, 0, 0 }, wt[NSRC] = { 0, 0, 0, 0 };
             const float rv = (float)spc_get(p, SPC_RVEL) * (3.0f / 7.0f), ev = (float)spc_get(p, SPC_EVEL) * (3.0f / 7.0f);
             for (int s = 0; s < NSRC; s++) {
-                Src *S = &e->S[s]; const float hv = S->vn > 0.0f ? S->vn - 0.62f : 0.0f, w = (float)p->s[s].level + 0.01f; const int g = e->grp[s];
+                Src *S = &e->S[s]; const float hv = S->vn > 0.0f ? S->vn - 0.62f : 0.0f, w = (float)e->lvl[s] + 0.01f; const int g = e->grp[s];
                 float a = clamp01(((float)p->s[s].rsend * 0.01f + S->l_rvs) * clampf(1.0f + rv * hv, 0.0f, 2.0f)), b = clamp01(((float)p->s[s].esend * 0.01f + S->l_ecs) * clampf(1.0f + ev * hv, 0.0f, 2.0f));
                 wt[g] += w;
                 S->rs += (a * a * 1.4f - S->rs) * 0.12f; S->es += (b * b * 1.4f - S->es) * 0.12f;
@@ -1789,7 +1843,7 @@ void engine_block_patch(Engine *e)
             Src *S = &e->S[s];
             S->gl += S->gl_d * (float)BLK; S->gr += S->gr_d * (float)BLK; vs->gl[s] = S->gl; vs->gr[s] = S->gr; vs->grp[s] = (uint8_t)e->grp[s];
             if (own_gate) own_life(S, vs->own[s], own_hold && S->own_on, own_k); else for (int q = 0; q < BLK / 8; q++) vs->own[s][q] = S->own;
-            if (p->s[s].level && !(al && algo_is_mod(al, s))) vs->heard |= (uint8_t)(1u << s);   /* (EACH: the ones heard, each through its own voice) */
+            if (e->lvl[s] && !(al && algo_is_mod(al, s))) vs->heard |= (uint8_t)(1u << s);   /* (EACH: the ones heard, each through its own voice) */
             if (p->s[s].type != T_FREEZE) vs->fz |= (uint8_t)(1u << s);
         }
         for (int i = 0; i < nc; i++) if (O.c[i].kind == CK_CUT && O.c[i].to == 1) vs->cut = 1;

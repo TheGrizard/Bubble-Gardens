@@ -836,7 +836,8 @@ static void patch_queue(const Patch *np_in, int kind, int slot)
                                                   * REC, a load or the history, the owner's: the kick's room kept) */
     {   const Patch *was = eng.pend_on ? &eng.pend : &set.cur;   /* (v2.5, the owner's: ARRANGE sticks through a REC, a personality, the
                                                   * history; a saved patch brings the one it was saved with. Before v2.1 REC dealt it: not kept from those) */
-        if (kind != PEND_SLOT && (keep.ext[0] & EXT_CLIPS)) keep.arr = was->ext[0] & EXT_CLIPS ? was->arr : 0; }
+        if (kind != PEND_SLOT && (keep.ext[0] & EXT_CLIPS)) keep.arr = was->ext[0] & EXT_CLIPS ? was->arr : 0;
+        if (kind != PEND_SLOT) { keep.algo = was->algo; keep.brk = was->brk; } }   /* (v2.6, the owner's: ALGO and BREAKS stick too, as the knobs show) */
     const Patch *np = &keep;
     if (set.playing) {
         eng.pend_on = 0; __asm__ volatile("" ::: "memory");
@@ -2428,6 +2429,8 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "hist")) *got = hist_n;
     else if (!strcmp(what, "pend")) *got = eng.pend_on;
     else if (!strcmp(what, "heard")) *got = (int)eng.er_notes;
+    else if (!strcmp(what, "audible")) *got = engine_audible(&eng);
+    else if (!strcmp(what, "puauto")) *got = eng.pu_auto != 0;
     else if (!strcmp(what, "kicks")) *got = (int)eng.er_kick;
     else if (!strcmp(what, "keysdown")) *got = eng.keys_down;
     else if (!strcmp(what, "clip")) *got = eng.clip + 1;

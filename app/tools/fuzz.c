@@ -74,7 +74,7 @@ int main(int argc, char **argv)
         scramble(&pt, how);
         if (!patch_ok(&pt)) { fprintf(stderr, "round %d: the scrambled patch fails patch_ok (the fuzzer's ranges, or the check)\n", r); bad++; continue; }
         engine_init(&eng, &pt); eng.playing = 1; eng.sync_req = 1; eng.midi = 0;
-        long blocks = (long)(secs * 44100.0 / BLKN); double pk = 0; long quiet = 0; int nan = 0;
+        long blocks = (long)(secs * 44100.0 / BLKN); double pk = 0; long quiet = 0, none = 0; int nan = 0;
         for (long b = 0; b < blocks; b++) {
             if (ri(40) == 0) eng.pu = ri(3) ? 0 : ri(NUM_PU);              /* (black keys mashed) */
             if (ri(60) == 0) engine_key(&eng, ri(2), ri(30) - 10, 1 + ri(127));   /* (keys) */
@@ -97,6 +97,9 @@ int main(int argc, char **argv)
             if (only == r && bm > 0.95f) fprintf(stderr, "  t %.3f peak %.2f lev %.3f gc %.3f cm_mk %.2f cmp_g %.2f comp %d mode %d dr_mk %.2f pu %d keys %d play %d vca %d reso %d lp %d tangle %d\n", (double)b * BLKN / 44100.0, (double)bm, (double)eng.lev_g, (double)eng.lev_gc, (double)eng.cm_mk, (double)eng.cmp_g, eng.p->comp, eng.p->cmptype, (double)eng.dr_mk, eng.pu_eff, eng.keys_down, eng.playing, eng.p->vca, eng.p->reso, eng.p->lp, eng.p->tangle);
             if ((double)bm > pk) pk = (double)bm;
             quiet = bm < 1e-5f ? quiet + 1 : 0;
+            {   int lv = 0; for (int s = 0; s < NSRC; s++) lv |= pt.s[s].level; none = lv && !engine_audible(&eng) ? none + 1 : 0; }   /* (v2.6: an ALGORITHM, a
+                                                  * clip and EVOLVE between them once left nothing to hear) */
+            if (none == 172) { fprintf(stderr, "round %d (pers %d, how %d): nothing left to hear for a second (algo %d, clip %d)\n", r, pers, how, pt.algo, eng.clip); bad++; }
             if (nan) break;
             for (int s = 0; s < NSRC; s++) if (!(eng.S[s].l_shp == eng.S[s].l_shp)) nan = 2;
         }

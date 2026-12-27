@@ -66,7 +66,9 @@ typedef struct {
     float sync_lfo;                      /* an LFO into its SYNC: its last value (a rising edge strikes it again) */
     Drift dp, dt;                        /* its pitch's wandering (CHAOS), its timbre's (DRIFT) */
     Drift dl, dn;                        /* DRIFT, the mixer: its level fading in and out, its place in the stereo */
-    float ev_g, ev_t;                    /* EVOLVE: its level in this section (0 out .. 1 as set), and where it's going */
+    float ev_g, ev_t; int ev_q;          /* EVOLVE: its level in this section (0 out .. 1 as set), and where it's going (ev_q:
+                                          * quickly) */
+    float dcap;                          /* DRIFT: how far it may fade (the first heard half, the others nearly out), glided */
 } Src;
 
 typedef struct {
@@ -76,6 +78,7 @@ typedef struct {
     uint32_t count;                      /* steps dealt since the start (HOCKET's turn) */
     int8_t shift;                        /* EVOLVE past 60: the pair wandering a degree or two (not kept) */
     float lane, lane_t;                  /* the lane: now (smoothed), the step's */
+    uint32_t last_t; int last_i;         /* (the last step dealt: when; the last that played a note: where) */
     int last_deg; uint8_t thr;           /* the last note's degree; ACTIVITY's threshold */
     uint8_t poke;                        /* Expectation Reality's snare: the next note rolled */
     uint8_t cyc;                         /* CYCLE's turn */
@@ -206,7 +209,7 @@ struct Engine {
      * seed of its own, busier or sparser, now and then a fourth up, twice or half as fast) and which oscillators play;
      * a clip picked starts when the playing one ends; ARRANGE (a v2.1 patch's) plays through them by itself */
     int clip, clip_next, clip_ord; uint32_t clip_t0, clip_seed; uint8_t cmute[NSRC];
-    int8_t clip_root, clip_rate; float clip_act;
+    int8_t clip_root, clip_rate, rate_was; float clip_act; uint8_t clip_algo, clip_alone, lvl[NSRC]; int pu_was, first;   /* (lvl: each LEVEL as it plays) */
     uint8_t arr_latch, clip_var;                   /* (v2.1, the owner's: ARRANGE latched on from the keys, OCT+ held + a white key) */
     /* the FM-1's keys: notes played on the whole voice (a ring from the UI loop to the render: on, degree, velocity) */
     volatile uint32_t kq[16]; volatile uint32_t kq_w, kq_r; int keys_down;
@@ -241,6 +244,7 @@ void engine_clip(Engine *e, int k);             /* a white key: clip k (0..15) n
 void engine_clip_arrange(Engine *e, int k, int on);   /* OCT+ held + a white key: ARRANGE latched on from clip k; a key alone: off */
 extern const char *const CLIP_NAME[16];
 int engine_clip_after(const Engine *e);
+int engine_audible(const Engine *e);
 #define NCLIP 16
 void engine_key(Engine *e, int on, int deg, int vel);   /* a key: the whole voice plays a scale degree (from the UI loop) */
 void engine_all_off(Engine *e);

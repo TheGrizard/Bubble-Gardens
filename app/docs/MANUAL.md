@@ -363,7 +363,8 @@ You can also **latch** it from the keys, from any page: **OCT+ held + a white ke
 with the knob at OFF; the page says LATCHED), and a white key alone, or K2, lets it go.
 
 **TAKE TURNS** is call and response: the first sequencer plays for a half bar, bar or two bars, then rests while the
-second answers, and so on. REC deals it on some of SWAMP's and TEMPLE's rolls, now and then on FIZZ and BLOOM.
+second answers, and so on. REC deals it on some of SWAMP's and TEMPLE's rolls, now and then on FIZZ and BLOOM. While a clip leaves only one of them
+to hear (INTRO, GROOVE, SOLO, BREAK), it plays on alone (since v2.6).
 
 On a **patch saved before v2.1** there are no clips to play through: ARRANGE moves in its old sections instead, round and
 round, over 16, 32 or 64 bars counted from the first beat (Expectation Reality's bar):
@@ -898,7 +899,7 @@ Choosing a personality changes what the **next** REC deals; the patch playing st
 |---|---|---|
 | **TAME** | FIZZ 20%, BLOOM 35%, TEMPLE 65%, SWAMP 35% | the personality's patch as it always was: clean and gentle |
 | **ALIVE** | about 40-45% | the cables twice as deep; one or two cross-modulation cables back (FM, PM, RING, SYNC, EXCITE, FOLLOW), only ever between oscillators playing the same notes on whole-number ratios, so in tune; now and then a new type (SCANNED, MODAL, TERRAIN...), a VECTOR morph, a hopping voicing (RANDOM, CYCLE, WAVE SEQ), a DX ALGORITHM; the chorus off a third of the time |
-| **FERAL** | FIZZ 35%, BLOOM 20%, TEMPLE never, SWAMP 20% (never on its LO-FI CHORDS) | the cables three times as deep, two or three cross-modulation cables, one or two of the strange types (CHAOS, LOGIC, GRAINS...), an oscillator driven, an LFO gurgling quickly on a timbre, the compressor sometimes SP-404 or FOLD, the chorus mostly off, BREAKS up, and now and then the second sequencer glitching (GLITCH, MUTANT, RATCHET or PROB) |
+| **FERAL** | FIZZ 35%, BLOOM 20%, TEMPLE never, SWAMP 20% (never on its LO-FI CHORDS) | the cables three times as deep, two or three cross-modulation cables, one or two of the strange types (CHAOS, LOGIC, GRAINS...), an oscillator driven, an LFO gurgling quickly on a timbre, the compressor sometimes SP-404 or FOLD, the chorus mostly off, and now and then the second sequencer glitching (GLITCH, MUTANT, RATCHET or PROB) |
 
 Since v1.5, FIZZ's lead is a rhythmic part on a few notes (no riff), its bass a thin BASSLINE off the kick's 1 and 3 most times; BLOOM's bass a driving BASSLINE off every beat most times, its stabs sparse and polymetric; REC deals no PROGRESSION. TEMPLE's temperament keeps it gentle (no grit, no breaks, only a glassy PM), and SWAMP's LO-FI CHORDS keep their sounds clean whatever the temperament. Each personality leans its own way: FIZZ towards DX ALGORITHMS, LOGIC, CHAOS and a lead hopping between sounds, BLOOM calmer, towards in-tune FM, TEMPLE towards VECTOR morphs, SCANNED, MODAL bowls and GRAINS clouds, SWAMP towards all of the strange ones. Turn TANGLE down (MOTION) to calm a FERAL patch, or up to push a TAME one.
 
@@ -916,7 +917,7 @@ Since v1.5, FIZZ's lead is a rhythmic part on a few notes (no riff), its bass a 
 | 7 PAIR + TWO | D > C | A, B, C |
 | 8 ALL FOUR | none (four sines added) | all four |
 
-In an algorithm a modulator isn't heard: its **LEVEL** is how hard it modulates (its brightness), and its RATIO and OCTAVE set the colour, as a DX's operators' levels and frequencies do; it always plays its carrier's notes, so it stays in tune. The brightness falls with the FILTER ENV (its DECAY), as a DX's modulator envelope does. A sequencer's note to a modulator goes to the carrier it feeds. Use SINE oscillators for the classic DX sound (SINE's SHAPE is its feedback: D's, a DX's operator 4), or any other type for something stranger. The screen draws the algorithm's wiring as straight lines. REC deals algorithms on FIZZ and BLOOM (DX leads, "Lately" basses, FM stabs), sometimes elsewhere.
+In an algorithm a modulator isn't heard: its **LEVEL** is how hard it modulates (its brightness), and its RATIO and OCTAVE set the colour, as a DX's operators' levels and frequencies do; it always plays its carrier's notes, so it stays in tune. The brightness falls with the FILTER ENV (its DECAY), as a DX's modulator envelope does. A sequencer's note to a modulator goes to the carrier it feeds. Use SINE oscillators for the classic DX sound (SINE's SHAPE is its feedback: D's, a DX's operator 4), or any other type for something stranger. The screen draws the algorithm's wiring as straight lines. It stays as you set it: REC never changes it (since v2.6).
 
 **DYNAMICS** (K2 on this page) is how alive the notes' touch is: the downbeats leaning in and the off-steps lighter
 (a groove), the level swelling and ebbing over two bars (phrases), each step its own touch (fixed, so a line repeats
@@ -927,8 +928,13 @@ from before v0.7 come in at 0.
 
 **BREAKS** (K3 on this page) lets the sequencers break by themselves: now and then, on a beat, one of the black keys'
 effects kicks in on its own (FREEZE, STUTTER, HALF or DOUBLE TIME, SCATTER, the LOW-PASS or HIGH-PASS, OCTAVE UP) for
-one to four beats, then lets go. 0 never; 100 often. SWAMP's rolls deal 45-75, the others 0. A black key you hold or
-latch always wins over it. Patches from before v1.1 come in at 0.
+one to four beats, then lets go. 0 never; 100 often. A black key you hold or latch always wins over it.
+
+**BREAKS and ALGO stay as you set them** (since v2.6), through REC, a new personality and the history, as ARRANGE does;
+REC no longer deals them. A saved patch brings back the ones it was saved with. (Since v2.6, too, neither leaves you with
+silence: BREAKS leave slow chords and drones, a bar a step or more, at their own speed, and a FREEZE landing on a rest
+holds the last note instead; an ALGORITHM always has something to hear, whichever clip is playing and whatever EVOLVE has
+faded out.)
 
 Whatever the personality, every roll starts **gentle**, for you to push:
 
@@ -1053,7 +1059,7 @@ stopped, at once. The popup shows its name, key and scale, and its **temperament
 
 | Press | What's new | What's kept |
 |---|---|---|
-| **REC** | everything: the oscillators, the envelope and filter, the cables, the LFOs, the sequencers, the effects, the swing, the key and scale (round the circle of fifths: below), the palette | the macros, MOTION, the tempo, ARRANGE |
+| **REC** | everything: the oscillators, the envelope and filter, the cables, the LFOs, the sequencers, the effects, the swing, the key and scale (round the circle of fifths: below), the palette | the macros, MOTION, the tempo, ARRANGE, ALGO, BREAKS |
 | **REC held** (about a second) | the sequencers: their types, lengths, rates, densities, which oscillators they play, their voicings, ranges, roots and lanes; the swing | the instrument, the key and scale, the effects |
 | **SEL held + REC** | the instrument: the oscillators' types, shapes, ratios, octaves, drives, levels and pans, the envelope and filter, the cables and LFOs | the sequencers, the key and scale, the effects |
 | **HOME held + REC** | the cables (how many, from where to where, how deep) and where the LFOs go and how deep | everything else, the LFOs' shapes and rates too |
@@ -1126,7 +1132,7 @@ Low to high:
 | 1 | **HIGH-PASS**: the low end thinning away (up about five octaves), back as you let go |
 | 2 | **HALF TIME**: every step twice as long |
 | 3 | **DOUBLE TIME**: twice as quick |
-| 4 | **FREEZE**: the step playing now, over and over |
+| 4 | **FREEZE**: the step playing now, over and over (on a rest, the last note played) |
 | 5 | **STUTTER**: each note doubled |
 | 6 | **RATCHET**: each note four times, rolled |
 | 7 | **SCATTER**: notes from anywhere in the scale |
@@ -1256,7 +1262,8 @@ Wild doesn't mean unusable. Bubble Gardens keeps itself in hand:
   same). Tap HOME at home to see the load, each core's part, and whether anything dropped.
 - **The guard** (v2.3). If either core comes close to its limit, something is faded out before the sound can break up:
   the reverb and echo, or a held bed or the quietest oscillator, never the last one. HOME's page then says EASED; it
-  fades back by itself after about twelve seconds with room to spare.
+  fades back by itself after about twelve seconds with room to spare (sooner since v2.6, and never the last thing you can
+  hear).
 
 ## 20. When something's not right
 

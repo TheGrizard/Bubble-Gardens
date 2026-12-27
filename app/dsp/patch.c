@@ -1782,6 +1782,7 @@ void patch_default(Patch *p)
     p->link = 50; p->tangle = 60; p->flow = 50; p->chaos = 10;
     p->tempo = 100 - 40; p->pers = PERS_FIZZ; p->lowcut = 2; p->width = 70;
     patch_roll(p, 0xB0BB1E5u, 1);
+    p->algo = 0; p->brk = 0;                 /* (v2.6: off till you turn them; they stick, REC never moves them) */
     p->key = 9; p->scale = 0;                /* (A minor: Expectation Reality's own first key) */
 }
 
