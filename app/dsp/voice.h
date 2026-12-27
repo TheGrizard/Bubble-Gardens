@@ -10,11 +10,11 @@
 #define NOINL __attribute__((noinline))
 #define ALWAYS inline __attribute__((always_inline))
 typedef struct { const float *fm, *pm, *sh, *ex, *en, *env; const uint8_t *sy; int n; } OscIn;
-static float bx[NSRC][BLK + 2];        /* each oscillator's step: [0], [1] the two samples before it */
+static float *bx[NSRC];        /* each oscillator's step: [0], [1] the two samples before it */
 static float b_fm[NSRC][BLK], b_pm[NSRC][BLK], b_sh[NSRC][BLK], b_ex[NSRC][BLK], b_en[NSRC][BLK], b_am[NSRC][BLK];
 static uint8_t b_sy[NSRC][BLK] PLAT_POOL;
 static float b_env[NSRC][BLK] PLAT_POOL, b_evl[NSRC][BLK] PLAT_POOL;   /* each voice's envelope; and times its velocity */
-static float b_sum[2][BLK] PLAT_POOL, b_mo[BLK] PLAT_POOL, b_cut[2][BLK] PLAT_POOL, b_fz[BLK] PLAT_POOL, b_zero[BLK] PLAT_POOL;
+static float b_cut[2][BLK] PLAT_POOL, b_zero[BLK] PLAT_POOL;
 
 /* an oscillator's step, three ways: 0 alone (no cable into it, no ENTROPY), 1 with ENTROPY, 2 with everything */
 static ALWAYS void osc_run(const int ty, const int how, Src *restrict S, const SrcP *restrict sp, const OscIn *restrict in, float *restrict out)
@@ -215,12 +215,13 @@ static NOINL void osc_loop(Engine *e, const Order *O, unsigned G, const int *m, 
 static const unsigned long long RESTS = TB(T_ANALOG) | TB(T_SINE) | TB(T_FOLD) | TB(T_FM) | TB(T_SYNC) | TB(T_SUB) | TB(T_BITS) | TB(T_REESE) | TB(T_CZ) | TB(T_WAVE) | TB(T_GRAINS) | TB(T_LOGIC)
     | TB(T_TERRAIN) | TB(T_HISS) | TB(T_RUMBLE) | TB(T_DIGINOISE) | TB(T_METAL) | TB(T_BREATH) | TB(T_NOISE);
 /* the four oscillators for a step, running all the time (their cables live whatever the envelope) */
-static void oscs_step(Engine *e, Order *O, int nglide, const int *live)
+static void oscs_step(Engine *e, Order *O, int nglide, const int *live, int sb)
 {
     inputs_clear(O);
+    for (int s = 0; s < NSRC; s++) bx[s] = &e->raw[e->dcur][s][sb * BLK];
     unsigned used = 0;                           /* (the ones something's patched from) */
     for (int i = 0; i < O->nc; i++) used |= 1u << O->c[i].from;
-    for (int s = 0; s < NSRC; s++) { bx[s][0] = e->S[s].last2; bx[s][1] = e->S[s].last; }
+    if (!sb) for (int s = 0; s < NSRC; s++) { bx[s][0] = e->S[s].last2; bx[s][1] = e->S[s].last; }   /* (past the block's first step: there already) */
     for (int g = 0; g < O->ng; g++) {
         const unsigned G = O->g[g]; int m[NSRC], nm = 0; OscIn in[NSRC];
         if (!(G & (G - 1u)) && !(G & used)) {    /* (silent, its voice at rest or muted, and nothing patched from it: only its
@@ -230,7 +231,7 @@ static void oscs_step(Engine *e, Order *O, int nglide, const int *live)
             if ((RESTS >> TYPE_OK(e->p->s[s].type) & 1u) && (!live[e->grp[s]] || fm_fabsf(S->gl) + fm_fabsf(S->gr) + (fm_fabsf(S->gl_d) + fm_fabsf(S->gr_d)) * (float)BLK < 2e-6f)) {
                 S->ph += S->inc * (float)BLK; S->ph -= fm_floorf(S->ph);
                 S->inc += S->inc_d * (float)BLK; S->shp += S->shp_d * (float)BLK; S->ent += S->ent_d * (float)BLK; S->syd = 0.0f;
-                memset(bx[s], 0, sizeof bx[s]);
+                memset(&bx[s][2], 0, BLK * sizeof(float));
                 continue;
             }
         }
@@ -280,67 +281,16 @@ static NOINL int voice_env(const Engine *e, Voice *V, int vca, float *restrict e
     return top > 0.0f;
 }
 
-/* the LOW PASS on one channel for a step: a four-pole ladder (24 dB an octave, a Moog's), solved without delay
- * (Zavalishin's), its feedback the RESO, softly saturated as it comes in; the FILTER ENV sweeping it in octaves (SQUELCH
- * up to ~5), as an analogue's does, so it opens with a snap and closes like a voice. gt: G and 1 / (1 + k G^4) at each
- * eighth sample, glided between */
-static NOINL void ladder(float *restrict st, float *restrict b, const float *restrict gt, float lk, float lcomp)
+/* a voice's LOW PASS cutoff over a step, for the filter (vmix.h, the second core's): its G and 1 / (1 + k G^4) at each eighth
+ * sample (the exponential, the tan and the two divisions worked out that often only: the device's divisions are dear) */
+static NOINL void voice_cut(const Engine *e, const Voice *V, const float *restrict fe8, float *restrict gt)
 {
-    float s0 = st[0], s1 = st[1], s2 = st[2], s3 = st[3];
-    for (int q = 0; q < BLK / 8; q++, b += 8, gt += 2) {
-        float G = gt[0], iv = gt[1]; const float Gd = (gt[2] - G) * 0.125f, ivd = (gt[3] - iv) * 0.125f;
-        for (int j = 0; j < 8; j++) {
-            G += Gd; iv += ivd;
-            const float in = b[j], G2 = G * G;
-            float y4 = (G2 * G2 * in + (1.0f - G) * (G * (G * (G * s0 + s1) + s2) + s3)) * iv;
-            float u = 0.5f * (in - lk * y4);     /* (softly saturated: a cubic, no division) */
-            u = u > 1.5f ? 1.0f : u < -1.5f ? -1.0f : u - u * u * u * (4.0f / 27.0f);
-            float y = 2.0f * u, v;
-            v = (y - s0) * G; y = v + s0; s0 = y + v;
-            v = (y - s1) * G; y = v + s1; s1 = y + v;
-            v = (y - s2) * G; y = v + s2; s2 = y + v;
-            v = (y - s3) * G; y = v + s3; s3 = y + v;
-            b[j] = y * lcomp;
-        }
-        if (!(fm_fabsf(s3) < 16.0f && fm_fabsf(s0) < 16.0f)) { s0 = s1 = s2 = s3 = 0.0f; for (int j = 0; j < 8; j++) b[j] = 0.0f; }   /* (never runs away) */
-    }
-    st[0] = s0; st[1] = s1; st[2] = s2; st[3] = s3;
-}
-/* the HIGH PASS on one channel, faded in and out by w (gliding by wd) */
-static NOINL void highpass(float *restrict lp_, float *restrict bp_, float *restrict b, const float *restrict cut, float ho0, float hod, float w, float wd)
-{
-    float lp = *lp_, bp = *bp_;
-    for (int j = 0; j < BLK; j++) {
-        float ho = clampf(ho0 * (1.0f + cut[j]), 0.0005f, 0.85f), x = b[j];
-        lp += ho * bp; float h = x - lp - 1.2f * bp; bp += ho * h;
-        b[j] = x + (h - x) * w; ho0 += hod; w += wd;
-    }
-    *lp_ = lp; *bp_ = bp;
-}
-/* one voice's filter, on its channels: the low-pass faded out as LOW PASS opens fully, the high-pass in as HIGH PASS
- * comes in, over ~7 ms (an LFO or DRIFT crossing that line never switches them in with a jump) */
-static NOINL void voice_filter(Engine *e, Voice *V, float *bl, float *br, const float *fe8, float ow0, float ow1, float hw0, float hw1)
-{
-    float gt[2 * (BLK / 8 + 1)]; const float so = V->sq * clampf(1.0f + e->l_sq, 0.0f, 3.0f);
-    gt[0] = V->lG; gt[1] = V->linv;
-    for (int q = 0; q < BLK / 8; q++) {          /* (the cutoff's exponential, its tan and the two divisions worked out every
-                                                  * 8 samples only: the device's divisions are dear) */
+    const float so = V->sq * clampf(1.0f + e->l_sq, 0.0f, 3.0f);
+    for (int q = 0; q < BLK / 8; q++) {
         float fo = (V->lpf + V->lpf_d * (float)(q * 8)) * clampf(1.0f + b_cut[0][q * 8], 0.08f, 12.0f) * fm_exp2f(so * fe8[q] + LAD_OCT);
         float x = fm_minf(0.5f * fo, 1.2f), x2 = x * x, g = x * (15.0f - x2) / (15.0f - 6.0f * x2);   /* (tan, Pade) */
         float Gt = g / (1.0f + g), G2t = Gt * Gt;
-        gt[2 * q + 2] = Gt; gt[2 * q + 3] = 1.0f / (1.0f + e->lk * G2t * G2t);
-    }
-    V->lG = gt[2 * (BLK / 8)]; V->linv = gt[2 * (BLK / 8) + 1];
-    for (int c = 0; c < (br ? 2 : 1); c++) {
-        float *b = c ? br : bl;
-        if (ow0 > 0.0f || ow1 > 0.0f) {
-            float d[BLK], w = ow0; const float wd = (ow1 - ow0) * (1.0f / (float)BLK);
-            for (int j = 0; j < BLK; j++) d[j] = b[j];
-            ladder(V->lad[c], b, gt, e->lk, e->lcomp);
-            for (int j = 0; j < BLK; j++) { w += wd; b[j] += (d[j] - b[j]) * w; }
-        } else ladder(V->lad[c], b, gt, e->lk, e->lcomp);
-        if (hw0 > 0.0f || hw1 > 0.0f) highpass(&V->hlp[c], &V->hbp[c], b, b_cut[1], V->hpf, V->hpf_d, hw0, (hw1 - hw0) * (1.0f / (float)BLK));
-        else V->hlp[c] = V->hbp[c] = 0.0f;
+        gt[2 * q] = Gt; gt[2 * q + 1] = 1.0f / (1.0f + e->lk * G2t * G2t);
     }
 }
 static inline float ow_step(float w, int on)     /* (the fades of the two filters over a step: 0.3 % nearer a sample) */
@@ -349,23 +299,14 @@ static inline float ow_step(float w, int on)     /* (the fades of the two filter
     return !on && w < 1e-5f ? 0.0f : w;
 }
 
-/* out through the envelope, panned (EACH: l, r by gl, gr), or already in stereo; mo: its mono, for the sends */
-static NOINL void mix_pan(float *restrict l, float *restrict r, float *restrict mo, const float *restrict b, const float *restrict evl, float gl, float gld, float gr, float grd)
+/* VOICES ONE: an oscillator's own life over a step, at each eighth sample */
+static NOINL void own_life(Src *restrict S, float *restrict at, int hold, float k)
 {
-    for (int j = 0; j < BLK; j++) { float y = b[j] * evl[j], a = y * gl, c = y * gr; l[j] += a; r[j] += c; mo[j] = (a + c) * 0.5f; gl += gld; gr += grd; }
-}
-static NOINL void mix_two(float *restrict l, float *restrict r, float *restrict mo, const float *restrict bl, const float *restrict br, const float *restrict evl)
-{
-    for (int j = 0; j < BLK; j++) { float a = bl[j] * evl[j], b = br[j] * evl[j]; l[j] += a; r[j] += b; mo[j] = (a + b) * 0.5f; }
-}
-static NOINL void fz_hear(float *restrict to, const float *restrict x, const float *restrict evl, float g, float d) { for (int j = 0; j < BLK; j++) { to[j] += x[j] * evl[j] * g; g += d; } }
-static NOINL void own_life(Src *restrict S, float *restrict to, const float *restrict x, int hold, float k)   /* (VOICES ONE) */
-{
-    float o = S->own; int at = S->own_att;
+    float o = S->own; int up = S->own_att;
     for (int j = 0; j < BLK; j++) {
-        if (at) { o += (1.02f - o) * 0.03f; if (o >= 1.0f) { o = 1.0f; at = 0; } } else if (!hold) o *= k;
-        to[j] = x[j] * o;
+        if (up) { o += (1.02f - o) * 0.03f; if (o >= 1.0f) { o = 1.0f; up = 0; } } else if (!hold) o *= k;
+        if ((j & 7) == 7) at[j >> 3] = o;
     }
-    S->own = o; S->own_att = at;
+    S->own = o; S->own_att = up;
 }
 #endif

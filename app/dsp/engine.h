@@ -91,7 +91,7 @@ typedef struct {
     uint32_t on_tick; int on_set, on_tie;   /* its last note's start (notes starting together are one note) */
     float lpf, lpf_d, hpf, hpf_d, sq;    /* its cutoffs (following its own notes), its SQUELCH */
     float lad[2][4], hlp[2], hbp[2];   /* the LOW PASS (a four-pole ladder, each side), the HIGH PASS */
-    float lG, lGd, linv, linvd;          /* (the ladder's coefficients, worked out every 8 samples and glided between) */
+    float lG, linv;                      /* (the ladder's coefficients, worked out every 8 samples and glided between) */
 } Voice;
 
 /* (v2.3) the output's effects run from RAM on the device, out of the way of the one instruction cache both cores share
@@ -102,6 +102,21 @@ typedef struct {
 #else
 #define FX_RAM __attribute__((section(".c1_text")))
 #endif
+/* what the second core needs of a control step to filter and mix the voices (v2.5; vmix.h): each value at the step's end
+ * (gt, ev, own: at each eighth sample), glided to from the last */
+#define FZ_N 65536                       /* (FREEZE's memory of what's sounding: 3 s at half the rate) */
+typedef struct {
+    float gt[NSRC][2 * (BLK / 8)];       /* a voice's LOW PASS */
+    float ev[NSRC][BLK / 8], own[NSRC][BLK / 8];   /* a voice's envelope and velocity; an oscillator's own life (VOICES ONE) */
+    float gl[NSRC], gr[NSRC], rs[NSRC], es[NSRC], ho[NSRC];   /* an oscillator's level each side; a voice's sends, its HIGH PASS */
+    float ow, hw, lk, lcomp;             /* how far the LOW PASS is out, the HIGH PASS in; the ladder's feedback and level */
+    uint8_t nv, live, heard, fz, own_on, cut, grp[NSRC];   /* (live: a bit a voice; heard, fz: a bit an oscillator; cut: a cable
+                                          * into the HIGH PASS, in vcuth) */
+} VStep;
+extern VStep vsteps[2][ENGINE_SUB];
+extern float vcuth[2][BLKN];
+extern int16_t fz_buf[FZ_N];
+extern volatile int fz_w;
 typedef struct Engine Engine;
 struct Engine {
     Patch *p;                            /* the settings it follows (the app's); EVOLVE counts up its muts */
@@ -125,9 +140,9 @@ struct Engine {
     float lph[NLFO], lval[NLFO], lrnd[NLFO], lrnd_t[NLFO], beat0;   /* (beat0: the block's first beat, for the tied ones) */
     /* this block's sound: the dry mix, the sends (written now), the effects' returns (from the last block's sends) */
     struct { int rtype, etype; float rdec, rtone, time_s, rep; } spk;   /* (SPACE's settings, worked out before its core starts) */
-    float snd[2][2][BLKN];               /* SPACE's sends (v2.2): [block][0 the REVERB's, 1 the ECHO's], mono, as dry's */
-    float dry[2][2][BLKN]; int dcur;     /* the voice, before the output's effects: two blocks', the patch writing one
-                                          * (the first core) while the effects take the other (the second), a block behind */
+    float raw[2][NSRC][BLKN + 2]; int dcur;   /* the four oscillators' own samples (v2.5), two blocks', the patch writing one
+                                          * (the first core) while the filters, the mix and the effects take the other (the
+                                          * second), a block behind; [0], [1] the two samples before the block */
     int nblk;
     /* the output's effects: TONE, DRIVE, LO-FI, COMP (each gliding), their state */
     float drv_v, lofi_v, cmp_v, lf_cnt, lf_h[2], cmp_env, cmp_g;
@@ -218,12 +233,14 @@ extern void (*engine_note_hook)(int s, uint32_t tick, int note, float vel, int t
 void engine_block_begin(Engine *e, int nsub);   /* the clock, the sequencers, the LFOs (one core) */
 void engine_block_patch(Engine *e);             /* the four sources together, a sample at a time */
 void engine_fx_init(void);              /* (fx.c: the effects' lines) */
+void engine_fx_begin(Engine *e, int nsub);   /* (the REVERB's and the ECHO's sums for the block, while the second core's idle) */
 void engine_block_mix(Engine *e, float *outL, float *outR) FX_RAM;   /* the output's effects, on the last block's voice (either
                                                   * core, beside engine_block_patch) */
 void engine_block_end(Engine *e);               /* after both: the voice's two blocks swapped */
 void engine_clip(Engine *e, int k);             /* a white key: clip k (0..15) next, when the playing one ends */
 void engine_clip_arrange(Engine *e, int k, int on);   /* OCT+ held + a white key: ARRANGE latched on from clip k; a key alone: off */
 extern const char *const CLIP_NAME[16];
+int engine_clip_after(const Engine *e);
 #define NCLIP 16
 void engine_key(Engine *e, int on, int deg, int vel);   /* a key: the whole voice plays a scale degree (from the UI loop) */
 void engine_all_off(Engine *e);

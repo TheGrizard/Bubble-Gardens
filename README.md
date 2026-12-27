@@ -27,7 +27,7 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   DX100's four FM operators in one of its eight ALGORITHMS. VECTOR morphs round the four, Prophet VS-style. Their mix goes through one low-pass and high-pass
   filter and one envelope: one voice, mutant FM.
 - **Riffs, chords and form.** RIFF and BASSLINE sequencers (the bass kept off the kick), chord PROGRESSIONS, ARRANGE
-  (groove, build, full, break, rise) and TAKE TURNS (call and response between the two sequencers).
+  (the track playing through its sixteen clips by itself) and TAKE TURNS (call and response between the two sequencers).
 - **REC re-patches it**, each roll TAME, ALIVE or FERAL. Tapped: everything new. Held: new sequencers on the same instrument. SEL held: a new
   instrument playing the same sequences. HOME held: the cables and LFOs rewired. FX, ENV, LFO or EDIT held: new effects,
   envelopes, LFOs, or the same oscillators with their sounds moved.
@@ -54,7 +54,7 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   snare, sends the key's root for its FOLLOW, shares its tempos and personalities (FIZZ, BLOOM, TEMPLE, SWAMP with
   BRAINDANCE, FLOORS, CLOUDS, IMPLODE), and locks to its clock over USB, TRS or Bluetooth.
 - **Played and steered by hand.** The white keys are sixteen clips, the parts of one track (intro, main, build, peak,
-  B part, break, fills, outro; ARRANGE plays through them by itself), HOME held they play the voice in the scale; the
+  B part, break, fills, outro; ARRANGE, on SEQ's CLIPS page, plays through them by itself), HOME held they play the voice in the scale; the
   black keys are performance effects
   while held (half and double time, reverse, freeze, stutter, ratchet, scatter, slide, octaves, a low-pass), with HOME
   random shapes, notes and cutoffs; ENTROPY on each oscillator (its cycle warped, its wave bent, then disordered,

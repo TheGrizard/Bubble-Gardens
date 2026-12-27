@@ -64,6 +64,8 @@ expect lane0amt 10
 # slow to fast, the new slow ones first)
 tap SEQ
 wait 200
+expect page 31
+tap SEQ
 tap SEQ
 tap SEQ
 tap SEQ
@@ -77,6 +79,9 @@ expect acc0 10
 turn K4 -60
 turn K4 10
 expect slide1 20
+tap SEQ
+wait 200
+expect page 31
 tap SEQ
 wait 200
 expect page 3
@@ -152,13 +157,17 @@ expect prog 1
 turn K2 -60
 turn K2 2
 expect progbars 2
-turn K3 -60
-turn K3 2
+# (ARRANGE and TAKE TURNS moved to CLIPS, SEQ's first page: v2.5)
+tap SEQ
+wait 200
+expect page 31
+turn K2 -60
+turn K2 2
 expect arr 2
-turn K4 -60
-turn K4 1
-expect cr 1
 turn K3 -60
-turn K4 -60
+turn K3 1
+expect cr 1
+turn K2 -60
+turn K3 -60
 expect arr 0
 expect cr 0

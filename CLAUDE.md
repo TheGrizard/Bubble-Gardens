@@ -335,3 +335,11 @@ effects) shared by all four oscillators: one voice.
   at any ZOOM (43 before), VENN 24-40 (38 before), PATCH 23. STYLE PATCH and the MATRIX page draw every node and cable
   (`node_of`: add new destinations there). FX's pages in the owner's order through PAGE_ORD (the pages' numbers unchanged):
   REVERB SENDS, REVERB, ECHO SENDS, ECHO, EFFECTS, 2, 3; the VELOCITY knobs read LOUD / QUIET.
+- v2.5 (the owner's; HOME read 70+24 on v2.4: the sounds' core 70 %, the effects' 24): each voice's filters, loudness and
+  the mix moved to the effects' core (dsp/vmix.h, `voices_mix`): the first core leaves `Engine.raw` (the oscillators) and
+  `vsteps` (each step's glide targets), the second turns them into sound a block behind, as the effects always were. SPACE's
+  coefficients worked out once a block on the first core (`space_prep`). Same sound (A/B with v2.4: loudness curves 1.000
+  but where FREEZE's dice differ). Callgrind, sounds / effects: FIZZ 22 79/50 -> 66/62, TEMPLE 22 99/64 -> 77/85 M/s. The
+  view: strips of 30 rows in the canvas's two halves, each drawn while the last is sent, up to 40 pictures a second (25);
+  `line_soft`, `ring_soft` (8 strengths), VENN in fractions of a pixel. PG_CLIPS (31, first on SEQ): CLIP, ARRANGE, TAKE
+  TURNS (the last two from CHORDS); ARRANGE kept through REC, a personality and the history (`patch_queue`), as LOW CUT.

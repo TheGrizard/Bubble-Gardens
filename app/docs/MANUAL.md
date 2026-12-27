@@ -71,7 +71,7 @@ The pages, one button each, pressed again for the next:
 | Button | Pages |
 |---|---|
 | EDIT | OSCILLATOR, TUNING |
-| SEQ | SEQUENCER 1, SEQ 1 PLAYS, SEQUENCER 2, SEQ 2 PLAYS, LANES, ACCENTS |
+| SEQ | CLIPS, SEQUENCER 1, SEQ 1 PLAYS, SEQUENCER 2, SEQ 2 PLAYS, LANES, ACCENTS |
 | ENV | ENVELOPE, FILTER, FILTER ENV |
 | FX | REVERB SENDS, REVERB, ECHO SENDS, ECHO, EFFECTS, EFFECTS 2, EFFECTS 3 |
 | LFO | MATRIX, LFOS, MOTION |
@@ -195,7 +195,8 @@ Since v2.1 two more:
 **ZOOM** (since v2.4): at home, **hold HOME and turn SELECT** to go closer into either, the whole screen showing it (or
 VISUALS' K4). SIERPINSKI goes to 16 times, always looking at the very point it's falling into, so there's more of it
 however close you are, and notes light the triangles you can see. VENN goes to 4 times, drifting round where the circles
-cross; closer in, each circle holds a fan of its own, and each of those another. It's kept with the settings.
+cross; closer in, each circle holds a fan of its own, and each of those another. It's kept with the settings. (Since v2.5
+both move more smoothly, up to forty pictures a second, their lines and edges soft.)
 
 ![VENN zoomed in](img/home_venn_zoom.png) ![SIERPINSKI zoomed in](img/home_sierpinski_zoom.png)
 
@@ -338,7 +339,48 @@ hear it come round), sometimes 10 or 14, and only now and then an odd 5, 7, 9 or
 By hand, LENGTH goes anywhere from 3 to 32. Each is patched to **two of
 the oscillators**, dealt at random; every note from either opens the envelope.
 
-### SEQUENCER 1 (SEQ) and SEQUENCER 2 (SEQ three times)
+### CLIPS (SEQ; new in v2.5)
+
+![CLIPS](img/clips.png)
+
+The sixteen parts of the track (what each one is: section 15), and letting the sequencer play through them by itself.
+Under the page's name it says which clip is playing **NOW** and which comes **NEXT**.
+
+| Knob | Setting | Range |
+|---|---|---|
+| K1 | **CLIP**: picks the next clip, as pressing its white key does; it starts when the playing one ends | INTRO, MAIN, MAIN 2 ... OUTRO |
+| K2 | **ARRANGE**: plays through the clips by itself | OFF, 16 BARS, 32 BARS, 64 BARS (4, 8 or 16 bars a clip) |
+| K3 | **TAKE TURNS**: the two sequencers answering each other (call and response) | OFF, 1/2 BAR, 1 BAR, 2 BARS |
+
+**ARRANGE** turns the patch into a track, playing through the sixteen clips: INTRO, MAIN, MAIN 2, BUILD, PEAK, BREAK, B,
+B 2, a FILL, PEAK, MAIN 3, GROOVE, SOLO, HALF, B 3, FILL 2, round again from MAIN, OUTRO; a fill lasts a quarter of a
+clip. Pick a clip (K1 or its white key) and ARRANGE carries on from there.
+
+**It stays as you set it** (since v2.5): through REC, a new personality and the history. It starts OFF; a saved patch
+brings back the ARRANGE it was saved with.
+
+You can also **latch** it from the keys, from any page: **OCT+ held + a white key** starts it from that clip (4 bars a clip
+with the knob at OFF; the page says LATCHED), and a white key alone, or K2, lets it go.
+
+**TAKE TURNS** is call and response: the first sequencer plays for a half bar, bar or two bars, then rests while the
+second answers, and so on. REC deals it on some of SWAMP's and TEMPLE's rolls, now and then on FIZZ and BLOOM.
+
+On a **patch saved before v2.1** there are no clips to play through: ARRANGE moves in its old sections instead, round and
+round, over 16, 32 or 64 bars counted from the first beat (Expectation Reality's bar):
+
+| Part of the cycle | Section | What happens |
+|---|---|---|
+| first quarter | **GROOVE** | the bass alone, the filter down |
+| second quarter | **BUILD** | the other sequencer comes in, the filter opening |
+| third quarter | **FULL** | everything, the filter open, a little busier |
+| next eighth | **BREAK** | the bass drops out, the filter half closed |
+| last eighth | **RISE** | everything back, the filter and the busyness climbing into the next cycle |
+
+The bass is the sequencer on a BASSLINE (else the one on the lower oscillators). A section only stops a sequencer's
+notes, never its pattern, so the riff comes back in exactly where it would have been; the filter moves are glided, so
+a section's edge never clicks. The automatic leveller evens the loudness out over a few seconds.
+
+### SEQUENCER 1 (SEQ twice) and SEQUENCER 2 (SEQ four times)
 
 ![SEQUENCER 1](img/seq1.png)
 
@@ -387,7 +429,7 @@ Every step also carries a velocity (louder steps open the envelope wider), a gat
 slide and a value on the **lane** (below), all written by its type. Between the written notes are **ghosts**: quiet
 notes near their neighbours, which ACTIVITY past 50 brings in.
 
-### SEQ 1 PLAYS (SEQ twice) and SEQ 2 PLAYS (SEQ four times)
+### SEQ 1 PLAYS (SEQ three times) and SEQ 2 PLAYS (SEQ five times)
 
 ![SEQ 1 PLAYS](img/play1.png)
 
@@ -428,7 +470,7 @@ A hidden modulator always plays every note, whatever the voicing, so its FM keep
 
 Both sequencers can play the same oscillator (SEQ 1 on A + B, SEQ 2 on A + C): then A takes whichever note came last.
 
-### LANES (SEQ five times)
+### LANES (SEQ six times)
 
 ![LANES](img/lanes.png)
 
@@ -447,7 +489,7 @@ For a gentle wobble, the CHORUS's VHS.) The roll sends
 each lane to one of its own sequencer's oscillators, mostly its SHAPE, or to the LOW-PASS: the timbre moving with the
 melody.
 
-### ACCENTS (SEQ six times)
+### ACCENTS (SEQ seven times)
 
 A 303's accents and slides, on any sequencer, beside the ones ACID writes itself.
 
@@ -937,41 +979,14 @@ Stopped, REC and choosing a personality bring the personality's tempo.
 |---|---|---|
 | K1 | **CHORD PROG**: the progression, the chords the sequencers move through | OFF, I VI III VII, I IV VI V, I VII VI VII, I I VI VII, I III VII IV, I VI, I IV, I VII |
 | K2 | **EACH CHORD**: how long each chord lasts | 1 BAR, 2 BARS, 4 BARS |
-| K3 | **ARRANGE**: sections over a cycle | OFF, 16 BARS, 32 BARS, 64 BARS |
-| K4 | **TAKE TURNS**: the two sequencers answering each other (call and response) | OFF, 1/2 BAR, 1 BAR, 2 BARS |
+
+ARRANGE and TAKE TURNS were here until v2.5: they're on **CLIPS** now, SEQ's first page (section 8).
 
 A progression moves both sequencers' notes through the scale with the chord: the whole riff, bassline and melody
 shift up or down the scale together, so the hook stays the hook and the harmony moves under it. The numerals are
 the scale's degrees: in A minor, I VI III VII is A minor, F, C, G. The chords change on the bar, counted from the
 first beat (Expectation Reality's bar, when following its clock). The keys still play the scale as it is, and NOTES
 OUT still sends the key's root each bar (so Expectation Reality's FOLLOW keeps the key). REC no longer deals progressions (since v1.5): set one here by hand if you want the harmony to move.
-
-**ARRANGE** turns the patch into a track. **Since v2.1, on a v2.1 roll, it plays through the sixteen CLIPS by itself**
-(section 15): INTRO, MAIN, MAIN 2, BUILD, PEAK, BREAK, B, B 2, a FILL, PEAK, MAIN 3, GROOVE, SOLO, HALF, B 3, FILL 2,
-round again from MAIN, OUTRO; each clip 4, 8 or 16 bars (ARRANGE's 16, 32 or 64), a fill a quarter of that. A white key
-pressed picks the next one, and ARRANGE carries on from there. REC leaves ARRANGE off since v2.1 (the owner's): turn it
-on here for good, or **latch** it from the keys: **OCT+ held + a white key** starts ARRANGE from that clip (4 bars a clip
-with the knob at OFF), a white key alone lets it go and stays on the clip pressed. On a patch saved before v2.1 it moves in its old
-sections, round and round, over 16, 32 or 64 bars counted from the first beat (Expectation Reality's bar):
-
-| Part of the cycle | Section | What happens |
-|---|---|---|
-| first quarter | **GROOVE** | the bass alone, the filter down |
-| second quarter | **BUILD** | the other sequencer comes in, the filter opening |
-| third quarter | **FULL** | everything, the filter open, a little busier |
-| next eighth | **BREAK** | the bass drops out, the filter half closed |
-| last eighth | **RISE** | everything back, the filter and the busyness climbing into the next cycle |
-
-The bass is the sequencer on a BASSLINE (else the one on the lower oscillators). A section only stops a sequencer's
-notes, never its pattern, so the riff comes back in exactly where it would have been; the filter moves are glided, so
-a section's edge never clicks. The automatic leveller evens the loudness out over a few seconds.
-
-**TAKE TURNS** is call and response: the first sequencer plays for a half bar, bar or two bars, then rests while the
-second answers, and so on. While ARRANGE has one of them out (GROOVE, BREAK), the other plays on alone.
-
-Before v2.1 REC dealt ARRANGE on about half of BLOOM's rolls and a quarter of FIZZ's (16 or 32 bars; BLOOM sometimes 64), on some of TEMPLE's
-(64 bars) and SWAMP's; TAKE TURNS on SWAMP (45%, every half bar or bar), TEMPLE (35%, every one or two bars), now and
-then on FIZZ and BLOOM.
 
 ## 13. ARP: MIDI, channels, USB audio, Bluetooth
 
@@ -1038,7 +1053,7 @@ stopped, at once. The popup shows its name, key and scale, and its **temperament
 
 | Press | What's new | What's kept |
 |---|---|---|
-| **REC** | everything: the oscillators, the envelope and filter, the cables, the LFOs, the sequencers, the effects, the swing, the key and scale (round the circle of fifths: below), the palette | the macros, MOTION, the tempo |
+| **REC** | everything: the oscillators, the envelope and filter, the cables, the LFOs, the sequencers, the effects, the swing, the key and scale (round the circle of fifths: below), the palette | the macros, MOTION, the tempo, ARRANGE |
 | **REC held** (about a second) | the sequencers: their types, lengths, rates, densities, which oscillators they play, their voicings, ranges, roots and lanes; the swing | the instrument, the key and scale, the effects |
 | **SEL held + REC** | the instrument: the oscillators' types, shapes, ratios, octaves, drives, levels and pans, the envelope and filter, the cables and LFOs | the sequencers, the key and scale, the effects |
 | **HOME held + REC** | the cables (how many, from where to where, how deep) and where the LFOs go and how deep | everything else, the LFOs' shapes and rates too |
@@ -1087,7 +1102,7 @@ back to it, and your sequencer settings carry through all of them:
 (The low sequencer: the one on a BASSLINE, else the one on the lower oscillators; the bed: an oscillator held open.)
 A new patch starts over at MAIN (at INTRO with ARRANGE on).
 
-**OCT+ held + a white key**: ARRANGE latched on from that clip, playing through the rest by itself (section 13); a white
+**OCT+ held + a white key**: ARRANGE latched on from that clip, playing through the rest by itself (section 8, which also has it as a knob); a white
 key alone lets it go. **A white key held + REC**: that clip alone re-rolled, new patterns of its kind (playing, at once),
 kept with the patch when you save; sixteen re-rolls and it's back to the first. Only that clip: the patch, and every
 other clip, as they were.
@@ -1236,9 +1251,9 @@ Wild doesn't mean unusable. Bubble Gardens keeps itself in hand:
   calmed by up to 9 dB, a dull one lifted by no more than 3, each still itself.
 - **The reverb and echo.** What feeds back in them is held in, so they can't run away; changing a TYPE fades one out
   and the next in; and with nothing sent and nothing ringing they cost next to nothing.
-- **The processor.** The four oscillators, their cables and the filters run on one of the FM-1's two cores, the
-  effects on the other. Tap HOME at home to see the load and whether anything dropped. (v2.1 and v2.2 asked too much of
-  it, and dropped; v2.3 does the same sound in far less work.)
+- **The processor.** The four oscillators and their cables run on one of the FM-1's two cores; their filters, the mix
+  and the effects on the other (the filters and the mix since v2.5, to share the work out more evenly; the sound is the
+  same). Tap HOME at home to see the load, each core's part, and whether anything dropped.
 - **The guard** (v2.3). If either core comes close to its limit, something is faded out before the sound can break up:
   the reverb and echo, or a held bed or the quietest oscillator, never the last one. HOME's page then says EASED; it
   fades back by itself after about twelve seconds with room to spare.

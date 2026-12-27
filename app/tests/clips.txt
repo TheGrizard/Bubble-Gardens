@@ -66,3 +66,58 @@ expect clipvar1 1
 expect clipvar2 0
 expect arrlatch 0
 expect clip 2
+# the CLIPS page (v2.5, the owner's), SEQ's first: K1 picks the next clip, K2 ARRANGE (LATCHED when the keys started it;
+# turned down, let go), K3 TAKE TURNS; ARRANGE sticks through REC, a personality and the history
+tap SEQ
+wait 200
+expect page 31
+turn K1 1
+wait 100
+expect clipafter 3
+expect clipnext 3
+turn K1 -1
+expect clipnext 2
+press OCT+
+key w2 down 100
+wait 100
+key w2 up
+release OCT+
+wait 200
+expect arrlatch 1
+expect clipafter 3
+shot clips_latched.png
+turn K2 -1
+expect arrlatch 0
+expect arr 0
+turn K2 2
+expect arr 2
+shot clips_page.png
+wait 3000
+tap REC
+wait 6000
+expect pend 0
+expect arr 2
+expect clip 1
+expect clipafter 2
+press REC
+wait 1200
+release REC
+wait 6000
+expect pend 0
+expect arr 2
+press HOME
+wait 50
+tap OCT-
+wait 50
+release HOME
+wait 6000
+expect pend 0
+expect arr 2
+tap SEQ
+wait 200
+expect page 31
+turn K2 -9
+expect arr 0
+tap REC
+wait 6000
+expect arr 0

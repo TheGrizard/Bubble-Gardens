@@ -27,16 +27,12 @@ static const float TGAIN[NUM_TYPES] = { 0.39f, 0.58f, 0.46f, 0.46f, 0.62f, 2.42f
 
 static inline int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 static inline float from16(int16_t v) { return (float)v * (1.0f / 16384.0f); }
-static inline int16_t to16(float x) { x = clampf(x, -1.99f, 1.99f); return (int16_t)(x * 16384.0f); }
 static inline uint32_t xs(uint32_t *s) { uint32_t x = *s; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return *s = x; }
 static inline float noise_bi(uint32_t *s) { return (float)(int32_t)xs(s) * (1.0f / 2147483648.0f); }
 
 /* FREEZE's (v2.1): the garden's own sound of the last ~3 seconds (the oscillators that aren't FREEZE, through their
  * envelopes), at half the rate, 16-bit: 128 KB, in the pool on the device */
-#define FZ_N 65536
 #define FZ_RATE (SR * 0.5f)
-static int16_t fz_buf[FZ_N] PLAT_POOL;
-static int fz_w;
 
 /* the garden's register: the key's root between C3 and B3 (131-247 Hz), the first pair's notes from there and the
  * second's a third to a fifth above: low mids, layered, under the 2 kHz where Expectation Reality's hats live and
@@ -364,6 +360,11 @@ static void clip_apply(Engine *e, int k)
 }
 void engine_clip(Engine *e, int k) { if (k >= 0 && k < NCLIP) e->clip_next = k; }
 void engine_clip_arrange(Engine *e, int k, int on) { engine_clip(e, k); e->arr_latch = (uint8_t)(on != 0); }
+int engine_clip_after(const Engine *e)       /* (the clip after this one: the one picked, else ARRANGE's next, else the same again) */
+{
+    if (e->clip_next >= 0) return e->clip_next;
+    return clip_arr_on(e) ? CLIP_ORD[e->clip_ord + 1 >= NORD ? 1 : e->clip_ord + 1] : e->clip;
+}
 /* each block: a new patch starts its clips over; a clip's end: the one picked, else ARRANGE's next, else the same again */
 static void clip_step(Engine *e)
 {
@@ -530,6 +531,7 @@ void engine_block_begin(Engine *e, int nsub)
         while (ts > mx) ts *= 0.5f;              /* (a slow tempo's long ones: halved, still in time) */
         e->spk.time_s = ts; e->spk.rdec = clamp01((float)spc_get(q, SPC_RDEC) * (1.0f / 15.0f) + e->fx_add[5]);
         e->spk.rtone = clamp01((float)spc_get(q, SPC_RTONE) * (1.0f / 15.0f) + e->fx_add[6]); e->spk.rep = clamp01((float)spc_get(q, SPC_EREP) * (1.0f / 15.0f) + e->fx_add[8]);
+        engine_fx_begin(e, nsub);
     }
     Patch *p = e->p;
     int n = nsub * BLK; if (n > BLKN) n = BLKN;
@@ -1681,7 +1683,6 @@ void engine_block_patch(Engine *e)
     Patch *p = e->p;
     int n = e->nblk, nsub = n / BLK;
     uint32_t c0 = e->clock ? e->clock() : 0;
-    float *oL = e->dry[e->dcur][0], *oR = e->dry[e->dcur][1];
     /* TANGLE: the cables' depth (0 none, 50 as dealt, 100 twice) */
     float T = (float)p->tangle * 0.01f, tg = (T < 0.5f ? T * 2.0f : 1.0f + (T - 0.5f) * 2.0f) * clampf(1.0f + e->l_tangle, 0.0f, 2.5f);
     /* the cables in use this block: from, to (an oscillator and its input, or a cutoff), the amount gliding across it */
@@ -1758,61 +1759,41 @@ void engine_block_patch(Engine *e)
         for (int i = nc0; i < nc; i++) O.c[i].a = aix[O.c[i].from];
         /* SPACE's sends (v2.2): each oscillator's own, moved by the wiring and by how hard its note was, glided; a voice
          * holding several (VOICES ONE, PAIRS) sends as they do together, weighed by their levels */
-        float vr[NSRC] = { 0, 0, 0, 0 }, ve[NSRC] = { 0, 0, 0, 0 }, vrd[NSRC], ved[NSRC];
-        {   float r0[NSRC] = { 0, 0, 0, 0 }, e0[NSRC] = { 0, 0, 0, 0 }, r1[NSRC] = { 0, 0, 0, 0 }, e1[NSRC] = { 0, 0, 0, 0 }, wt[NSRC] = { 0, 0, 0, 0 };
+        VStep *vs = &vsteps[e->dcur][sb];
+        {   float r1[NSRC] = { 0, 0, 0, 0 }, e1[NSRC] = { 0, 0, 0, 0 }, wt[NSRC] = { 0, 0, 0, 0 };
             const float rv = (float)spc_get(p, SPC_RVEL) * (3.0f / 7.0f), ev = (float)spc_get(p, SPC_EVEL) * (3.0f / 7.0f);
             for (int s = 0; s < NSRC; s++) {
                 Src *S = &e->S[s]; const float hv = S->vn > 0.0f ? S->vn - 0.62f : 0.0f, w = (float)p->s[s].level + 0.01f; const int g = e->grp[s];
                 float a = clamp01(((float)p->s[s].rsend * 0.01f + S->l_rvs) * clampf(1.0f + rv * hv, 0.0f, 2.0f)), b = clamp01(((float)p->s[s].esend * 0.01f + S->l_ecs) * clampf(1.0f + ev * hv, 0.0f, 2.0f));
-                r0[g] += S->rs * w; e0[g] += S->es * w; wt[g] += w;
+                wt[g] += w;
                 S->rs += (a * a * 1.4f - S->rs) * 0.12f; S->es += (b * b * 1.4f - S->es) * 0.12f;
                 if (S->rs < 1e-6f) S->rs = 0.0f;
                 if (S->es < 1e-6f) S->es = 0.0f;
                 r1[g] += S->rs * w; e1[g] += S->es * w;
             }
-            for (int v = 0; v < e->nv; v++) {
-                float iw = wt[v] > 0.0f ? 1.0f / wt[v] : 0.0f;
-                vr[v] = r0[v] * iw; ve[v] = e0[v] * iw; vrd[v] = (r1[v] * iw - vr[v]) / (float)BLK; ved[v] = (e1[v] * iw - ve[v]) / (float)BLK;
-            }
+            for (int v = 0; v < NSRC; v++) { float iw = wt[v] > 0.0f ? 1.0f / wt[v] : 0.0f; vs->rs[v] = r1[v] * iw; vs->es[v] = e1[v] * iw; }
         }
-        float *oRs = e->snd[e->dcur][0] + sb * BLK, *oEs = e->snd[e->dcur][1] + sb * BLK;
-        int heard[NSRC];                         /* (EACH: the oscillators heard, each through its own voice) */
-        for (int s = 0; s < NSRC; s++) heard[s] = p->s[s].level && !(al && algo_is_mod(al, s));
         beat += dbeat;
         float fe8[NSRC][BLK / 8]; int live[NSRC];
-        for (int v = 0; v < e->nv; v++) live[v] = voice_env(e, &e->V[v], vca_of(e, v), b_env[v], b_evl[v], fe8[v]);
-        oscs_step(e, &O, nc0, live);
-        /* each voice through its own filter and envelope, mixed; FREEZE's ears (what's sounding, before the filter); the sends */
-        const float ow0 = e->lp_ow, hw0 = e->hp_w; e->lp_ow = ow_step(ow0, e->lp_open); e->hp_w = ow_step(hw0, e->hp_on);
-        float *L = oL + sb * BLK, *R = oR + sb * BLK;
-        memset(L, 0, BLK * sizeof *L); memset(R, 0, BLK * sizeof *R); memset(oRs, 0, BLK * sizeof *oRs); memset(oEs, 0, BLK * sizeof *oEs); memset(b_fz, 0, sizeof b_fz);
+        vs->nv = (uint8_t)e->nv; vs->live = vs->heard = vs->fz = vs->cut = 0; vs->own_on = (uint8_t)own_gate;
         for (int v = 0; v < e->nv; v++) {
-            Voice *V = &e->V[v]; int any = 0; float gl0 = 0.0f, gr0 = 0.0f;
-            for (int s = 0; s < NSRC; s++) {     /* (its oscillators, each at its level; EACH: its one, panned after the filter) */
-                if (e->grp[s] != v) continue;
-                Src *S = &e->S[s]; const float *x = &bx[s][2]; const float gl = S->gl, gr = S->gr, gld = S->gl_d, grd = S->gr_d; float own[BLK];
-                S->gl = gl + gld * (float)BLK; S->gr = gr + grd * (float)BLK; gl0 = gl; gr0 = gr;
-                if (own_gate) { own_life(S, own, x, own_hold && S->own_on, own_k); x = own; }
-                if (!live[v]) continue;
-                if (p->s[s].type != T_FREEZE) fz_hear(b_fz, x, b_evl[v], (gl + gr) * 0.5f, (gld + grd) * 0.5f);
-                if (each) { if (heard[s]) { memcpy(b_sum[0], x, sizeof b_sum[0]); any = 1; } }
-                else {
-                    if (!any) { memset(b_sum, 0, sizeof b_sum); any = 1; }
-                    cab_add(b_sum[0], x, gl, gld); cab_add(b_sum[1], x, gr, grd);
-                }
-            }
-            if (any) {
-                voice_filter(e, V, b_sum[0], each ? 0 : b_sum[1], fe8[v], ow0, e->lp_ow, hw0, e->hp_w);
-                if (each) mix_pan(L, R, b_mo, b_sum[0], b_evl[v], gl0, e->S[v].gl_d, gr0, e->S[v].gr_d);
-                else mix_two(L, R, b_mo, b_sum[0], b_sum[1], b_evl[v]);
-                if (vr[v] > 0.0f || vrd[v] != 0.0f) cab_add(oRs, b_mo, vr[v], vrd[v]);
-                if (ve[v] > 0.0f || ved[v] != 0.0f) cab_add(oEs, b_mo, ve[v], ved[v]);
-            } else for (int c = 0; c < 2; c++) { V->hlp[c] = V->hbp[c] = 0.0f; for (int k = 0; k < 4; k++) V->lad[c][k] = 0.0f; }   /* (silent: its filter
-                                                  * at rest, nothing worked out till its next note) */
-            V->lpf += V->lpf_d * (float)BLK; V->hpf += V->hpf_d * (float)BLK;
+            live[v] = voice_env(e, &e->V[v], vca_of(e, v), b_env[v], b_evl[v], fe8[v]); if (live[v]) vs->live |= (uint8_t)(1u << v);
+            for (int q = 0; q < BLK / 8; q++) vs->ev[v][q] = b_evl[v][q * 8 + 7];
         }
-        for (int j = 0; j < BLK; j += 2) { fz_buf[fz_w] = to16(soft_clip((b_fz[j] + b_fz[j + 1]) * 0.5f) * 1.5f); fz_w = fz_w + 1 >= FZ_N ? 0 : fz_w + 1; }   /* (FREEZE's: two
-                                                  * samples' worth into one, softly bounded) */
+        oscs_step(e, &O, nc0, live, sb);
+        /* the rest of the voice is the second core's, a block behind (vmix.h): all it needs of this step */
+        e->lp_ow = ow_step(e->lp_ow, e->lp_open); e->hp_w = ow_step(e->hp_w, e->hp_on);
+        vs->ow = e->lp_ow; vs->hw = e->hp_w; vs->lk = e->lk; vs->lcomp = e->lcomp;
+        for (int v = 0; v < e->nv; v++) { Voice *V = &e->V[v]; voice_cut(e, V, fe8[v], vs->gt[v]); V->lpf += V->lpf_d * (float)BLK; V->hpf += V->hpf_d * (float)BLK; vs->ho[v] = V->hpf; }
+        for (int s = 0; s < NSRC; s++) {
+            Src *S = &e->S[s];
+            S->gl += S->gl_d * (float)BLK; S->gr += S->gr_d * (float)BLK; vs->gl[s] = S->gl; vs->gr[s] = S->gr; vs->grp[s] = (uint8_t)e->grp[s];
+            if (own_gate) own_life(S, vs->own[s], own_hold && S->own_on, own_k); else for (int q = 0; q < BLK / 8; q++) vs->own[s][q] = S->own;
+            if (p->s[s].level && !(al && algo_is_mod(al, s))) vs->heard |= (uint8_t)(1u << s);   /* (EACH: the ones heard, each through its own voice) */
+            if (p->s[s].type != T_FREEZE) vs->fz |= (uint8_t)(1u << s);
+        }
+        for (int i = 0; i < nc; i++) if (O.c[i].kind == CK_CUT && O.c[i].to == 1) vs->cut = 1;
+        if (vs->cut) memcpy(&vcuth[e->dcur][sb * BLK], b_cut[1], sizeof b_cut[1]);
         /* the screen's waves: each oscillator's samples laid on one cycle at its pitch's phase, from the block's first
          * sub-block only (each block catching a different stretch of the cycle, so it fills within a few blocks); the
          * phase carried on through the rest */

@@ -98,6 +98,7 @@ static inline float op_lp(OnePole *o, float x) { o->z += o->a * (x + dn() - o->z
 static inline float op_hp(OnePole *o, float x) { return x - op_lp(o, x); }
 
 /* ---------- shapers ---------- */
+static inline int16_t to16(float x) { x = clampf(x, -1.99f, 1.99f); return (int16_t)(x * 16384.0f); }
 static inline float soft_clip(float x) { return x / (1.0f + fm_fabsf(x)); }   /* cheap and smooth */
 static inline float fold(float x)        /* a sine wavefolder: past +-1 the wave folds back */
 {

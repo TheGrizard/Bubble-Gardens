@@ -29,6 +29,9 @@ wait 2800
 shot tune.png
 tap SEQ
 wait 2800
+shot clips.png
+tap SEQ
+wait 2800
 shot seq1.png
 tap SEQ
 wait 2800

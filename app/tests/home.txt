@@ -27,6 +27,10 @@ wait 200
 expect page 2
 tap SEQ
 wait 200
+expect page 31
+shot clips.png
+tap SEQ
+wait 200
 expect page 3
 shot seq1.png
 tap SEQ

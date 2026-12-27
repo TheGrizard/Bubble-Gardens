@@ -14,8 +14,10 @@
 extern int engine_raw;
 #define SP_FN FX_RAM __attribute__((noinline))
 #include "space.h"
+#include "vmix.h"
 static Space spc PLAT_POOL;
-void engine_fx_init(void) { space_init(&spc); }
+void engine_fx_init(void) { space_init(&spc); vm = (__typeof__(vm)){ .ow = 0.0f }; }
+void engine_fx_begin(Engine *e, int nsub) { space_prep(&spc, e->spk.rdec, e->spk.rtone, e->spk.etype, e->spk.rep, nsub); }
 
 /* ------------------------------------------------------------------ the mix and the output's effects: DRIVE (tape-
  * like, uneven: warmth to fuzz), LO-FI (fewer samples, fewer bits),
@@ -147,7 +149,8 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
         /* each stage a pass of its own over the control step's 32 samples (its state in locals: short loops, kept in
          * registers) */
         float bl[BLK], br[BLK];
-        const float *dl = &e->dry[e->dcur ^ 1][0][sb * BLK], *dr = &e->dry[e->dcur ^ 1][1][sb * BLK];
+        float dl[BLK], dr[BLK], rs[BLK], es[BLK];
+        voices_mix(e, e->dcur ^ 1, sb, dl, dr, rs, es);
         {   /* the DC blocker (~10 Hz): what the oscillators' drives and the tangles leave, out whatever LOW CUT says */
             float cg = e->clean_g, x0 = e->dc_x[0], x1 = e->dc_x[1], y0 = e->dc_y[0], y1 = e->dc_y[1];
             for (int j = 0; j < BLK; j++) {
@@ -304,8 +307,7 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
              * Reality's kick and the leveller hold them with the rest */
             const float sg_ = e->space_g * e->clean_g;   /* (the guard's: faded out, then not worked out at all) */
             e->space_g = clampf(e->space_g + (e->eased_fx ? -0.02f : 0.02f), 0.0f, 1.0f);
-            if (e->space_g > 0.0f || sg_ > 0.0f) space_run(&spc, &e->snd[e->dcur ^ 1][0][sb * BLK], &e->snd[e->dcur ^ 1][1][sb * BLK], bl, br,
-                      e->spk.rtype, e->spk.rdec, e->spk.rtone, e->spk.etype, e->spk.time_s, e->spk.rep, sg_, e->space_g * e->clean_g);
+            if (e->space_g > 0.0f || sg_ > 0.0f) space_run(&spc, rs, es, bl, br, e->spk.rtype, e->spk.etype, e->spk.time_s, sg_, e->space_g * e->clean_g);
         }
         {   /* COMP (its ears: quick to rise, slow to fall, as COMP TYPE says), LOW CUT, the top (a gentle slope from ~6 kHz,
              * the air above left to Expectation Reality's hats, aliasing tamed), Expectation Reality's kick (the garden
