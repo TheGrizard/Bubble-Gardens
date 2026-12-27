@@ -326,3 +326,12 @@ effects) shared by all four oscillators: one voice.
   46-99 M/s (was 95-127), the effects 28-66 (was 30-79). The guard (engine.c guard_step). HOME: CPU % (voice+effects).
   ALWAYS check the device's code, not just callgrind: a branch whose release.yml prints app/build/bubble-gardens.dis, and
   ask the owner for HOME's reading. Pool nearly full (the build wants 8 KB of it free): the voices' own small buffers are in RAM. READ the whole build log: a trial build ending in anything but the .rfm1 name is a real failure.
+  On the device (v2.3, the owner's reading, 27 December 2026): CPU mid 70s, never over 80 %, no drops: about what the
+  instruction count alone said, so the cache wasn't most of it; the two cores' own figures not read yet.
+- v2.4 (the owner's): ZOOM on VENN and SIERPINSKI (settings' last spare byte `zoom` 0..32; VISUALS K4, or HOME held +
+  SELECT at home; `vis_z` octaves, gliding). SIERPINSKI is a path of corners (`sp_path`, SP_UP above the whole one at x1)
+  looked at where it leads, colours handed down by a rule (so a dive never recolours), notes' triangles as paths
+  (`sp_lit`; the 364-node tree and 5 KB gone). `line_in` draws only a line's part in the band: the fractal's drawing 23 M/s
+  at any ZOOM (43 before), VENN 24-40 (38 before), PATCH 23. STYLE PATCH and the MATRIX page draw every node and cable
+  (`node_of`: add new destinations there). FX's pages in the owner's order through PAGE_ORD (the pages' numbers unchanged):
+  REVERB SENDS, REVERB, ECHO SENDS, ECHO, EFFECTS, 2, 3; the VELOCITY knobs read LOUD / QUIET.

@@ -65,7 +65,7 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   the wiring; panning from a fixed spread to a random panner.
 - **A mutating matrix on the screen.** Coloured lines forming circles and squares, each edged with its oscillator's
   waveform as it sounds, overlapping, splitting into smaller ones with every note, morphing into other shapes. Or (since
-  v2.1) a Venn fan of translucent circles overlapping and blending, or a Sierpinski triangle endlessly zooming in, finer
+  v2.1) a Venn fan of translucent circles overlapping and blending, or a Sierpinski triangle endlessly zooming in (both with a ZOOM of your own since v2.4), finer
   as the music gets busier.
 
 ## Building

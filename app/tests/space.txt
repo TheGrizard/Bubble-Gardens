@@ -1,9 +1,16 @@
 # SPDX-License-Identifier: MPL-2.0
-# SPACE (v2.2): the REVERB's and the ECHO's pages, FX's last four: each knob sets what it says, and all of it is kept
+# SPACE (v2.2): the REVERB's and the ECHO's pages, FX's first four (v2.4, the owner's: the sends first, then the settings): each knob sets what it says, and all of it is kept
 wait 2000
 tap FX
-tap FX
-tap FX
+wait 200
+expect page 28
+turn K1 -60
+turn K1 10
+turn K4 -60
+turn K4 25
+expect rsend0 20
+expect rsend3 50
+shot reverbsends
 tap FX
 wait 200
 expect page 27
@@ -23,14 +30,11 @@ expect spc3 5
 shot reverb
 tap FX
 wait 200
-expect page 28
-turn K1 -60
-turn K1 10
-turn K4 -60
-turn K4 25
-expect rsend0 20
-expect rsend3 50
-shot reverbsends
+expect page 30
+turn K2 -60
+turn K2 30
+expect esend1 60
+shot echosends
 tap FX
 wait 200
 expect page 29
@@ -47,13 +51,6 @@ expect spc5 10
 expect spc6 7
 expect spc7 -4
 shot echo
-tap FX
-wait 200
-expect page 30
-turn K2 -60
-turn K2 30
-expect esend1 60
-shot echosends
 expect spc0 3
 expect spc3 5
 tap SAVE
@@ -76,7 +73,17 @@ tap FX
 tap FX
 tap FX
 tap FX
+tap HOME
+wait 500
+tap FX
+tap FX
+tap FX
 tap FX
 tap FX
 wait 200
 expect page 12
+tap FX
+tap FX
+tap FX
+wait 200
+expect page 28

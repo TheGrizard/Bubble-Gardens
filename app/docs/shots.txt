@@ -53,24 +53,22 @@ wait 2800
 shot fenv.png
 tap FX
 wait 2800
-shot fx.png
-tap FX
-wait 2800
-shot fx2.png
-tap FX
-wait 200
+shot reverbsends.png
 tap FX
 wait 2800
 shot reverb.png
 tap FX
 wait 2800
-shot reverbsends.png
+shot echosends.png
 tap FX
 wait 2800
 shot echo.png
 tap FX
 wait 2800
-shot echosends.png
+shot fx.png
+tap FX
+wait 2800
+shot fx2.png
 tap LFO
 wait 2800
 shot matrix.png
@@ -143,6 +141,16 @@ turn K1 1
 tap HOME
 wait 3000
 shot home_venn.png
+press HOME
+turn SELECT 14
+wait 500
+release HOME
+wait 2500
+shot home_venn_zoom.png
+press HOME
+turn SELECT -40
+release HOME
+wait 1500
 tap GLO
 tap GLO
 tap GLO
@@ -150,6 +158,16 @@ turn K1 1
 tap HOME
 wait 3000
 shot home_sierpinski.png
+press HOME
+turn SELECT 18
+wait 500
+release HOME
+wait 3500
+shot home_sierpinski_zoom.png
+press HOME
+turn SELECT -40
+release HOME
+wait 1500
 tap GLO
 tap GLO
 tap GLO

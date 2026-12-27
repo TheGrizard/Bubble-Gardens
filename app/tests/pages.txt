@@ -1,7 +1,10 @@
 # every page's knobs move what they say (EFFECTS 2's once did nothing: its kinds were numbered among Bluetooth's)
 wait 2000
 tap FX
-wait 200
+tap FX
+tap FX
+tap FX
+tap FX
 tap FX
 wait 200
 expect page 13
@@ -96,7 +99,10 @@ expect root0 0
 turn K4 2
 expect root0 2
 tap FX
-wait 200
+tap FX
+tap FX
+tap FX
+tap FX
 tap FX
 tap FX
 wait 200

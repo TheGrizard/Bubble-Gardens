@@ -73,7 +73,7 @@ The pages, one button each, pressed again for the next:
 | EDIT | OSCILLATOR, TUNING |
 | SEQ | SEQUENCER 1, SEQ 1 PLAYS, SEQUENCER 2, SEQ 2 PLAYS, LANES, ACCENTS |
 | ENV | ENVELOPE, FILTER, FILTER ENV |
-| FX | EFFECTS, EFFECTS 2, EFFECTS 3, REVERB, REVERB SENDS, ECHO, ECHO SENDS |
+| FX | REVERB SENDS, REVERB, ECHO SENDS, ECHO, EFFECTS, EFFECTS 2, EFFECTS 3 |
 | LFO | MATRIX, LFOS, MOTION |
 | GLO | MACROS, PERSONALITY, VISUALS, SCALE, CHORDS |
 | ARP | MIDI, CHANNELS, USB AUDIO, BLUETOOTH |
@@ -104,7 +104,7 @@ You can also try it without an FM-1 in the [browser emulator](../emu/).
 5. **Press GLO** and turn **K4 (DRIFT)** up: the four oscillators start fading in and out and wandering round the
    stereo, their sounds morphing. Turn **K3 (EVOLVE)** up too: the sequences rewrite themselves and the balance
    shifts every few bars.
-6. **Press LFO** to see the patch: the four oscillators round the filter, the cables between them.
+6. **Press LFO** to see the patch: the oscillators, sequencers, LFOs and effects, and every cable between them.
 7. **Press the white keys**: the sixteen clips, the parts of a track (section 15). Hold **HOME** and play them: the
    whole voice, in the scale, over the sequencers.
 8. **SAVE** a patch you like. Stop with **PLAY** before switching off, and wait a few seconds: it keeps your settings.
@@ -176,7 +176,7 @@ neighbours, in the four oscillators' colours (A, B, C, D, as on the header's fou
 ![After a REC: a new palette](img/home_after.png)
 
 VISUALS (GLO three times) has **STYLE**: MATRIX, or PATCH, which draws the patch itself at home, as on the MATRIX
-page, each oscillator ringed by its wave:
+page: everything in it, wired up (section 11):
 
 ![STYLE PATCH](img/home_patch.png)
 
@@ -191,6 +191,13 @@ Since v2.1 two more:
   path down into it, filling a triangle in its oscillator's colour.
 
 ![STYLE VENN](img/home_venn.png) ![STYLE SIERPINSKI](img/home_sierpinski.png)
+
+**ZOOM** (since v2.4): at home, **hold HOME and turn SELECT** to go closer into either, the whole screen showing it (or
+VISUALS' K4). SIERPINSKI goes to 16 times, always looking at the very point it's falling into, so there's more of it
+however close you are, and notes light the triangles you can see. VENN goes to 4 times, drifting round where the circles
+cross; closer in, each circle holds a fan of its own, and each of those another. It's kept with the settings.
+
+![VENN zoomed in](img/home_venn_zoom.png) ![SIERPINSKI zoomed in](img/home_sierpinski_zoom.png)
 
 (Going back to a firmware before v2.1 shows MATRIX for these two, and keeps every setting and patch. Since v2.1 a new
 FM-1, or one on MATRIX before, starts on SIERPINSKI.)
@@ -541,6 +548,64 @@ shapes each note.
 
 ## 10. FX: the effects
 
+The reverb and the echo first, each its sends and then its settings (since v2.4), then the rest.
+
+### REVERB SENDS (FX; new in v2.2)
+
+![REVERB SENDS](img/reverbsends.png)
+
+K1 to K4: how much of **A**, **B**, **C** and **D** goes to the reverb, each its own. At 0 an oscillator stays dry.
+(With VOICES on ONE or PAIRS the oscillators sharing a voice share a send too, somewhere between theirs, by their levels.)
+
+### REVERB (FX twice; new in v2.2)
+
+![REVERB](img/reverb.png)
+
+| Knob | Setting | Range |
+|---|---|---|
+| K1 | **TYPE** | the five below |
+| K2 | **DECAY**: how long it rings (REVERSE: how long a stretch it turns round, too) | short to long |
+| K3 | **TONE** | dark to bright |
+| K4 | **VELOCITY**: which notes go in more, by how hard each is played | QUIET 7 (the soft notes wash out, the loud ones stay dry) → OFF (all alike) → LOUD 7 (the accents splash out, the rest stay dry) |
+
+| Type | What it is |
+|---|---|
+| **ROOM** | a small room round the sound: a fifth of a second to a second or two |
+| **SPRING** | two springs, as in an old amp: boingy and splashy, the highs dripping in after the lows |
+| **AMBIENT** | huge and slow, gently moving: up to about ten seconds or more |
+| **REVERSE** | the last moment played backwards, swelling up, in a small space |
+| **GRAINS** | a cloud: grains of the last half second or so, some backwards, some an octave up or down, blurred into a long space |
+
+### ECHO SENDS (FX three times; new in v2.2)
+
+![ECHO SENDS](img/echosends.png)
+
+K1 to K4: how much of **A**, **B**, **C** and **D** goes to the echo.
+
+### ECHO (FX four times; new in v2.2)
+
+![ECHO](img/echo.png)
+
+| Knob | Setting | Range |
+|---|---|---|
+| K1 | **TYPE** | CLEAN (one plain delay), PING PONG (left, right, left), TAPE (wow and flutter, each repeat darker and thinner; turn TIME and the repeats bend in pitch as the tape speeds up or slows down) |
+| K2 | **TIME** | 15, 40 and 90 MS, then in time: 1/32, 1/16T, 1/16, 1/8T, 1/16D, 1/8, 1/4T, 1/8D, 1/4, 5/16, 1/2T, 1/4D, 1/2 (T a triplet, D dotted; one too long for a slow tempo is halved, still in time) |
+| K3 | **REPEATS** | one to a great many; never running away |
+| K4 | **VELOCITY** | as the REVERB's |
+
+**Making them move.** Every send, the REVERB's DECAY and TONE and the ECHO's TIME and REPEATS are places in the wiring
+(the MATRIX, below), for LFOs, lanes and cables. The one to try first: a cable FROM **VEL 1** (how hard sequencer 1's
+notes are) TO **A ECHO**: the hard notes thrown out into the echo, the soft ones left dry.
+
+REC deals the types, the settings and the sends to suit the personality (the bass left dry, or nearly, except in
+TEMPLE; one roll in ten dry, never TEMPLE's); FX held + REC deals them again. Patches saved before v2.2 come in with
+every send at 0, sounding as they did.
+
+**Going back** to a firmware before v2.2 isn't safe for your patches: the older one doesn't know the new wiring, and can
+start over with none of them.
+
+### EFFECTS (FX five times)
+
 ![EFFECTS](img/fx.png)
 
 | Knob | Setting | Range |
@@ -550,11 +615,11 @@ shapes each note.
 | K3 | **COMP**: a compressor squeezing the voice together (its make-up automatic: turning it up never dips the level) | glue to pumping |
 | K4 | **WIDTH**: how far apart the oscillators' pans spread (and, under halfway, how far an LFO pans them). Yours: a roll keeps it, except that BLOOM brings it down to 20 at most (near mono), FIZZ to 45 (since v2.1; 20 before) | mono to wide |
 
-They work on the whole voice, after the envelope, in this order: LO-FI, CHORUS, the REVERB and ECHO (since v2.2, below),
+They work on the whole voice, after the envelope, in this order: LO-FI, CHORUS, the REVERB and ECHO (since v2.2, above),
 then COMP. (Each oscillator has an ENTROPY of its own, on the
 OSCILLATOR page, before the mix: its wave pulled out of shape inside the patch, where the cables pick it up.)
 
-### EFFECTS 2 (FX again)
+### EFFECTS 2 (FX six times)
 
 ![EFFECTS 2](img/fx2.png)
 
@@ -581,7 +646,7 @@ COMP's level is matched as it plays: turning it up, or changing its mode, change
 Patches from before v0.6 come in with the chorus off (JUNO I), their lo-fi as it was, COMP on GLUE and PANNING as it
 was. (DRIVE on EFFECTS became CHORUS in v0.6.)
 
-### EFFECTS 3 (FX three times)
+### EFFECTS 3 (FX seven times)
 
 A **frequency shifter**, Bode-style: every partial moved by the same number of Hz, so they leave their harmony.
 
@@ -593,69 +658,25 @@ A **frequency shifter**, Bode-style: every partial moved by the same number of H
 Just off the middle (a Hz or two) it's a slow swirl, a barber-pole phaser; further out, metallic and bell-like, then
 clangorous. It comes before the CHORUS. Patches from before v0.7 come in with it off.
 
-### REVERB (FX four times; new in v2.2)
-
-![REVERB](img/reverb.png)
-
-| Knob | Setting | Range |
-|---|---|---|
-| K1 | **TYPE** | the five below |
-| K2 | **DECAY**: how long it rings (REVERSE: how long a stretch it turns round, too) | short to long |
-| K3 | **TONE** | dark to bright |
-| K4 | **VELOCITY**: which notes go in | SOFT 7 (the quiet ones) → OFF (all alike) → HARD 7 (the loud ones) |
-
-| Type | What it is |
-|---|---|
-| **ROOM** | a small room round the sound: a fifth of a second to a second or two |
-| **SPRING** | two springs, as in an old amp: boingy and splashy, the highs dripping in after the lows |
-| **AMBIENT** | huge and slow, gently moving: up to about ten seconds or more |
-| **REVERSE** | the last moment played backwards, swelling up, in a small space |
-| **GRAINS** | a cloud: grains of the last half second or so, some backwards, some an octave up or down, blurred into a long space |
-
-### REVERB SENDS (FX five times; new in v2.2)
-
-![REVERB SENDS](img/reverbsends.png)
-
-K1 to K4: how much of **A**, **B**, **C** and **D** goes to the reverb, each its own. At 0 an oscillator stays dry.
-(With VOICES on ONE or PAIRS the oscillators sharing a voice share a send too, somewhere between theirs, by their levels.)
-
-### ECHO (FX six times; new in v2.2)
-
-![ECHO](img/echo.png)
-
-| Knob | Setting | Range |
-|---|---|---|
-| K1 | **TYPE** | CLEAN (one plain delay), PING PONG (left, right, left), TAPE (wow and flutter, each repeat darker and thinner; turn TIME and the repeats bend in pitch as the tape speeds up or slows down) |
-| K2 | **TIME** | 15, 40 and 90 MS, then in time: 1/32, 1/16T, 1/16, 1/8T, 1/16D, 1/8, 1/4T, 1/8D, 1/4, 5/16, 1/2T, 1/4D, 1/2 (T a triplet, D dotted; one too long for a slow tempo is halved, still in time) |
-| K3 | **REPEATS** | one to a great many; never running away |
-| K4 | **VELOCITY** | as the REVERB's |
-
-### ECHO SENDS (FX seven times; new in v2.2)
-
-![ECHO SENDS](img/echosends.png)
-
-K1 to K4: how much of **A**, **B**, **C** and **D** goes to the echo.
-
-**Making them move.** Every send, the REVERB's DECAY and TONE and the ECHO's TIME and REPEATS are places in the wiring
-(the MATRIX, below), for LFOs, lanes and cables. The one to try first: a cable FROM **VEL 1** (how hard sequencer 1's
-notes are) TO **A ECHO**: the hard notes thrown out into the echo, the soft ones left dry.
-
-REC deals the types, the settings and the sends to suit the personality (the bass left dry, or nearly, except in
-TEMPLE; one roll in ten dry, never TEMPLE's); FX held + REC deals them again. Patches saved before v2.2 come in with
-every send at 0, sounding as they did.
-
-**Going back** to a firmware before v2.2 isn't safe for your patches: the older one doesn't know the new wiring, and can
-start over with none of them.
-
 ## 11. LFO: the matrix, the LFOs and MOTION
 
 ### MATRIX (LFO)
 
 ![MATRIX](img/matrix.png)
 
-The matrix shows the patch: the four oscillators round the filter (**F**), each cable a curve sagging between them in
-its source's colour, brighter as it bites; a cable into its own oscillator is a small loop above it. Each oscillator's
-circle is ringed by its wave and swells as it sounds; a hidden one is dim. The chosen slot is drawn white.
+The matrix shows the whole patch (since v2.4; before, only the oscillators and their cables):
+
+- in the middle the four oscillators round the filter (**F**), each circle ringed by its wave and swelling as it sounds;
+  a hidden one is dim;
+- along the top the six LFOs (**L1** to **L6**), dim when nothing's patched from them;
+- at the sides the two sequencers (**S1**, **S2**), a line to each oscillator they play, brighter as it sounds;
+- along the bottom the effects, in the order the sound goes through them: SHFT (the frequency shifter), CHOR, LOFI,
+  REV, ECHO, CMP (COMP) and WID (WIDTH), with each oscillator's sends running down to REV and ECHO;
+- and, when something's patched to them, **ENV** (the attacks and decays) and **MIX** (TANGLE, SWING, VECTOR).
+
+Each cable, LFO and lane is a curve sagging from where it comes to where it goes, in its source's colour (the
+oscillators' own, the sequencers amber, the LFOs blue), brighter as it moves; a cable into its own oscillator is a small
+loop above it. The chosen slot is drawn white. STYLE PATCH (VISUALS) shows it over the whole screen at home.
 
 The matrix has **eighteen slots**: ten cables, six LFOs and the two sequencers' **lanes**. Choose one with **K1 (SLOT)**
 or the **SELECT** knob.
@@ -887,6 +908,7 @@ Whatever the personality, every roll starts **gentle**, for you to push:
 | K1 | **STYLE**: MATRIX (the lines, circles and squares), PATCH (the patch, as on the MATRIX page), VENN (overlapping circles, blending) or SIERPINSKI (the triangle of triangles, always zooming in, finer as the music gets busier) |
 | K2 | **SPEED**: how fast the shapes mutate and the splits fall back |
 | K3 | **BRIGHT** |
+| K4 | **ZOOM** (since v2.4): how close in, on VENN (x1 to x4) and SIERPINSKI (x1 to x16); the others have none |
 
 ### SCALE (GLO four times)
 

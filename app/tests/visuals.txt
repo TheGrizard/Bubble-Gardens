@@ -34,12 +34,36 @@ expect style 3
 tap HOME
 wait 2000
 shot sierpinski.png
+# ZOOM (v2.4): VISUALS' K4, and at home HOME held + SELECT (the octaves put away meanwhile, HOME's info not shown)
+tap GLO
+tap GLO
+tap GLO
+wait 200
+turn K4 -40
+expect zoom 0
+turn K4 8
+expect zoom 8
+tap HOME
+wait 500
+press HOME
+turn SELECT 8
+wait 300
+expect zoom 16
+shot zooming.png
+turn SELECT 40
+expect zoom 32
+turn SELECT -8
+expect zoom 24
+release HOME
+wait 1500
+shot zoomed.png
 tap PLAY
 wait 9500
 reboot
 wait 3500
 expect style 3
 expect vis 2
+expect zoom 24
 tap GLO
 tap GLO
 tap GLO
@@ -55,3 +79,12 @@ turn K1 -1
 wait 200
 expect style 0
 expect vis 0
+# no ZOOM on MATRIX: the knob and the gesture leave it as it was
+turn K4 -5
+expect zoom 24
+tap HOME
+wait 200
+press HOME
+turn SELECT -5
+expect zoom 24
+release HOME

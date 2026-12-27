@@ -12,7 +12,8 @@
  *                      MIDI; pressed again EDIT: TUNING; SEQ: SEQ 1 PLAYS, SEQUENCER 2, SEQ 2 PLAYS, LANES; ENV: FILTER;
  *                      LFO: LFOS, MOTION; GLO: PERSONALITY, VISUALS, SCALE; ARP: CHANNELS, USB AUDIO, BLUETOOTH
  *   HOME tapped at HOME   the processor's load, and whether saving works
- *   SELECT, SEL        the oscillator the OSCILLATOR and TUNING pages show (on MATRIX, the slot)
+ *   SELECT, SEL        the oscillator the OSCILLATOR and TUNING pages show (on MATRIX, the slot); HOME held + SELECT
+ *                      at home: the visuals' ZOOM
  *   PRESET             the chosen oscillator's type;   ALGORITHM   your saved patches
  *   REC                a new patch; held: new sequencers on the same instrument; SEL held + REC: a new instrument
  *                      playing the same sequences; HOME held + REC: the cables and LFOs rewired
@@ -41,7 +42,9 @@ typedef struct {
                                           * three); the screen's palette and STYLE */
     uint8_t usb_full, usb_lvl, bright, bt_on;   /* USB AUDIO's CONTROL (bit 0: FIXED) and OUTPUT (bit 1: CLEAN), GAIN;
                                           * VISUALS' BRIGHT; BT MIDI (bits 0-1: OFF, FIND ME, HOST; bit 2 CLOCK THRU) */
-    uint8_t speed, vis, once, spare2;    /* VISUALS' SPEED; once: what an update did once (bit 0: v2.1's SIERPINSKI);
+    uint8_t speed, vis, once, zoom;      /* VISUALS' SPEED; once: what an update did once (bit 0: v2.1's SIERPINSKI);
+                                          * zoom (v2.4, in the last spare byte: 0 as before): VENN's and
+                                          * SIERPINSKI's, 0 .. ZOOM_MAX;
                                           * vis (v2.1, in a spare byte): 1 VENN, 2 SIERPINSKI, with STYLE
                                           * left on MATRIX (so an older firmware, going back, shows its MATRIX and keeps the settings) */
     Patch cur;
@@ -53,6 +56,7 @@ static settings_t set;
 static uint8_t save_over;
 static uint32_t xr_seen, xr_saves, save_end;
 #define NPAL 16
+#define ZOOM_MAX 32                     /* (SIERPINSKI's 8 steps an octave, to x16; VENN's 16, to x4) */
 static uint8_t set_dirty;
 static int store_ok = 1;
 static uint32_t autosave_at;
@@ -166,6 +170,7 @@ static void settings_load(void)
     }
     else n = -1;
     if (set.bt_on > 7u || (set.bt_on & 3u) > 2u) set.bt_on = 0;
+    if (n >= 0 && set.zoom > ZOOM_MAX) set.zoom = 0;
     if (n < 0 || !settings_ok()) {
         settings_defaults();
         store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
@@ -380,9 +385,20 @@ static const char *const PAGE_NAME[NPAGES] = { "HOME", "OSCILLATOR", "TUNING", "
     "SCALE", "CHORDS", "MIDI", "CHANNELS", "USB AUDIO", "BLUETOOTH", "REVERB", "REVERB SENDS", "ECHO", "ECHO SENDS" };
 static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_ENV, B_ENV, B_ENV, B_FX, B_FX, B_FX, B_LFO,
     B_LFO, B_LFO, B_GLO, B_GLO, B_GLO, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_ARP, B_FX, B_FX, B_FX, B_FX };
+/* the order a button's pages come in (v2.4, the owner's: FX's begin with the REVERB's and the ECHO's, the sends first):
+ * the pages' own numbers stay as they were */
+static const uint8_t PAGE_ORD[NPAGES] = { PG_HOME, PG_RVS, PG_RV, PG_ECS, PG_EC, PG_OSC, PG_OSC + 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26 };
+_Static_assert(PG_OSC == 1 && PG_FX == 12 && PG_BT == 26, "PAGE_ORD goes by the pages' numbers");
+/* button b's pages: how many, and pg's place among them */
+static int page_dots(int pg, int *at)
+{
+    int n = 0; *at = 0;
+    for (int i = 1; i < NPAGES; i++) if (PAGE_BTN[PAGE_ORD[i]] == PAGE_BTN[pg]) { if (PAGE_ORD[i] == pg) *at = n; n++; }
+    return n;
+}
 enum { K_NONE, K_PCT, K_TYPE, K_RATIO, K_OCT, K_PAN, K_GEN, K_LEN, K_RATE, K_VOICING, K_RANGE, K_LDST, K_OSCS, K_VCA,
        K_LOWCUT, K_SLOT, K_FROM, K_TO, K_AMT, K_LFO, K_LSHAPE, K_LRATE, K_PERS, K_ALGO, K_PROG, K_PBARS, K_ARR, K_CR, K_STYLE, K_KEY, K_SCALE, K_TEMPO, K_ONOFF,
-       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING, K_VMODE, K_SHIFT, K_LTRIG, K_SPC,
+       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING, K_VMODE, K_SHIFT, K_LTRIG, K_SPC, K_ZOOM,
        K_BT, K_BTDEV, K_BTLINK };   /* (Bluetooth's last: from K_BT on, knob_turn treats a knob as Bluetooth's) */
 /* where: 0 the patch, 1 the chosen oscillator, 2 the settings, 3 sequencer 1, 4 sequencer 2, 5 the matrix's slot,
  * 6 the chosen LFO */
@@ -414,7 +430,7 @@ static const Knob PAGES[NPAGES][4] = {
     { { "MOOD", K_PCT, 0, PO(mood) }, { "ACTIVITY", K_PCT, 0, PO(activity) }, { "EVOLVE", K_PCT, 0, PO(evolve) }, { "DRIFT", K_PCT, 0, PO(drift) } },
     { { "PERSONA", K_PERS, 0, PO(pers) }, { "DYNAMICS", K_PCT, 0, PO(dyn) }, { "BREAKS", K_PCT, 0, PO(brk) }, { "ALGO", K_ALGO, 0, PO(algo) } },   /* (v1.8: shorter
                                                   * names, the long ones ran into their neighbours) */
-    { { "STYLE", K_STYLE, 2, SO(style) }, { "SPEED", K_PCT, 2, SO(speed) }, { "BRIGHT", K_PCT, 2, SO(bright) }, { "", K_NONE, 2, 0 } },
+    { { "STYLE", K_STYLE, 2, SO(style) }, { "SPEED", K_PCT, 2, SO(speed) }, { "BRIGHT", K_PCT, 2, SO(bright) }, { "ZOOM", K_ZOOM, 2, SO(zoom) } },
     { { "KEY", K_KEY, 0, PO(key) }, { "SCALE", K_SCALE, 0, PO(scale) }, { "SWING", K_PCT, 0, PO(swing) }, { "TEMPO", K_TEMPO, 0, PO(tempo) } },
     { { "CHORD PROG", K_PROG, 0, PO(prog) }, { "EACH CHORD", K_PBARS, 0, PO(prog_bars) }, { "ARRANGE", K_ARR, 0, PO(arr) }, { "TAKE TURNS", K_CR, 0, PO(cr) } },
     { { "CLOCK", K_CLOCK, 2, SO(sync) }, { "NOTES OUT", K_ONOFF, 2, SO(midi_on) }, { "LISTEN", K_ONOFF, 2, SO(listen) }, { "CC IN", K_ONOFF, 2, SO(cc_in) } },
@@ -469,6 +485,7 @@ static struct {
     int oct_used[2], oct_held[2];          /* (OCT- / OCT+: held as a black key is pressed, a latch: the octave not moved) */
     int8_t lat1; uint32_t lat_until;       /* the latched performance effect (its key + 1; 0 none), till the tick (0 for good) */
     uint32_t panel_until; int panel_kind;
+    int zooming; uint32_t zoom_until;       /* (HOME held + SELECT: zooming; its size shown till then) */
     uint32_t last_view, last_head;
     float t;
     uint32_t uiq_tail;
@@ -581,6 +598,16 @@ static int oscs_pos(const uint8_t *to)
 }
 
 /* STYLE: MATRIX, PATCH, VENN, SIERPINSKI (the last two in their own byte: see settings_t.vis) */
+static int zoomable(void) { return !set.style && (set.vis == 1 || set.vis == 2); }
+/* the zoom's size in octaves: x1 to x16 on SIERPINSKI, to x4 on VENN */
+static float zoom_oct(void) { return !zoomable() ? 0.0f : (float)set.zoom * (set.vis == 2 ? 0.125f : 0.0625f); }
+static void zoom_text(char *s)               /* "x2.8"; "-" on a style that has none */
+{
+    if (!zoomable()) { text_cat(s, "-"); return; }
+    int t = (int)(fm_exp2f(zoom_oct()) * 10.0f + 0.5f); char n[8];
+    text_cat(s, "x"); int_text(t / 10, n); text_cat(s, n);
+    if (t < 100) { text_cat(s, "."); int_text(t % 10, n); text_cat(s, n); }
+}
 static int style_val(void) { return set.vis == 1 || set.vis == 2 ? 1 + set.vis : set.style ? 1 : 0; }
 
 static void knob_text(int pg, int k, char *s)
@@ -589,6 +616,7 @@ static void knob_text(int pg, int k, char *s)
     s[0] = 0;
     switch (kn->kind) {
     case K_NONE: break;
+    case K_ZOOM: zoom_text(s); break;
     case K_REC: text_cat(s, v & 1 ? "FIXED" : "MASTER"); break;
     case K_ROUTE: text_cat(s, v >> 1 & 1 ? "CLEAN" : "MIX"); break;
     case K_STYLE: { static const char *const SN[4] = { "MATRIX", "PATCH", "VENN", "SIERPINSKI" }; text_cat(s, SN[style_val() & 3]); break; }
@@ -670,7 +698,7 @@ static void knob_text(int pg, int k, char *s)
     case K_SPC: {
         int w = kn->off, x = spc_get(&set.cur, w);
         if (w == SPC_RTYPE) text_cat(s, REVERB_NAME[x]); else if (w == SPC_ETYPE) text_cat(s, ECHO_NAME[x]); else if (w == SPC_ETIME) text_cat(s, ETIME_NAME[x]);
-        else if (spc_vel(w)) { if (!x) text_cat(s, "OFF"); else { text_cat(s, x > 0 ? "HARD " : "SOFT "); int_text(x > 0 ? x : -x, s + 5); } }
+        else if (spc_vel(w)) { if (!x) text_cat(s, "OFF"); else { char n[4]; text_cat(s, x > 0 ? "LOUD " : "QUIET "); int_text(x > 0 ? x : -x, n); text_cat(s, n); } }
         else int_text((x * 100 + 7) / 15, s);
         break;
     }
@@ -685,6 +713,7 @@ static float knob_frac(int pg, int k)
     const Knob *kn = knob_of(pg, k); uint8_t *pp = knob_ptr(pg, k); uint8_t v = pp ? *pp : 0;
     switch (kn->kind) {
     case K_NONE: return 0.0f;
+    case K_ZOOM: return zoomable() ? (float)set.zoom / (float)ZOOM_MAX : 0.0f;
     case K_REC: return (float)(v & 1);
     case K_ROUTE: return (float)(v >> 1 & 1);
     case K_STYLE: return (float)style_val() / 3.0f;
@@ -976,7 +1005,7 @@ static void slot_turn(int kind, int d)
 static void knob_turn(int k, int d)
 {
     const Knob *kn = knob_of(ui.page, k); uint8_t *p = knob_ptr(ui.page, k); uint8_t was = p ? *p : 0;
-    if (kn->kind == K_NONE) return;
+    if (kn->kind == K_NONE || (kn->kind == K_ZOOM && !zoomable())) return;
     if (kn->kind == K_SPC) {                     /* (v2.2: the REVERB's and the ECHO's, in the patch's spare bits) */
         int w = kn->off, x = clamp(spc_get(&set.cur, w) + d, spc_vel(w) ? -7 : 0, SPC_HI[w]);
         spc_set(&set.cur, w, x); if (eng.pend_on) spc_set(&eng.pend, w, x);
@@ -1013,6 +1042,7 @@ static void knob_turn(int k, int d)
     switch (kn->kind) {
     case K_REC: case K_ROUTE: hi = 1; step = 1; break;
     case K_STYLE: hi = 3; step = 1; break;
+    case K_ZOOM: hi = ZOOM_MAX; step = 1; break;
     case K_ULVL: step = 5; break;
     case K_TYPE: hi = NUM_TYPES - 1; step = 1; wrap = 1; break;
     case K_RATIO: hi = NUM_RATIOS - 1; step = 1; break;
@@ -1216,10 +1246,11 @@ static void input(void)
         static const uint8_t BTNS[7] = { B_EDIT, B_SEQ, B_ENV, B_FX, B_LFO, B_GLO, B_ARP };
         for (int b = 0; b < 7; b++) {
             if (!(down >> BTNS[b] & 1u)) continue;
-            int first = -1, next = -1, here = PAGE_BTN[ui.page] == BTNS[b];
-            for (int pg = 1; pg < NPAGES; pg++) if (PAGE_BTN[pg] == BTNS[b]) {
-                if (first < 0) first = pg;
-                if (here && pg > ui.page && next < 0) next = pg;
+            int first = -1, next = -1, here = PAGE_BTN[ui.page] == BTNS[b], past = 0;
+            for (int i = 1; i < NPAGES; i++) if (PAGE_BTN[PAGE_ORD[i]] == BTNS[b]) {
+                if (first < 0) first = PAGE_ORD[i];
+                if (past && next < 0) next = PAGE_ORD[i];
+                if (PAGE_ORD[i] == ui.page) past = here;
             }
             page_to(here ? (next >= 0 ? next : first) : first);
         }
@@ -1266,8 +1297,17 @@ static void input(void)
         if (ui.page != PG_HOME) knob_turn(k, (int)d);
         else { home_turn(k, (int)d, home); if (home) ui.home_used = 1; }
     }
-    if (home && ui.page == PG_HOME) { ui.panel_kind = 1; ui.panel_until = plat_ms() + 300u; }
-    if ((d = enc(EN_SELECT)) != 0) { if (ui.page == PG_MATRIX) { ui.slot = ((ui.slot + (int)d) % NSLOT + NSLOT) % NSLOT; ui.last_knob = 0; ui.knob_at = plat_ms(); } else select_osc(ui.sel + (int)d); }
+    if ((d = enc(EN_SELECT)) != 0 && home && ui.page == PG_HOME) {   /* (HOME held + SELECT, v2.4: VENN's and SIERPINSKI's ZOOM, the
+                                                  * whole screen seen: the octaves put away till HOME's let go) */
+        ui.home_used = ui.zooming = 1; ui.panel_until = ui.pop_until = 0;
+        if (zoomable()) { set.zoom = (uint8_t)clamp((int)set.zoom + (int)d, 0, ZOOM_MAX); autosave_at = plat_ms() + AUTOSAVE_MS; ui.zoom_until = plat_ms() + 900u; }
+        else { pop("ZOOM", "VENN, SIERPINSKI", C_TXT); ui.pop_until = plat_ms() + 1200u; }
+        if (ann_on() && zoomable()) { char t[12]; t[0] = 0; zoom_text(t); say_text("ZOOM", t); }
+        d = 0;
+    }
+    if (!home) ui.zooming = 0;
+    if (home && ui.page == PG_HOME && !ui.zooming) { ui.panel_kind = 1; ui.panel_until = plat_ms() + 300u; }
+    if (d != 0) { if (ui.page == PG_MATRIX) { ui.slot = ((ui.slot + (int)d) % NSLOT + NSLOT) % NSLOT; ui.last_knob = 0; ui.knob_at = plat_ms(); } else select_osc(ui.sel + (int)d); }
     if ((d = enc(EN_ALGO)) != 0) load_step((int)d);
     if ((d = enc(EN_PRESET)) != 0) {             /* the chosen oscillator's TYPE, from any page */
         int pg = ui.page, lk = ui.last_knob; uint32_t ka = ui.knob_at;
@@ -1331,6 +1371,7 @@ static uint16_t dim(uint16_t c, float k)
 }
 
 static void venn_deal(void); static void sierp_deal(void);
+static float vis_z;
 static void venn_step(float dt, float sp); static void sierp_step(float dt, float sp);
 static float vn_p[NSRC];
 static void vis_deal(void)
@@ -1364,6 +1405,7 @@ static void vis_step(float dt)
     if (head - ui.uiq_tail > UI_Q) ui.uiq_tail = head - UI_Q;
     while (ui.uiq_tail != head) { UiNote u = eng.uiq[ui.uiq_tail % UI_Q]; ui.uiq_tail++; if (set.playing) vis_note(&u); }
     float sp = 0.2f + (float)set.speed * 0.02f;  /* SPEED: how fast it all mutates */
+    vis_z += (zoom_oct() - vis_z) * clamp01(dt * 6.0f); if (fm_fabsf(zoom_oct() - vis_z) < 0.002f) vis_z = zoom_oct();   /* (ZOOM: glided to) */
     venn_step(dt, sp); sierp_step(dt, sp);
     float fall = fm_expf(-dt * (1.2f + 0.6f * sp));
     for (int y = 0; y < VG; y++)
@@ -1441,50 +1483,137 @@ static void draw_matrix(int bx, int by, int bw, int bh)
         }
 }
 
-/* STYLE PATCH (and always on the MATRIX page): the four oscillators round the filter, the cables between them, each in
- * its source's colour, brighter as it bites; the chosen slot white */
-static void node_xy(int i, int bx, int by, int bw, int bh, int *x, int *y)
+/* a line, only the part of it in this band and on the screen: the same pixels whichever band it's drawn from, and a line
+ * off the screen costs nothing (x, y in pixels) */
+static void line_in(float x0, float y0, float x1, float y1, uint16_t c)
 {
-    static const float PX[5] = { 0.2f, 0.8f, 0.2f, 0.8f, 0.5f }, PY[5] = { 0.22f, 0.22f, 0.78f, 0.78f, 0.5f };
-    *x = bx + (int)(PX[i] * (float)bw); *y = by + (int)(PY[i] * (float)bh);
+    const float ya = (float)(cv_y0 - cv_oy) - 1.0f, yb = (float)(cv_y1 - cv_oy);
+    if ((y0 < ya && y1 < ya) || (y0 > yb && y1 > yb) || (x0 < -1.0f && x1 < -1.0f) || (x0 > 240.0f && x1 > 240.0f)) return;
+    const float dx = x1 - x0, dy = y1 - y0; c = swap16(c);
+    if (fm_fabsf(dx) >= fm_fabsf(dy)) {          /* (nearer level: a pixel a column) */
+        if (dx < 0.0f) { float t = x0; x0 = x1; x1 = t; t = y0; y0 = y1; y1 = t; }
+        const float k = x1 - x0 > 0.01f ? (y1 - y0) / (x1 - x0) : 0.0f;
+        float lo = fm_maxf(x0, 0.0f), hi = fm_minf(x1, 239.0f);
+        if (fm_fabsf(k) > 0.001f) { float a = x0 + (ya - y0) / k, b = x0 + (yb + 1.0f - y0) / k; lo = fm_maxf(lo, fm_minf(a, b)); hi = fm_minf(hi, fm_maxf(a, b)); }
+        const int32_t ks = (int32_t)(k * 65536.0f); int xa = (int)lo, xb = (int)hi;
+        int32_t y = (int32_t)((y0 + k * ((float)xa - x0)) * 65536.0f);
+        for (int x = xa; x <= xb; x++, y += ks) { int r = (y >> 16) + cv_oy; if (r >= cv_y0 && r < cv_y1) cv_px[(uint32_t)r * cv_w + (uint32_t)x] = c; }
+    } else {                                     /* (nearer upright: a pixel a row) */
+        if (dy < 0.0f) { float t = x0; x0 = x1; x1 = t; t = y0; y0 = y1; y1 = t; }
+        const float k = (x1 - x0) / (y1 - y0);
+        int a = (int)fm_maxf(y0, ya + 1.0f), b = (int)fm_minf(y1, yb);
+        const int32_t ks = (int32_t)(k * 65536.0f); int32_t x = (int32_t)((x0 + k * ((float)a - y0)) * 65536.0f);
+        for (int y = a; y <= b; y++, x += ks) { int r = y + cv_oy, q = x >> 16; if (q >= 0 && q < (int)cv_w && r >= cv_y0 && r < cv_y1) cv_px[(uint32_t)r * cv_w + (uint32_t)q] = c; }
+    }
+}
+/* STYLE PATCH (and always on the MATRIX page): the whole of it (v2.4, the owner's; before, the oscillators alone): the six
+ * LFOs along the top, a sequencer either side, the four oscillators round the filter, the envelope and the mix, the
+ * output's effects along the bottom in the order the sound goes through them; every cable, LFO, lane, send and
+ * sequencer's notes a line from where it comes to where it goes, in its source's colour, brighter as it moves; the chosen
+ * slot white */
+enum { ND_F = NSRC, ND_ENV, ND_MIX, ND_SEQ, ND_LFO = ND_SEQ + NSEQ, ND_FX = ND_LFO + NLFO, ND_SHIFT = ND_FX, ND_CHOR, ND_LOFI, ND_REV, ND_ECHO, ND_COMP, ND_WIDE, NNODE };
+static const char *const FXN[NNODE - ND_FX] = { "SHFT", "CHOR", "LOFI", "REV", "ECHO", "CMP", "WID" };
+#define C_SEQN RGB(255, 170, 70)
+#define C_LFON RGB(120, 150, 215)
+static int nd_x[NNODE], nd_y[NNODE];
+static int node_of(int to)                   /* where a destination is */
+{
+    if (to < DST_LP) return to / NKINDS;
+    if (to >= DST_EXC && to < DST_RVS) return (to - DST_EXC) % NSRC;
+    if (to >= DST_RVS) return (to < DST_ECS || to == DST_RDEC || to == DST_RTONE) ? ND_REV : ND_ECHO;
+    if (to >= DST_PAN && to < DST_PAN + 2 * NSRC) return (to - DST_PAN) % NSRC;
+    switch (to) {
+    case DST_LP: case DST_HP: case DST_RESO: case DST_SQUELCH: return ND_F;
+    case DST_DECAY: case DST_FDECAY: case DST_ATTACK: case DST_FATTACK: return ND_ENV;
+    case DST_CHORUS: return ND_CHOR;
+    case DST_LOFI: case DST_LTYPE: return ND_LOFI;
+    case DST_SHIFT: case DST_SHMIX: return ND_SHIFT;
+    case DST_WIDTH: return ND_WIDE;
+    case DST_COMP: return ND_COMP;
+    case DST_GATE1: case DST_BUSY1: case DST_RATE1: case DST_ACC1: return ND_SEQ;
+    case DST_GATE1 + 1: case DST_BUSY1 + 1: case DST_RATE1 + 1: case DST_ACC1 + 1: return ND_SEQ + 1;
+    default: return ND_MIX;                      /* (TANGLE, SWING, VECTOR X and Y) */
+    }
+}
+/* a cable sagging under its weight: a curve, its middle lowered by sag; two = twice as thick */
+static void cable(int a, int b, int sag, uint16_t c, int two)
+{
+    const float x0 = (float)nd_x[a], y0 = (float)nd_y[a], x1 = (float)nd_x[b], y1 = (float)nd_y[b];
+    const float mx = (x0 + x1) * 0.5f, my = (y0 + y1) * 0.5f + (float)sag;
+    if (fm_minf(y0, fm_minf(y1, my)) + (float)cv_oy > (float)cv_y1 || fm_maxf(y0, fm_maxf(y1, my)) + (float)cv_oy < (float)cv_y0 - 1.0f) return;   /* (none of it in this band) */
+    float px = x0, py = y0;
+    for (int k = 1; k <= 10; k++) {
+        const float t = (float)k * 0.1f, u = 1.0f - t, x = u * u * x0 + 2.0f * u * t * mx + t * t * x1, y = u * u * y0 + 2.0f * u * t * my + t * t * y1;
+        line_in(px, py, x, y, c); if (two) line_in(px, py + 1.0f, x, y + 1.0f, c);
+        px = x; py = y;
+    }
+}
+static void node_label(int n, const char *t, uint16_t c, int box)   /* (its name, on black, so the cables end at it) */
+{
+    const int w = text_w(&FONT_T, t), x = nd_x[n] - w / 2, y = nd_y[n] - 6;
+    if (y + 14 + cv_oy < cv_y0 || y - 2 + cv_oy >= cv_y1) return;
+    cv_rect(x - 3, y - 1, w + 6, 14, C_BLACK);
+    if (box) { cv_rect(x - 3, y - 1, w + 6, 1, c); cv_rect(x - 3, y + 12, w + 6, 1, c); cv_rect(x - 3, y - 1, 1, 14, c); cv_rect(x + w + 2, y - 1, 1, 14, c); }
+    cv_text(x, y, &FONT_T, t, c);
 }
 static void draw_patch(int bx, int by, int bw, int bh)
 {
-    float br = 0.35f + 0.65f * (float)set.bright * 0.01f;
-    int r = (bh < bw ? bh : bw) / 9;
-    for (int i = 0; i < NCAB; i++) {
-        const Cable *c = pcab_c(&set.cur, i);
-        if (!c->on || c->from >= NSRC) continue;   /* (a sequencer's cable: no oscillator to draw it from) */
-        int x0, y0, x1, y1;
-        node_xy(c->from % NSRC, bx, by, bw, bh, &x0, &y0);
-        node_xy(c->to < DST_LP ? c->to / NKINDS : c->to >= DST_EXC && c->to < DST_RDEC ? (c->to - DST_EXC) % NSRC : 4, bx, by, bw, bh, &x1, &y1);
-        int sel = ui.page == PG_MATRIX && ui.slot == i;
-        uint16_t col = sel ? C_WHITE : dim(OSC_C[c->from % NSRC], br * (0.3f + 0.7f * clamp01(eng.cab_lvl[i])));
-        if (x0 == x1 && y0 == y1) { shape(x0, y0 - r - 4, (float)r * 0.5f, 0.0f, 0.0f, col); continue; }   /* (into itself: a loop) */
-        /* a cable sagging under its weight: a curve, its middle lowered */
-        int mx = (x0 + x1) / 2, my = (y0 + y1) / 2 + bh / 8, px = x0, py = y0;
-        for (int k = 1; k <= 10; k++) {
-            float t = (float)k / 10.0f, u = 1.0f - t;
-            int x = (int)(u * u * (float)x0 + 2.0f * u * t * (float)mx + t * t * (float)x1), y = (int)(u * u * (float)y0 + 2.0f * u * t * (float)my + t * t * (float)y1);
-            cv_line(px, py, x, y, col); if (sel) cv_line(px, py + 1, x, y + 1, col);
-            px = x; py = y;
-        }
+    const Patch *p = &set.cur; const float br = 0.35f + 0.65f * (float)set.bright * 0.01f;
+    const int r = (bh < bw ? bh : bw) / 11, sag = bh / 12, slot = ui.page == PG_MATRIX ? ui.slot : -1;
+    static const uint8_t PX[ND_LFO] = { 29, 71, 29, 71, 50, 50, 50, 5, 95 }, PY[ND_LFO] = { 33, 33, 66, 66, 50, 29, 72, 50, 50 };   /* (per cent) */
+    for (int i = 0; i < ND_LFO; i++) { nd_x[i] = bx + PX[i] * bw / 100; nd_y[i] = by + PY[i] * bh / 100; }
+    for (int i = 0; i < NLFO; i++) { nd_x[ND_LFO + i] = bx + (2 * i + 1) * bw / (2 * NLFO); nd_y[ND_LFO + i] = by + 7; }
+    for (int i = ND_FX; i < NNODE; i++) { nd_x[i] = bx + (2 * (i - ND_FX) + 1) * bw / (2 * (NNODE - ND_FX)); nd_y[i] = by + bh - 8; }
+    uint32_t used = 0;                           /* (the nodes something's patched to or from) */
+    /* the sends, faint, brighter as their oscillator sounds */
+    for (int s = 0; s < NSRC; s++) for (int k = 0; k < 2; k++) {
+        const int v = k ? p->s[s].esend : p->s[s].rsend; if (!v) continue;
+        cable(s, k ? ND_ECHO : ND_REV, sag / 2, dim(OSC_C[s], br * (float)v * 0.01f * (0.25f + 0.6f * clamp01(eng.env_s[s]))), 0); used |= 1u << (k ? ND_ECHO : ND_REV);
     }
-    if (set.cur.algo && set.cur.algo < NUM_ALGOS)   /* ALGORITHM's links: straight and taut (a DX's wiring, not a cable) */
-        for (int c = 0; c < NSRC; c++) for (int m = 0; m < NSRC; m++) if (ALGO_MODS[set.cur.algo][c] >> m & 1u) {
-            int x0, y0, x1, y1; node_xy(m, bx, by, bw, bh, &x0, &y0); node_xy(c, bx, by, bw, bh, &x1, &y1);
-            uint16_t col = dim(OSC_C[m], br * 0.8f);
-            cv_line(x0, y0, x1, y1, col); cv_line(x0 + 1, y0, x1 + 1, y1, col);
-        }
-    for (int i = 0; i < 5; i++) {
-        int x, y; node_xy(i, bx, by, bw, bh, &x, &y);
-        uint16_t col = i < NSRC ? dim(OSC_C[i], br * (set.cur.s[i].level ? 1.0f : 0.45f)) : dim(C_TXT, br);
-        float rr = (float)r * (i < NSRC ? 1.0f + 0.4f * eng.meter[i] : 0.8f + 0.5f * eng.env_s[0]);
-        if (i < NSRC) shape_w(x, y, rr, 0.0f, 0.0f, col, eng.wave[i], 0.3f, 1);   /* (each oscillator ringed by its wave) */
+    /* each sequencer's notes to its two oscillators, lit as they play */
+    for (int q = 0; q < NSEQ; q++) for (int k = 0; k < 2; k++) {
+        const int s = p->q[q].to[k] % NSRC; if (k && s == p->q[q].to[0] % NSRC) continue;
+        cable(ND_SEQ + q, s, -sag / 2, dim(C_SEQN, br * (0.25f + 0.65f * clamp01(eng.env_s[s]))), 0);
+    }
+    for (int q = 0; q < NSEQ; q++) {             /* the lanes */
+        const SeqP *sq = &p->q[q]; const int sel = slot == NCAB + NLFO + q; if (!sq->lane_amt && !sel) continue;
+        const int n = node_of(sq->lane_to); if (n == ND_SEQ + q) { used |= 1u << n; continue; }
+        cable(ND_SEQ + q, n, sag, sel ? C_WHITE : dim(C_SEQN, br * (0.3f + 0.5f * (float)sq->lane_amt * 0.01f)), sel); used |= 1u << n;
+    }
+    for (int i = 0; i < NLFO; i++) {             /* the LFOs, brighter the further each is from its middle */
+        const LfoP *l = &p->l[i]; const int sel = slot == NCAB + i; if (!l->depth && !sel) continue;
+        const int n = node_of(l->to); used |= 1u << n | 1u << (ND_LFO + i);
+        cable(ND_LFO + i, n, sag / 2 + (i & 1) * 4, sel ? C_WHITE : dim(C_LFON, br * (0.25f + (0.25f + 0.5f * (float)l->depth * 0.01f) * clamp01(fm_fabsf(eng.lfo_now[i])))), sel);
+    }
+    int loops[NSRC] = { 0, 0, 0, 0 };
+    for (int i = 0; i < NCAB; i++) {             /* the cables */
+        const Cable *c = pcab_c(p, i);
+        if (!c->on) continue;
+        const int a = c->from < NSRC ? c->from : ND_SEQ + (c->from - NSRC) % NSEQ, b = node_of(c->to), sel = slot == i;
+        const float lv = c->from < NSRC ? clamp01(eng.cab_lvl[i]) : (float)c->amt * 0.01f;
+        const uint16_t col = sel ? C_WHITE : dim(c->from < NSRC ? OSC_C[c->from] : C_SEQN, br * (0.3f + 0.7f * lv));
+        used |= 1u << b;
+        if (a == b) { if (a < NSRC) { const int o = loops[a]++; shape(nd_x[a], nd_y[a] - r - 3 - 2 * o, (float)r * 0.45f + 2.0f * (float)o, 0.0f, 0.0f, col); } continue; }   /* (into itself: a loop) */
+        cable(a, b, sag + (i % 3) * 5, col, sel);
+    }
+    if (p->algo && p->algo < NUM_ALGOS)          /* ALGORITHM's links: straight and taut (a DX's wiring, not a cable) */
+        for (int c = 0; c < NSRC; c++) for (int m = 0; m < NSRC; m++) if (ALGO_MODS[p->algo][c] >> m & 1u) cable(m, c, 0, dim(OSC_C[m], br * 0.8f), 1);
+    for (int i = 0; i <= ND_F; i++) {            /* the oscillators, each ringed by its wave, and the filter */
+        const int x = nd_x[i], y = nd_y[i];
+        uint16_t col = i < NSRC ? dim(OSC_C[i], br * (p->s[i].level ? 1.0f : 0.45f)) : dim(C_TXT, br);
+        float rr = (float)r * (i < NSRC ? 1.0f + 0.4f * eng.meter[i] : 0.7f + 0.4f * eng.env_s[0]);
+        if (i < NSRC) shape_w(x, y, rr, 0.0f, 0.0f, col, eng.wave[i], 0.3f, 1);
         else shape(x, y, rr, 1.0f, 0.5f, col);
         const char *t = i < NSRC ? SRC_NAME[i] : "F";
         if (y - 6 + cv_oy >= cv_y0 - 12 && y - 6 + cv_oy < cv_y1) cv_text(x - text_w(&FONT_B, t) / 2, y - 7, &FONT_B, t, col);
-        if (i < NSRC && r > 14) { const char *tn = TYPE_SHORT[set.cur.s[i].type % NUM_TYPES]; cv_text(x - text_w(&FONT_XS, tn) / 2, y + (int)rr + 2, &FONT_XS, tn, dim(col, 0.8f)); }
+        if (i < NSRC && r > 14) { const char *tn = TYPE_SHORT[p->s[i].type % NUM_TYPES]; cv_text(x - text_w(&FONT_XS, tn) / 2, y + (int)rr + 2, &FONT_XS, tn, dim(col, 0.8f)); }
+    }
+    if (used >> ND_ENV & 1u) node_label(ND_ENV, "ENV", dim(C_TXT, br * 0.8f), 1);
+    if (used >> ND_MIX & 1u) node_label(ND_MIX, "MIX", dim(C_TXT, br * 0.8f), 1);
+    for (int q = 0; q < NSEQ; q++) node_label(ND_SEQ + q, q ? "S2" : "S1", dim(C_SEQN, br), 1);
+    for (int i = 0; i < NLFO; i++) { char t[6] = "L1"; t[1] = (char)('1' + i); node_label(ND_LFO + i, t, dim(C_LFON, br * (used >> (ND_LFO + i) & 1u ? 1.0f : 0.35f)), 1); }
+    {   const int on[NNODE - ND_FX] = { p->shmix > 0, p->drive > 0, p->lofi > 0, 0, 0, p->comp > 0, 0 };
+        for (int i = ND_FX; i < NNODE; i++) node_label(i, FXN[i - ND_FX], dim(C_TXT, br * (used >> i & 1u ? 1.0f : on[i - ND_FX] ? 0.65f : 0.3f)), 1);
     }
 }
 
@@ -1494,8 +1623,17 @@ static void draw_patch(int bx, int by, int bw, int bh)
  * overlap, part and blend (where they cross their colours add, brighter). SIERPINSKI: the triangle of triangles, its
  * recursion going deeper as the music gets busier and louder and shallower as it calms, turning slowly and breathing;
  * each note lights a path down into it in its oscillator's colour. Both follow SPEED and BRIGHT, and REC deals them anew */
-static float vn_rot, vn_ph[8], sp_rot, sp_fine = 12.0f, sp_zoom, sp_glow[364]; static uint8_t sp_col[364], sp_corner;
-static int sp_levels = 3;                /* (the levels seen at the moment: a note's path goes that deep) */
+static float vn_rot, vn_ph[8], vn_cam, sp_rot, sp_fine = 12.0f, sp_zoom;
+/* vis_z: ZOOM (v2.4) as it is now, in octaves: gliding to the knob's (above) */
+/* SIERPINSKI's place in the endless triangle, as a path of corners (0..2): SP_UP above the whole one seen at x1 (where
+ * it's been), then the corner it's diving to and the ones after (where it's going: ZOOM looks at the point they lead to) */
+#define SP_UP 4
+#define SP_PATH 24
+static uint8_t sp_path[SP_PATH], sp_col0;   /* (sp_col0: the top one's colour) */
+/* the triangles notes have lit: the corners down to each from the top of the path, two bits each */
+#define SP_LIT 24
+static struct { uint32_t way; float g; uint8_t n, src; } sp_lit[SP_LIT]; static int sp_lit_at;
+static int sp_levels = 3;                /* (the levels seen at the moment, from the whole one: a note's path goes that deep) */
 
 /* (a colour's channels spread apart in a word, its green in the top half, so one addition adds all three, and each
  * overflow saturates its own channel: a pixel's colour plus another's in a dozen operations) */
@@ -1510,6 +1648,14 @@ static inline uint32_t add565(uint32_t c, uint32_t add)
     uint32_t mrb = s & (1u << 16 | 1u << 5), mg = s & 1u << 27;   /* (the three channels' overflow bits) */
     s |= (mrb - (mrb >> 5)) | (mg - (mg >> 6));
     return (s & 0xF81Fu) | (s >> 16 & 0x07E0u);
+}
+
+/* a stretch of a row with a colour added (most of it one flat colour after another: each worked out once) */
+static void add_span(uint16_t *row, int xa, int xb, uint32_t add)
+{
+    if (xa > xb) return;
+    uint16_t was = (uint16_t)~(unsigned)row[xa], now = 0;
+    for (int x = xa; x <= xb; x++) { const uint16_t c = row[x]; if (c != was) { was = c; now = swap16(add565(swap16(c), add)); } row[x] = now; }
 }
 
 /* a disc added to the canvas (each pixel's colour plus the disc's, clipped: overlaps blend brighter), row by row */
@@ -1529,16 +1675,44 @@ static void disc_add(int cx, int cy, float r, uint16_t col, float a)
         if (xa < 0) xa = 0;
         if (xb >= (int)cv_w) xb = (int)cv_w - 1;
         uint16_t *row = cv_px + (uint32_t)(y + cv_oy) * cv_w;
-        for (int x = xa; x <= xb; x++) row[x] = swap16(add565(swap16(row[x]), add));
+        add_span(row, xa, xb, add);
     }
 }
 
-static void venn_deal(void) { vn_rot = jf(); for (int k = 0; k < 8; k++) vn_ph[k] = jf(); for (int s = 0; s < NSRC; s++) vn_p[s] = 0; }
+/* a circle's edge: each row's stretch of it, only the rows in this band; a: added that much to what's there (0: over it) */
+static void ring(int cx, int cy, float r, uint16_t c, float a)
+{
+    const uint32_t add = a > 0.0f ? spread565(c, a) : 0u;
+    if (r < 1.5f || (a > 0.0f && !add)) return;
+    int y0 = cy - (int)r, y1 = cy + (int)r;
+    if (y0 + cv_oy < cv_y0) y0 = cv_y0 - cv_oy;
+    if (y1 + cv_oy >= cv_y1) y1 = cv_y1 - cv_oy - 1;
+    const float r2 = r * r; c = swap16(c);
+    int was = -1, wd = -9;                       /* (the row before's half-width: one of the two each row needs) */
+    for (int y = y0; y <= y1; y++) {
+        const int di = y < cy ? cy - y : y - cy; const float d = (float)di, h0 = r2 - d * d;
+        if (h0 < 0.0f) continue;
+        const float h1 = h0 - 2.0f * d - 1.0f;
+        int xo = wd == di ? was : (int)fm_sqrtf(h0), xf = wd == di + 1 ? was : h1 > 0.0f ? (int)fm_sqrtf(h1) : -1, xi = xf + 1; if (xi > xo) xi = xo;
+        if (y < cy) { was = xo; wd = di; } else { was = xf; wd = di + 1; }
+        uint16_t *row = cv_px + (uint32_t)(y + cv_oy) * cv_w;
+        for (int k = 0; k < 2; k++) {
+            int a = k ? cx - xo : cx + xi, b = k ? cx - xi : cx + xo;
+            if (k && xi == 0) b = cx - 1;        /* (the top and bottom rows: one stretch, not two over each other) */
+            if (a < 0) a = 0;
+            if (b >= (int)cv_w) b = (int)cv_w - 1;
+            if (add) add_span(row, a, b, add); else for (int x = a; x <= b; x++) row[x] = c;
+        }
+    }
+}
+
+static void venn_deal(void) { vn_rot = jf(); vn_cam = jf(); for (int k = 0; k < 8; k++) vn_ph[k] = jf(); for (int s = 0; s < NSRC; s++) vn_p[s] = 0; }
 
 static void venn_step(float dt, float sp)
 {
     vn_rot += dt * 0.025f * sp;
     if (vn_rot >= 1.0f) vn_rot -= 1.0f;
+    vn_cam -= dt * 0.014f * sp; if (vn_cam < 0.0f) vn_cam += 1.0f;
     for (int k = 0; k < 8; k++) { vn_ph[k] += dt * (0.05f + 0.013f * (float)k) * sp; if (vn_ph[k] >= 1.0f) vn_ph[k] -= 1.0f; }
     for (int s = 0; s < NSRC; s++) vn_p[s] *= fm_expf(-dt * 2.2f);
 }
@@ -1546,8 +1720,13 @@ static void venn_step(float dt, float sp)
 static void draw_venn(int bx, int by, int bw, int bh)
 {
     float br = 0.35f + 0.65f * (float)set.bright * 0.01f;
-    int cx = bx + bw / 2, cy = by + bh / 2;
+    /* ZOOM: everything larger, looking not at the middle (where they all just overlap) but at a point out where the edges
+     * cross, going slowly round against the inner ring, so crescents and lenses keep passing */
+    const float z = fm_exp2f(vis_z), w = clamp01(vis_z);
     float m = (float)(bw < bh ? bw : bh) * 0.5f;
+    const float fx = m * z * w * 0.45f;
+    int cx = bx + bw / 2 - (int)(fx * sine_c(vn_cam + 0.25f)), cy = by + bh / 2 - (int)(fx * sine_c(vn_cam));
+    m *= z;
     for (int k = 0; k < 8; k++) {
         int s = k % NSRC, outer = k >= NSRC;
         float lv = clamp01(eng.meter[s] * 1.4f), en = eng.env_s[s], pu = vn_p[s];
@@ -1558,56 +1737,78 @@ static void draw_venn(int bx, int by, int bw, int bh)
                                                   * two sets passing through each other as they turn) */
         float r = m * (0.38f + 0.1f * lv + 0.06f * pu);   /* (each reaching past the middle: all of them meeting there) */
         int x = cx + (int)(d * sine_c(a + 0.25f)), y = cy + (int)(d * sine_c(a));
-        float al = br * (heard ? 0.2f + 0.3f * lv + 0.25f * pu : 0.07f);
+        float al = br * (heard ? 0.2f + 0.3f * lv + 0.25f * pu : 0.07f), ed = br * (heard ? 0.35f + 0.5f * lv : 0.15f);
         if (!outer) disc_add(x, y, r, OSC_C[s], al);   /* (the four filled, blending; the other four their echoes in line) */
-        shape(x, y, r, 0.0f, 0.0f, dim(OSC_C[s], br * (heard ? 0.35f + 0.5f * lv : 0.15f)));   /* (its edge, drawn) */
+        if (vis_z < 0.02f) shape(x, y, r, 0.0f, 0.0f, dim(OSC_C[s], ed)); else ring(x, y, r, dim(OSC_C[s], fm_minf(1.0f, ed * 1.2f)), 0.0f);   /* (its edge, drawn) */
+        /* closer in, each holds a fan of its own, and each of those another: the whole again, smaller, turning the other way */
+        if (w <= 0.0f || x + (int)r < 0 || x - (int)r > 239) continue;
+        for (int q = 0; q < NSRC; q++) {
+            float a1 = (float)q / (float)NSRC - 2.0f * a + 0.05f * sine_c(vn_ph[(k + q) & 7]), r1 = r * (0.4f + 0.06f * eng.env_s[q]);
+            int x1 = x + (int)(r * 0.42f * sine_c(a1 + 0.25f)), y1 = y + (int)(r * 0.42f * sine_c(a1));
+            if (x1 + (int)r1 < 0 || x1 - (int)r1 > 239) continue;
+            ring(x1, y1, r1, OSC_C[q], fm_minf(0.7f, ed) * 0.75f * w);
+            const float w2 = clamp01(vis_z - 1.0f); if (w2 <= 0.0f || outer) continue;
+            for (int t = 0; t < NSRC; t++) {
+                float a2 = (float)t / (float)NSRC + 3.0f * a; int x2 = x1 + (int)(r1 * 0.42f * sine_c(a2 + 0.25f)), y2 = y1 + (int)(r1 * 0.42f * sine_c(a2));
+                ring(x2, y2, r1 * 0.42f, OSC_C[t], fm_minf(0.7f, ed) * 0.5f * w2);
+            }
+        }
     }
 }
 
-static void sierp_deal(void) { sp_rot = jf(); sp_zoom = jf(); sp_corner = (uint8_t)(jr() % 3u); for (int i = 0; i < 364; i++) { sp_glow[i] = 0; sp_col[i] = (uint8_t)(jr() % NSRC); } }
+static uint8_t sp_next(int i)                /* (a corner at random, never the same three times running) */
+{
+    int c = (int)(jr() % 3u);
+    if (i >= 2 && sp_path[i - 1] == c && sp_path[i - 2] == c) c = (c + 1 + (int)(jr() & 1u)) % 3;
+    return (uint8_t)c;
+}
+static void sierp_deal(void)
+{
+    sp_rot = jf(); sp_zoom = jf();
+    for (int i = 0; i < SP_PATH; i++) sp_path[i] = sp_next(i);
+    for (int i = 0; i < SP_LIT; i++) sp_lit[i].g = 0.0f;
+}
 
+/* a note lights a path down into it: the whole one, a corner of that, and so on to the finest seen; ZOOMED in, it starts
+ * from the triangle that fills the screen, wherever that is on the way down */
 static void sierp_note(const UiNote *u)
 {
-    int lvl = sp_levels; if (lvl > 5) lvl = 5;
-    int i = 0;                                   /* (a path down the tree: node i's children 3i+1 .. 3i+3) */
-    float v = 0.5f + 0.5f * (float)u->vel / 127.0f;
-    for (int l = 0; l <= lvl; l++) {
-        sp_glow[i] = fm_maxf(sp_glow[i], v * (l == lvl ? 1.0f : 0.5f)); sp_col[i] = u->src % NSRC;
-        int c = 3 * i + 1 + (int)(jr() % 3u); if (c >= 364) break; i = c;
-    }
+    int in = (int)vis_z, n = sp_levels; if (n > in + 5) n = in + 5;
+    if (n < in + 1) n = in + 1;
+    int l = SP_UP + n; if (l > 15) l = 15;
+    uint32_t way = 0;
+    for (int i = 0; i < l; i++) way |= (uint32_t)(i < SP_UP + in ? sp_path[i] : (uint8_t)(jr() % 3u)) << (2 * i);
+    sp_lit[sp_lit_at].way = way; sp_lit[sp_lit_at].n = (uint8_t)l; sp_lit[sp_lit_at].src = u->src % NSRC;
+    sp_lit[sp_lit_at].g = 0.5f + 0.5f * (float)u->vel / 127.0f;
+    sp_lit_at = (sp_lit_at + 1) % SP_LIT;
 }
 
 static void sierp_step(float dt, float sp)
 {
     float act = 0.0f; for (int s = 0; s < NSRC; s++) act += eng.meter[s];
-    /* the finest triangle drawn: finer as the music gets busier and louder (more of the recursion seen) */
-    float want = 14.0f - clampf(act * 6.0f, 0.0f, 10.0f);
+    /* the finest triangle drawn: finer as the music gets busier and louder (more of the recursion seen); a hair coarser
+     * zoomed in, where it fills the whole screen */
+    float want = (14.0f - clampf(act * 6.0f, 0.0f, 10.0f)) * (1.0f + 0.1f * clamp01(vis_z));
     sp_fine += (want - sp_fine) * clamp01(dt * 0.9f);
     sp_rot += dt * 0.012f * sp; if (sp_rot >= 1.0f) sp_rot -= 1.0f;
-    /* ZOOMING in, always, toward one corner: at twice the size that corner's triangle is the whole again, so the tree
-     * moves down one (its lit triangles with it) and the next corner is chosen; quicker as the music gets busier */
+    /* DIVING in, always, toward one corner: at twice the size that corner's triangle is the whole again, so the path moves
+     * down one (the lit triangles with it) and a new corner is added at its end; quicker as the music gets busier */
     sp_zoom += dt * (0.08f + 0.1f * clamp01(act)) * sp;
     if (sp_zoom >= 1.0f) {
         sp_zoom -= 1.0f;
-        static float g2[364]; static uint8_t c2[364]; static int map[364];
-        map[0] = 1 + sp_corner;                  /* (the new tree's node j was the old's map[j]) */
-        for (int j = 0; j < 364; j++) {
-            if (j) { int pm = map[(j - 1) / 3]; map[j] = pm < 121 ? 3 * pm + 1 + (j - 1) % 3 : 364; }
-            if (map[j] < 364) { g2[j] = sp_glow[map[j]]; c2[j] = sp_col[map[j]]; } else { g2[j] = 0.0f; c2[j] = (uint8_t)(jr() % NSRC); }
+        for (int i = 0; i < SP_LIT; i++) {       /* (one off the top of the path: gone, if it wasn't on the way) */
+            if ((sp_lit[i].way & 3u) != sp_path[0] || sp_lit[i].n <= SP_UP + 1) sp_lit[i].g = 0.0f;
+            sp_lit[i].way >>= 2; if (sp_lit[i].n) sp_lit[i].n--;
         }
-        for (int i = 0; i < 364; i++) { sp_glow[i] = g2[i]; sp_col[i] = c2[i]; }
-        sp_corner = (uint8_t)(jr() % 3u);
+        sp_col0 = (uint8_t)((sp_col0 + 1 + sp_path[0]) & 3);   /* (its corner's colour: as sierp_node hands them down) */
+        for (int i = 0; i + 1 < SP_PATH; i++) sp_path[i] = sp_path[i + 1];
+        sp_path[SP_PATH - 1] = sp_next(SP_PATH - 1);
     }
     float f = fm_expf(-dt * 2.0f);
-    for (int i = 0; i < 364; i++) sp_glow[i] *= f;
+    for (int i = 0; i < SP_LIT; i++) sp_lit[i].g *= f;
 }
 
-static void tri_lines(int x0, int y0, int x1, int y1, int x2, int y2, uint16_t c)
-{
-    int lo = y0 < y1 ? y0 : y1, hi = y0 > y1 ? y0 : y1; lo = lo < y2 ? lo : y2; hi = hi > y2 ? hi : y2;
-    if (hi + cv_oy < cv_y0 || lo + cv_oy >= cv_y1) return;   /* (outside this band: nothing) */
-    cv_line(x0, y0, x1, y1, c); cv_line(x1, y1, x2, y2, c); cv_line(x2, y2, x0, y0, c);
-}
+static void tri_lines(float x0, float y0, float x1, float y1, float x2, float y2, uint16_t c) { line_in(x0, y0, x1, y1, c); line_in(x1, y1, x2, y2, c); line_in(x2, y2, x0, y0, c); }
 
 /* a triangle added to the canvas (as disc_add: overlaps blend brighter), row by row */
 static void tri_add(float x0, float y0, float x1, float y1, float x2, float y2, uint16_t col, float a)
@@ -1630,31 +1831,44 @@ static void tri_add(float x0, float y0, float x1, float y1, float x2, float y2, 
         if (xa < 0) xa = 0;
         if (xb >= (int)cv_w) xb = (int)cv_w - 1;
         uint16_t *row = cv_px + (uint32_t)(y + cv_oy) * cv_w;
-        for (int x = xa; x <= xb; x++) row[x] = swap16(add565(swap16(row[x]), add));
+        add_span(row, xa, xb, add);
     }
 }
 
-/* a node: its middle triangle (the hole) drawn, then its three corners' nodes, down to the finest size (the smallest
- * fading in as they grow past it); a lit node filled. side: its side in pixels; s its colour (a deep node its parent's) */
-static void sierp_node(int i, int l, float ax, float ay, float bx_, float by_, float cx, float cy, float side, int s, float br)
+/* a node l corners down the path's top: its middle triangle (the hole) drawn, then its three corners' nodes, down to the
+ * finest size (the smallest fading in as they grow past it); a lit node filled. v: its three points; side: its side in
+ * pixels; s its colour (each corner one of the other three's, so it's the same however far down it's come from); lit: the
+ * notes' triangles in it, a bit each; way: still on the path; up: how much is seen of what's outside the whole one at x1 */
+typedef struct { float x[3], y[3]; } Tri;
+static void sierp_node(const Tri *v, int l, float side, int s, uint32_t lit, int way, float br, float up)
 {
-    float lo = fm_minf(ay, fm_minf(by_, cy)), hi = fm_maxf(ay, fm_maxf(by_, cy));
+    float lo = fm_minf(v->y[0], fm_minf(v->y[1], v->y[2])), hi = fm_maxf(v->y[0], fm_maxf(v->y[1], v->y[2]));
     if (hi + (float)cv_oy < (float)cv_y0 - 1.0f || lo + (float)cv_oy >= (float)cv_y1 + 1.0f) return;   /* (the whole branch outside the band) */
-    if (fm_maxf(ax, fm_maxf(bx_, cx)) < -1.0f || fm_minf(ax, fm_minf(bx_, cx)) > 241.0f) return;   /* (or off the screen) */
-    float g = i < 364 ? sp_glow[i] : 0.0f;
-    if (i < 364) s = sp_col[i];
-    if (g > 0.04f) tri_add(ax, ay, bx_, by_, cx, cy, OSC_C[s], br * 0.45f * g);
+    if (fm_maxf(v->x[0], fm_maxf(v->x[1], v->x[2])) < -1.0f || fm_minf(v->x[0], fm_minf(v->x[1], v->x[2])) > 241.0f) return;   /* (or off the screen) */
+    const int in = l - SP_UP; float g = 0.0f; int gs = s;   /* (in: how far inside the whole one at x1) */
+    if (lit) for (int i = 0; i < SP_LIT; i++) if (lit >> i & 1u) {
+        if (sp_lit[i].g < 0.04f || sp_lit[i].n < l) { lit &= ~(1u << i); continue; }
+        float a = sp_lit[i].g * (sp_lit[i].n == l ? 1.0f : 0.5f);
+        if (a > g) { g = a; gs = sp_lit[i].src; }
+    }
+    if (in < (int)vis_z) g = 0.0f;               /* (larger than the screen: not a flash of the whole of it) */
+    if (g > 0.04f) tri_add(v->x[0], v->y[0], v->x[1], v->y[1], v->x[2], v->y[2], OSC_C[gs], br * 0.45f * g);
     float half = side * 0.5f;
     if (half < sp_fine) return;
-    if (l + 1 > sp_levels) sp_levels = l + 1;
-    float frac = clamp01((half - sp_fine) / sp_fine);   /* (the hole fading in as it grows past the finest size) */
-    float abx = (ax + bx_) * 0.5f, aby = (ay + by_) * 0.5f, bcx = (bx_ + cx) * 0.5f, bcy = (by_ + cy) * 0.5f, cax = (cx + ax) * 0.5f, cay = (cy + ay) * 0.5f;
-    float k = br * frac * (0.45f + 0.4f * clamp01(eng.env_s[s]) / (1.0f + 0.2f * (float)l) + 0.6f * g);
-    tri_lines((int)abx, (int)aby, (int)bcx, (int)bcy, (int)cax, (int)cay, dim(OSC_C[s], fm_minf(k, 1.0f)));
-    int c0 = i < 121 ? 3 * i + 1 : 364;          /* (past the kept levels: no glow, the colour handed down) */
-    sierp_node(c0, l + 1, ax, ay, abx, aby, cax, cay, half, s, br);
-    sierp_node(c0 < 364 ? c0 + 1 : 364, l + 1, abx, aby, bx_, by_, bcx, bcy, half, s, br);
-    sierp_node(c0 < 364 ? c0 + 2 : 364, l + 1, cax, cay, bcx, bcy, cx, cy, half, s, br);
+    if (in + 1 > sp_levels) sp_levels = in + 1;
+    float frac = clamp01((half - sp_fine) / sp_fine) * (in < 0 && way ? up : 1.0f);   /* (the hole fading in as it grows past the finest size) */
+    Tri m; for (int k = 0; k < 3; k++) { int q = k == 2 ? 0 : k + 1; m.x[k] = (v->x[k] + v->x[q]) * 0.5f; m.y[k] = (v->y[k] + v->y[q]) * 0.5f; }   /* (between k and the next) */
+    float k_ = br * frac * (0.45f + 0.4f * clamp01(eng.env_s[s]) / (1.0f + 0.2f * (float)(in > 0 ? in : 0)) + 0.6f * g);
+    if (k_ > 0.01f) tri_lines(m.x[0], m.y[0], m.x[1], m.y[1], m.x[2], m.y[2], dim(OSC_C[s], fm_minf(k_, 1.0f)));
+    for (int k = 0; k < 3; k++) {
+        const int on = way && l < SP_PATH && sp_path[l] == k;
+        float b = br; if (in < 0 && way && !on) { b *= up; if (b < 0.01f) continue; }   /* (outside the whole one: only seen as it's zoomed) */
+        const int pv = k == 0 ? 2 : k - 1; Tri c;
+        c.x[k] = v->x[k]; c.y[k] = v->y[k];
+        c.x[k == 2 ? 0 : k + 1] = m.x[k]; c.y[k == 2 ? 0 : k + 1] = m.y[k]; c.x[pv] = m.x[pv]; c.y[pv] = m.y[pv];
+        uint32_t lt = 0; if (lit && l < 16) for (int i = 0; i < SP_LIT; i++) if ((lit >> i & 1u) && (sp_lit[i].way >> (2 * l) & 3u) == (uint32_t)k) lt |= 1u << i;
+        sierp_node(&c, l + 1, half, (s + 1 + k) & 3, lt, on, b, up);
+    }
 }
 
 static void draw_sierp(int bx, int by, int bw, int bh)
@@ -1663,15 +1877,31 @@ static void draw_sierp(int bx, int by, int bw, int bh)
     float cx = (float)(bx + bw / 2), cy = (float)(by + bh / 2) + (float)bh * 0.06f;
     float R = (float)(bw < bh ? bw : bh) * 0.5f;
     float a0 = -0.25f + 0.04f * sine_c(sp_rot);   /* (swaying a little either way of upright) */
-    float x[3], y[3];
-    for (int k = 0; k < 3; k++) { float a = a0 + (float)k / 3.0f; x[k] = cx + R * sine_c(a + 0.25f); y[k] = cy + R * sine_c(a); }
-    /* zoomed in about the corner it's heading for: 1 to 2 times, then the tree moves down one (sierp_step) */
-    float z = fm_exp2f(sp_zoom); int c = sp_corner % 3;
-    for (int k = 0; k < 3; k++) { x[k] = x[c] + (x[k] - x[c]) * z; y[k] = y[c] + (y[k] - y[c]) * z; }
-    float side = R * 1.732f * z;
+    Tri t;
+    for (int k = 0; k < 3; k++) { float a = a0 + (float)k / 3.0f; t.x[k] = cx + R * sine_c(a + 0.25f); t.y[k] = cy + R * sine_c(a); }
+    /* diving about the corner it's heading for: 1 to 2 times, then the path moves down one (sierp_step) */
+    float z = fm_exp2f(sp_zoom), side = R * 1.732f * z; const int c = sp_path[SP_UP] % 3; { const float px = t.x[c], py = t.y[c];
+    for (int k = 0; k < 3; k++) { t.x[k] = px + (t.x[k] - px) * z; t.y[k] = py + (t.y[k] - py) * z; } }
+    const float w = clamp01(vis_z);
+    if (vis_z > 0.0f) {
+        /* ZOOM (v2.4): larger again, about the very point the dive is falling to (the path's end), brought to the middle of
+         * the screen over the first doubling: there's always more of it there, however close */
+        float px = 0.0f, py = 0.0f, h = 0.5f;
+        for (int i = SP_UP; i < SP_PATH; i++) { int k = sp_path[i]; px += t.x[k] * h; py += t.y[k] * h; h *= 0.5f; }
+        px += t.x[0] * 2.0f * h; py += t.y[0] * 2.0f * h;
+        const float mx = (float)(bx + bw / 2), my = (float)(by + bh / 2), Z = fm_exp2f(vis_z), fx = mx + (px - mx) * w, fy = my + (py - my) * w;
+        for (int k = 0; k < 3; k++) { t.x[k] = mx + (t.x[k] - fx) * Z; t.y[k] = my + (t.y[k] - fy) * Z; }
+        side *= Z;
+    }
     if (cv_oy == 0) sp_levels = 0;            /* (the top band first: the deepest of all four bands kept) */
-    tri_lines((int)x[0], (int)y[0], (int)x[1], (int)y[1], (int)x[2], (int)y[2], dim(OSC_C[3], br * 0.7f));   /* (the outline) */
-    sierp_node(0, 0, x[0], y[0], x[1], y[1], x[2], y[2], side, 0, br);
+    if (w < 1.0f) tri_lines(t.x[0], t.y[0], t.x[1], t.y[1], t.x[2], t.y[2], dim(OSC_C[3], br * 0.7f * (1.0f - w)));   /* (the outline) */
+    for (int i = SP_UP - 1; i >= 0; i--) {       /* (up to the top of the path: the triangle this is a corner of, and that one's) */
+        const int q = sp_path[i]; const float px = t.x[q], py = t.y[q];
+        for (int k = 0; k < 3; k++) { t.x[k] = px + 2.0f * (t.x[k] - px); t.y[k] = py + 2.0f * (t.y[k] - py); }
+        side *= 2.0f;
+    }
+    uint32_t lit = 0; for (int i = 0; i < SP_LIT; i++) if (sp_lit[i].g >= 0.04f) lit |= 1u << i;
+    sierp_node(&t, 0, side, sp_col0, lit, 1, br, w);
 }
 
 /* ------------------------------------------------------------------ the panel, the header, the popups */
@@ -1728,6 +1958,7 @@ static void draw_view(void)
         }
         if (!set.playing) { int w = text_w(&FONT_M, "STOPPED"); int yy = vh / 2 - 12; cv_rect(120 - w / 2 - 6, yy - 3, w + 12, 28, C_BLACK); cv_text(120 - w / 2, yy, &FONT_M, "STOPPED", C_SUB); }
         if (panel && top + h > PANEL_TOP) { cv_rect(0, PANEL_TOP, 240, PANEL_H, C_BLACK); draw_panel_rows(PANEL_TOP); }
+        if (now < ui.zoom_until && full_now()) { char t[12]; t[0] = 0; zoom_text(t); int w = text_w(&FONT_M, t); cv_rect(4, VIEW_H - 32, w + 12, 28, C_BLACK); cv_text(10, VIEW_H - 30, &FONT_M, t, C_TXT); }
         if (now < ui.list_until) draw_list();
         else if (now < ui.pop_until) draw_popup();
         cv_blit(0, (uint32_t)(VIEW_Y + top));
@@ -1850,8 +2081,7 @@ static void draw_panel_rows(int y0)
     cv_rect(0, y0, 240, lay ? 2 : 1, lay ? pc : C_RULE);
     int tx = cv_text(6, y0 + 4, &FONT_B, PAGE_NAME[pg], lay ? pc : C_TXT);
     {
-        int n = 0, at = 0;
-        for (int q = 1; q < NPAGES; q++) if (PAGE_BTN[q] == PAGE_BTN[pg]) { if (q < pg) at++; n++; }
+        int at, n = page_dots(pg, &at);
         for (int d = 0; n > 1 && d < n; d++) cv_rect(tx + 8 + d * 8, y0 + 10, 5, 5, d == at ? (lay ? pc : C_TXT) : C_RULE);
     }
     if (lay) { const char *n = SRC_NAME[ui.sel]; cv_text(234 - text_w(&FONT_B, n), y0 + 4, &FONT_B, n, pc); }
@@ -1871,7 +2101,7 @@ static void draw_panel_rows(int y0)
             "THE ONE FILTER FOR ALL FOUR", "EACH NOTE OPENS THE LOW PASS", "THE OUTPUT'S EFFECTS", "EACH EFFECT'S CHARACTER, PANNING", "THE FREQUENCY SHIFTER", "CABLES, LFOS, LANES: SELECT TOO", "THE LFOS' SHAPES AND RATES",
             "TANGLE: HOW HARD THE CABLES BITE", "WHERE IT GOES", "WHAT REC DEALS", "THE SCREEN", "THE NOTES, THE TEMPO",
             "CHORDS, AND THE SONG'S SHAPE", "SYNC, AND EXPECTATION REALITY HEARD", "HEARD ON ONE, OUT ON THREE", "THE RECORDING'S LEVEL", "",
-            "VELOCITY: WHICH NOTES GO IN", "HOW MUCH OF EACH GOES IN", "VELOCITY: WHICH NOTES GO IN", "HOW MUCH OF EACH GOES IN" };
+            "LOUD OR QUIET NOTES GO IN MORE", "HOW MUCH OF EACH GOES IN", "LOUD OR QUIET NOTES GO IN MORE", "HOW MUCH OF EACH GOES IN" };
         _Static_assert(PG_CHORDS == 22 && PG_RV == 27 && NPAGES == 31, "a hint for every page (v1.8: CHORDS had none, the rest a page late)");
         const char *h = pg == PG_BT ? bt_hint() : HINT[pg];
         cv_text(6, y0 + 26, &FONT_XS, h, dim(C_SUB, 0.8f));
@@ -2027,7 +2257,7 @@ static int text_check(void)
     for (int pg = 1; pg < NPAGES; pg++) {
         ui.page = pg;
         int hw = 6 + text_w(&FONT_B, PAGE_NAME[pg]) + 8;   /* (the name, then its button's page dots) */
-        for (int q = 1; q < NPAGES; q++) if (PAGE_BTN[q] == PAGE_BTN[pg]) hw += 8;
+        { int at; hw += 8 * page_dots(pg, &at); }
         if (page_has_osc(pg)) { int rw = 234 - text_w(&FONT_B, "D"); if (hw > rw - 4) { __builtin_printf("OVERLAP %s: the page name runs into the oscillator's letter\n", PAGE_NAME[pg]); n++; } }
         else if (hw > 238) { __builtin_printf("OVERLAP %s: the page name past the edge\n", PAGE_NAME[pg]); n++; }
         for (int k = 0; k < 4; k++) {
@@ -2152,6 +2382,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "clean")) *got = eng.clean;
     else if (!strcmp(what, "style")) *got = style_val();
     else if (!strcmp(what, "vis")) *got = set.vis;
+    else if (!strcmp(what, "zoom")) *got = set.zoom;
     else if (!strcmp(what, "sync")) *got = set.sync;
     else if (!strcmp(what, "thru")) *got = CLK_THRU;
     else if (!strcmp(what, "bt_on")) *got = (int)BT_MODE;
