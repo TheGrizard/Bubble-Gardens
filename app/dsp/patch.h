@@ -270,6 +270,23 @@ typedef struct {
 #define PATCH_V1_SIZE (PATCH_V4_SIZE - 16)   /* a patch as v0.1-0.2 saved it: all of this but the last 16 bytes */
 int prog_off(const Patch *p, uint32_t tick);  /* the chord playing at a tick: the steps the sequencers move by */
 
+/* CLIP LOCKS (v2.8, the owner's): any of a patch's bytes given another value while one clip plays: which byte (off), its value, and
+ * the clip (its low four bits; 0x10 only the byte's low half, 0x20 only its high half, for the settings kept two a byte in
+ * ext; 0xFF an empty place). Kept beside the patch, never in it, so everything saved before is as it was */
+#define NLOCK 48
+typedef struct { uint8_t off, val, clip; } Lock;
+#define NCHAIN 16
+typedef struct { Lock l[NLOCK]; uint8_t chain[NCHAIN], nchain, pad[3]; } Locks;   /* (and a CHAIN, the owner's: clips picked to play in order, round and
+                                          * round; none under two) */
+void locks_clear(Locks *k);
+void locks_over(Patch *p, const Locks *k, int clip);        /* that clip's laid over a patch (all left off if together they'd not be a sound patch) */
+int lock_find(const Locks *k, int clip, int off, int half); /* its place, or -1 (half: 0 the byte, 1 its low half, 2 its high) */
+int lock_put(Locks *k, int clip, int off, int half, int val);   /* 0: no room */
+int locks_drop(Locks *k, int clip);                         /* a clip's let go (-1 every clip's): how many there were */
+int locks_count(const Locks *k, int clip);                  /* (-1: every clip's) */
+int lock_half(int off);                                     /* a byte that holds two settings, half and half */
+int spc_at(int w, int *half);                               /* where a REVERB or ECHO setting is kept */
+
 #define NUM_LOWCUTS 6
 extern const char *const LOWCUT_NAME[NUM_LOWCUTS];
 extern const float LOWCUT_HZ[NUM_LOWCUTS];

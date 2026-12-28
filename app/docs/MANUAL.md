@@ -61,6 +61,9 @@ under the kick and answers the snare, and the drums play in the garden's key.
 | PRESET knob | the chosen oscillator's type, from any page |
 | white keys | the sixteen **CLIPS** (since v2.1): each next when the playing one ends |
 | OCT+ held + a white key | ARRANGE latched on from that clip (a white key alone: let go) |
+| a white key held + a knob | that setting **locked** to that clip, its own while it plays (since v2.8) |
+| a white key held + SEL | that clip's locks let go |
+| a white key held + others tapped | a **chain**: they play in that order, looping (since v2.8) |
 | a white key held + REC | that clip alone re-rolled |
 | HOME held + white keys | play the voice in the scale |
 | black keys | performance effects, held (HOME held: randomisers) |
@@ -362,7 +365,7 @@ Under the page's name it says which clip is playing **NOW** and which comes **NE
 | Knob | Setting | Range |
 |---|---|---|
 | K1 | **CLIP**: picks the next clip, as pressing its white key does; it starts when the playing one ends | INTRO, MAIN, MAIN 2 ... OUTRO |
-| K2 | **ARRANGE**: plays through the clips by itself | OFF, 16 BARS, 32 BARS, 64 BARS (4, 8 or 16 bars a clip) |
+| K2 | **ARRANGE**: plays through the clips by itself (CHAIN: one of your own is playing, section 15) | OFF, 16 BARS, 32 BARS, 64 BARS (4, 8 or 16 bars a clip) |
 | K3 | **TAKE TURNS**: the two sequencers answering each other (call and response) | OFF, 1/2 BAR, 1 BAR, 2 BARS |
 
 **ARRANGE** turns the patch into a track, playing through the sixteen clips: INTRO, MAIN, MAIN 2, BUILD, PEAK, BREAK, B,
@@ -1101,7 +1104,7 @@ line.
 ## 15. The keys
 
 **The white keys are the CLIPS** (since v2.1): sixteen parts of one track, the instrument the same in all of them. Press
-one and it's next: it starts when the playing one ends (four bars, or ARRANGE's length, a fill a quarter of it), its key
+one, let go, and it's next: it starts when the playing one ends (four bars, or ARRANGE's length, a fill a quarter of it), its key
 blinking till then; the playing one's key lit. Each is the patterns written anew from the sequencers' own settings (a
 seed of its own) and a choice of which oscillators play; nothing is stored, so a clip is always the same when you come
 back to it, and your sequencer settings carry through all of them:
@@ -1123,6 +1126,40 @@ back to it, and your sequencer settings carry through all of them:
 
 (The low sequencer: the one on a BASSLINE, else the one on the lower oscillators; the bed: an oscillator held open.)
 A new patch starts over at MAIN (at INTRO with ARRANGE on).
+
+### Clip locks (new in v2.8)
+
+**Hold a clip's white key and turn a knob**, on any page: that setting is **that clip's own**. It comes in as the clip starts
+and goes back as it ends; every other clip, and the patch itself, stay as they were.
+
+![A clip's key held: its name in amber, its locked knobs with a padlock](img/clip_lock.png)
+
+- **The clip playing** (its key lit): you hear the knob as you turn it.
+- **Another clip**: you're setting it up for when it plays. Holding its key and turning a knob doesn't pick it; a plain tap
+  still does.
+- **While the key's held** the screen shows that clip's own values, its name in amber. A locked knob has an amber bar and a
+  small padlock; so does it while its clip plays.
+- **Turning a locked knob while its clip plays**, without holding the key, moves the clip's own value: what you hear is what
+  you turn.
+- **To let a clip's locks go**: hold its key and tap **SEL**.
+
+Nearly everything can be locked: the filter and envelopes, levels, an oscillator's TYPE, the cables and LFOs, the sequencers'
+settings, the effects, the reverb and echo, even the KEY and SCALE. Not the tempo, LOW CUT, ARRANGE, PERSONA or VOICES, nor
+MIDI, Bluetooth, USB and the screen (it says NOT PER CLIP). There's room for **48** a patch, across its sixteen clips (some
+knobs, the four sends' or a TYPE, take more than one).
+
+The locks are kept with the patch by SAVE and come back with it, and with the history. **REC** deals a new patch with none;
+re-rolling only a part (the sequencers, cables, effects, envelopes or LFOs) keeps them.
+
+### Chains (new in v2.8)
+
+**Hold one white key, tap others, let go**: those clips play in that order, round and round, each its usual length. Tap one
+twice for twice as long; up to sixteen. Begun on the clip that's playing, the chain carries straight on from it. The keys of
+the chain light as you pick them, and the next one blinks slowly as it plays.
+
+A white key tapped alone lets the chain go and picks that clip; so does turning ARRANGE (which reads CHAIN meanwhile), or
+OCT+ held + a white key. It stays through REC, as ARRANGE does, and is kept with the patch by SAVE. Each clip keeps its
+locks in a chain.
 
 **OCT+ held + a white key**: ARRANGE latched on from that clip, playing through the rest by itself (section 8, which also has it as a knob); a white
 key alone lets it go. **A white key held + REC**: that clip alone re-rolled, new patterns of its kind (playing, at once),
@@ -1184,7 +1221,7 @@ on.
 
 ## 16. Saving your patches
 
-- **SAVE** keeps the patch playing, its sequences, mutes aside. Up to **16**; when all 16 are full, SAVE writes over
+- **SAVE** keeps the patch playing, its sequences, its clips' locks and its chain, mutes aside. Up to **16**; when all 16 are full, SAVE writes over
   the last.
 - **ALGORITHM** steps through them, showing the list; the one you land on comes in at the next two-bar line while it
   plays (at once when stopped).

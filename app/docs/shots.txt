@@ -189,3 +189,14 @@ wait 2500
 shot stopped.png
 tap PLAY
 wait 1000
+tap ENV
+tap ENV
+wait 2800
+key w1 down 100
+wait 100
+turn K1 -12
+turn K2 14
+wait 2800
+shot clip_lock.png
+key w1 up
+wait 500

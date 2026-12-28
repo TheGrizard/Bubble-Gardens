@@ -356,3 +356,17 @@ effects) shared by all four oscillators: one voice.
   balance kept, noted in RAM as the knob's first turned) and each one's VELOCITY; AMOUNT again as K4 of REVERB and ECHO; page
   30 is now EDIT's SENDS (the chosen oscillator's two). Nothing new in the patch. REC deals the balance as before; from all
   dry `space_balance` (patch.c) gives one: basses out, beds held back. At 90: the low end within 1.5 dB of dry.
+- v2.8 (the owner's): CLIP LOCKS, a white key held + a knob: that setting its clip's own (the clip playing heard at once; another's
+  set up for later; SEL with the key held lets them go). `Locks` (patch.h: 48 of a byte's place, value and clip, and the CHAIN) kept
+  beside the patch, never in it: `OBJ_LOCKS`, a stored object of its own (0xDA000), each with a mark of its patch (`lk_tag`), so the
+  settings are byte for byte v2.7's and either version loads the other's. The engine plays `Engine.live`, made each block from
+  `base` (set.cur) with the playing clip's locks over it (`live_make`); a knob is turned in a copy (`ed_begin`, `turn`,
+  `ed_end`: what changed becomes a lock, or goes back where it came from; `CUR` in the knobs' and drawing code). RESO, LOW PASS,
+  SQUELCH, COMP, LO-FI glide a few a block, a TYPE or ALGO change waits out a ~10 ms fade: clicked before, measured. CHAINS: a white
+  key held, others tapped, looping (`engine_chain`). A clip's key now picks on letting go. No clip locked: the sound is bit for bit
+  v2.7's.
+- Next, agreed with the owner (28 December 2026), not built: two new personalities with no sequencers, clocks, dividers, LFOs,
+  comparators, chance gates, sample and holds, shift registers, bursts and self-triggering envelopes patched to each other and the
+  oscillators, with full FM and PM between them: **DIMENSIONS** (in key; mock-ups 1-6: DIVIDERS, CHANCE, CROSSTALK, KRELL, BURSTS,
+  WITH THE DRUMS) and **ENTITY** (raw, no scale: SHORT CIRCUIT, MELTDOWN, RIPPED CABLES, WITH THE DRUMS). He liked all ten.
+  The mock-ups' source: docs/mockups (jam.c drives the app's own engine, demos.h the ten patches).

@@ -53,6 +53,13 @@ typedef struct {
 _Static_assert(sizeof(settings_t) <= PLAT_STORE_MAX, "the settings must fit one stored object");
 
 static settings_t set;
+/* (v2.8) the patch a knob turns and the screen shows: the settings' own, or a copy with a clip's locks over it (ed_begin) */
+static Patch *cur_ = &set.cur;
+#define CUR (*cur_)
+static Locks lk;                         /* the clips' locks, the patch playing's */
+static uint8_t ch_k[NCHAIN]; static int ch_n; static uint32_t wk_t;   /* (a CHAIN being picked) */
+static int wk_clip = -1, wk_key, wk_used;    /* the white key held: its clip; used for a lock (so letting go doesn't pick it) */
+#define PENDING (eng.pend_on && wk_clip < 0)   /* (a knob turned in the waiting patch too, but never a lock) */
 static uint8_t save_over;
 static uint32_t xr_seen, xr_saves, save_end;
 #define NPAL 16
@@ -106,12 +113,13 @@ static void bring_v7(Patch *p)
 }
 static void bring_all_v7(void) { bring_v7(&set.cur); for (int i = 0; i < NSAVED; i++) bring_v7(&set.saved[i]); }
 
+static uint8_t store_buf[sizeof(settings_t)] __attribute__((aligned(4)));   /* (what's kept, read in: the settings at power-on, the locks) */
 /* the settings kept: this version's own, or (in later versions) an older one brought forward, case by case, never
  * dropping one; or nothing usable (another firmware's, a first start): the defaults */
 static void settings_load(void)
 {
-    static uint8_t raw[sizeof(settings_t)];
-    int n = plat_store_load(OBJ_SETTINGS, raw, sizeof raw);
+    uint8_t *const raw = store_buf;
+    int n = plat_store_load(OBJ_SETTINGS, raw, sizeof store_buf);
     uint32_t magic = n >= 4 ? *(const uint32_t *)raw : 0;
     int ver = n >= 5 ? raw[4] : 0;
     const int v4n = (int)(__builtin_offsetof(settings_t, cur) + (1 + NSAVED) * PATCH_V4_SIZE);
@@ -187,15 +195,58 @@ static void settings_load(void)
     set.playing = 1;
 }
 
+/* ------------------------------------------------------------------ the clips' locks, kept: the playing patch's and each saved
+ * one's, each with a mark of the patch it belongs to (an older version put back for a while may have saved others in
+ * those places: theirs are left alone, never laid over them) */
+#define LK_MAGIC 0x4B4C4742u
+typedef struct { uint32_t tag; Locks k; } LkSlot;
+typedef struct { uint32_t magic; uint8_t ver, n, slots, pad; LkSlot s[1 + NSAVED]; } LkStore;
+_Static_assert(sizeof(LkStore) <= sizeof(settings_t) && sizeof(LkStore) <= PLAT_STORE_MAX, "the locks fit the buffer and a stored object");
+static uint32_t lk_tag(const Patch *p) { return (p->seed ^ (p->pseed << 7 | p->pseed >> 25) ^ (uint32_t)p->pers << 13) | 1u; }
+static LkStore *lk_read(void)
+{
+    LkStore *S = (LkStore *)(void *)store_buf;
+    int n = plat_store_load(OBJ_LOCKS, S, sizeof *S);
+    if (n != (int)sizeof *S || S->magic != LK_MAGIC || S->ver != 1 || S->n != NLOCK || S->slots != 1 + NSAVED) {   /* (none, or another firmware's) */
+        S->magic = LK_MAGIC; S->ver = 1; S->n = NLOCK; S->slots = 1 + NSAVED; S->pad = 0;
+        for (int i = 0; i < 1 + NSAVED; i++) { S->s[i].tag = 0; for (int j = 0; j < NLOCK; j++) S->s[i].k.l[j].off = S->s[i].k.l[j].val = 0; locks_clear(&S->s[i].k); }
+    }
+    return S;
+}
+static void lk_load(int i, const Patch *p, Locks *out)   /* i: 0 the playing patch's, 1 on a saved one's */
+{
+    const LkStore *S = lk_read();
+    if (S->s[i].tag == lk_tag(p)) *out = S->s[i].k; else locks_clear(out);
+    if (out->nchain > NCHAIN) out->nchain = 0;
+}
+static int lk_same(const LkSlot *a, uint32_t tag, const Locks *k)
+{
+    int n = 0; for (int j = 0; j < NLOCK; j++) { if (a->k.l[j].clip != k->l[j].clip) return 0; if (k->l[j].clip != 0xFFu) { n++; if (a->k.l[j].off != k->l[j].off || a->k.l[j].val != k->l[j].val) return 0; } }
+    if (a->k.nchain != k->nchain) return 0;
+    for (int j = 0; j < k->nchain && j < NCHAIN; j++) if (a->k.chain[j] != k->chain[j]) return 0;
+    return (!n && !k->nchain) || a->tag == tag;
+}
+static int lk_save(int slot)                     /* the playing patch's, and into a saved place (-1 none); written only if they've changed */
+{
+    LkStore *S = lk_read(); int moved = 0;
+    for (int i = 0; i < 2; i++) {
+        const int at = i ? 1 + slot : 0; const uint32_t tag = lk_tag(i && slot >= 0 ? &set.saved[slot] : &set.cur);
+        if (at < 0 || (i && slot < 0) || lk_same(&S->s[at], tag, &lk)) continue;
+        S->s[at].tag = tag; S->s[at].k = lk; moved = 1;
+    }
+    return !moved || plat_store_save(OBJ_LOCKS, S, sizeof *S) == 0;
+}
+
 /* ------------------------------------------------------------------ history: the patches REC replaced */
 #define NHIST 12
 static Patch hist[NHIST];
+static Locks hist_lk[NHIST] PLAT_POOL;           /* (their clips' locks) */
 static int hist_n, hist_at;
 static void hist_push(void)
 {
     if (hist_at < hist_n) hist_n = hist_at;
-    if (hist_n == NHIST) { for (int i = 1; i < NHIST; i++) hist[i - 1] = hist[i]; hist_n--; }
-    hist[hist_n++] = set.cur;
+    if (hist_n == NHIST) { for (int i = 1; i < NHIST; i++) hist[i - 1] = hist[i], hist_lk[i - 1] = hist_lk[i]; hist_n--; }
+    hist_lk[hist_n] = lk; hist[hist_n++] = set.cur;
     hist_at = hist_n;
 }
 
@@ -353,7 +404,8 @@ void app_init(void)
     settings_load();
     set.cur.tempo = 100 - 40;                    /* (100 BPM at every power-on, as Expectation Reality's) */
     save_end = plat_ms() | 1u;
-    engine_init(&eng, &set.cur);
+    lk_load(0, &set.cur, &lk);
+    engine_init(&eng, &set.cur); eng.locks = &lk;
     eng.clock = plat_ticks24;
 #ifndef PLAT_HOST
     eng.guard = 1;                               /* (the simulator's clock is the computer's: nothing to guard) */
@@ -461,7 +513,7 @@ static void send_put(Patch *p, int k, const uint8_t *bal, int to)
 static void send_turn(int k, int d)
 {
     static struct { uint32_t seed; uint8_t bal[NSRC], was[NSRC], on; } M[2];
-    Patch *p = &set.cur; int same = M[k].on && M[k].seed == p->seed;
+    Patch *p = &CUR; int same = M[k].on && M[k].seed == p->seed;
     for (int s = 0; s < NSRC; s++) same &= *send_of(p, k, s) == M[k].was[s];
     if (!same) {
         M[k].on = 1; M[k].seed = p->seed;
@@ -471,7 +523,7 @@ static void send_turn(int k, int d)
     const int to = clamp(send_amount(p, k) + d * 2, 0, 100);
     send_put(p, k, M[k].bal, to);
     for (int s = 0; s < NSRC; s++) M[k].was[s] = *send_of(p, k, s);
-    if (eng.pend_on) {                           /* (a patch waiting for its bar: its own balance, as much) */
+    if (PENDING) {                           /* (a patch waiting for its bar: its own balance, as much) */
         uint8_t b[NSRC]; if (send_amount(&eng.pend, k)) for (int s = 0; s < NSRC; s++) b[s] = *send_of(&eng.pend, k, s); else space_balance(&eng.pend, k, b);
         send_put(&eng.pend, k, b, to);
     }
@@ -482,6 +534,7 @@ static void send_turn(int k, int d)
 #define C_RULE RGB(40, 40, 48)
 #define C_WELL RGB(30, 30, 36)
 #define C_RED RGB(255, 90, 78)
+#define C_LOCK RGB(255, 176, 0)          /* (a clip's locks: amber) */
 /* each oscillator its colour: Expectation Reality's palettes (After Images' nine, ACID, ULTRAVIOLET, the neon five), A
  * B C D in its KICK SNARE PERC HATS order, REC dealing them from a shuffled deck */
 static const uint16_t LPAL[NPAL][NSRC] = {
@@ -532,15 +585,15 @@ static uint8_t *knob_ptr(int pg, int k)
 {
     const Knob *kn = knob_of(pg, k);
     switch (kn->where) {
-    case 1: return (uint8_t *)&set.cur.s[pg == PG_HOME ? k : ui.sel] + kn->off;
+    case 1: return (uint8_t *)&CUR.s[pg == PG_HOME ? k : ui.sel] + kn->off;
     case 2: return (uint8_t *)&set + kn->off;
-    case 3: return (uint8_t *)&set.cur.q[0] + kn->off;
-    case 4: return (uint8_t *)&set.cur.q[1] + kn->off;
-    case 6: return (uint8_t *)&set.cur.l[ui.lfo] + kn->off;
-    case 7: return &set.cur.ltrig[ui.lfo];
+    case 3: return (uint8_t *)&CUR.q[0] + kn->off;
+    case 4: return (uint8_t *)&CUR.q[1] + kn->off;
+    case 6: return (uint8_t *)&CUR.l[ui.lfo] + kn->off;
+    case 7: return &CUR.ltrig[ui.lfo];
     case 5: return 0;
-    case 8: return (uint8_t *)&set.cur.s[k] + kn->off;
-    default: return (uint8_t *)&set.cur + kn->off;
+    case 8: return (uint8_t *)&CUR.s[k] + kn->off;
+    default: return (uint8_t *)&CUR + kn->off;
     }
 }
 
@@ -593,9 +646,9 @@ static void bt_dev_text(char *s)
 /* the matrix's slots: six cables, six LFOs, and the two sequencers' lanes (each sequencer as a source: a value a step) */
 #define NSLOT (NCAB + NLFO + NSEQ)
 static int slot_is_lane(void) { return ui.slot >= NCAB + NLFO; }
-static SeqP *slot_lane(void) { return &set.cur.q[(ui.slot - NCAB - NLFO) % NSEQ]; }
+static SeqP *slot_lane(void) { return &CUR.q[(ui.slot - NCAB - NLFO) % NSEQ]; }
 static int slot_is_lfo(void) { return ui.slot >= NCAB && !slot_is_lane(); }
-static Cable *slot_cab(void) { return pcab(&set.cur, ui.slot % NCAB); }
+static Cable *slot_cab(void) { return pcab(&CUR, ui.slot % NCAB); }
 /* (an oscillator's cable's TO in the knob's order: its inputs and the cutoffs, then EXCITE A-D, FOLLOW A-D and ENTROPY
  * A-D; a sequencer's as an LFO's: the 55, then ENTROPY A-D) */
 #define CPOS_FX (NDST + NCDST - DST_EXC)  /* (then, v2.2, the output's effects) */
@@ -609,7 +662,7 @@ static int ldst_step(int to, int d)              /* (an LFO's or a lane's TO tur
     for (int g = 0, n = d < 0 ? -d : d; g < n; g++) do v = (v + (d > 0 ? 1 : -1) + NLPOS) % NLPOS; while (!no_pitch(ldst_of(v)));
     return ldst_of(v);
 }
-static LfoP *slot_lfo(void) { return &set.cur.l[(ui.slot - NCAB) % NLFO]; }
+static LfoP *slot_lfo(void) { return &CUR.l[(ui.slot - NCAB) % NLFO]; }
 static const uint8_t OSCS[6][2] = { { 0, 1 }, { 0, 2 }, { 0, 3 }, { 1, 2 }, { 1, 3 }, { 2, 3 } };
 static const uint8_t RANGE_H[3] = { 1, 2, 4 };   /* RANGE's three spreads, in half-octaves */
 static int range_pos(int v, int sn)              /* (the nearest spread, for a patch from before) */
@@ -659,11 +712,11 @@ static void knob_text(int pg, int k, char *s)
     case K_LEN: int_text(v, s); break;
     case K_RANGE: {                              /* (in words, the owner's: RANGE an octave spread, ROOT the note the tune
                                                   * is built up from, by its name) */
-        const Scale *sc = &SCALES[set.cur.scale % NUM_SCALES]; int sn = sc->n ? sc->n : 7;
+        const Scale *sc = &SCALES[CUR.scale % NUM_SCALES]; int sn = sc->n ? sc->n : 7;
         if (kn->off == QO(root)) {
             if (v >= 2 * sn) text_cat(s, "TOP ");          /* (two octaves up: patches from before) */
             else if (v >= sn) text_cat(s, "HIGH ");        /* (an octave up) */
-            text_cat(s, NOTE_NAME[(set.cur.key + sc->st[v % sn]) % 12]);
+            text_cat(s, NOTE_NAME[(CUR.key + sc->st[v % sn]) % 12]);
         } else {
             static const char *const RN[3] = { "1/2 OCT", "1 OCT", "2 OCT" };
             int ps = range_pos(v, sn);
@@ -696,13 +749,13 @@ static void knob_text(int pg, int k, char *s)
         if (!hz) text_cat(s, "0 HZ"); else { if (hz > 0) text_cat(s, "+"); char n[8]; int_text(hz, n); text_cat(s, n); text_cat(s, " HZ"); }
         break;
     }
-    case K_LRATE: text_cat(s, (set.cur.l[ui.lfo].shape == LS_SEQ1 || set.cur.l[ui.lfo].shape == LS_SEQ2) ? "ITS NOTES" : LRATE_NAME[v % NUM_LRATES]); break;
+    case K_LRATE: text_cat(s, (CUR.l[ui.lfo].shape == LS_SEQ1 || CUR.l[ui.lfo].shape == LS_SEQ2) ? "ITS NOTES" : LRATE_NAME[v % NUM_LRATES]); break;
     case K_PERS: text_cat(s, PERS_NAME[v % NUM_PERS]); break;
     case K_ALGO: text_cat(s, ALGO_NAME[v % NUM_ALGOS]); break;
     case K_PROG: text_cat(s, PROG_NAME[v % NUM_PROGS]); break;
-    case K_ARR: text_cat(s, !v && eng.arr_latch ? "LATCHED" : ARR_NAME[v % NUM_ARR]); break;   /* (LATCHED: from the keys, OCT+ + a white key) */
+    case K_ARR: text_cat(s, engine_chained(&eng) ? "CHAIN" : !v && eng.arr_latch ? "LATCHED" : ARR_NAME[v % NUM_ARR]); break;   /* (LATCHED: from the keys, OCT+ + a white key) */
     case K_CLIP: text_cat(s, CLIP_NAME[clip_shown()]); break;
-    case K_SEND: { int a = send_amount(&set.cur, kn->off); if (a) int_text(a, s); else text_cat(s, "OFF"); break; }
+    case K_SEND: { int a = send_amount(&CUR, kn->off); if (a) int_text(a, s); else text_cat(s, "OFF"); break; }
     case K_CR: text_cat(s, CR_NAME[v % NUM_CR]); break;
     case K_PBARS: text_cat(s, v == 0 ? "1 BAR" : v == 1 ? "2 BARS" : "4 BARS"); break;
     case K_ULVL: int_text(v, s); break;
@@ -729,7 +782,7 @@ static void knob_text(int pg, int k, char *s)
         else { text_cat(s, "MOVE "); char t[4]; int_text((v - 50) * 2, t); text_cat(s, t); }
         break;
     case K_SPC: {
-        int w = kn->off, x = spc_get(&set.cur, w);
+        int w = kn->off, x = spc_get(&CUR, w);
         if (w == SPC_RTYPE) text_cat(s, REVERB_NAME[x]); else if (w == SPC_ETYPE) text_cat(s, ECHO_NAME[x]); else if (w == SPC_ETIME) text_cat(s, ETIME_NAME[x]);
         else if (spc_vel(w)) { if (!x) text_cat(s, "OFF"); else { char n[4]; text_cat(s, x > 0 ? "LOUD " : "QUIET "); int_text(x > 0 ? x : -x, n); text_cat(s, n); } }
         else int_text((x * 100 + 7) / 15, s);
@@ -747,7 +800,7 @@ static float knob_frac(int pg, int k)
     switch (kn->kind) {
     case K_NONE: return 0.0f;
     case K_CLIP: return (float)clip_shown() / 15.0f;
-    case K_SEND: return (float)send_amount(&set.cur, kn->off) * 0.01f;
+    case K_SEND: return (float)send_amount(&CUR, kn->off) * 0.01f;
     case K_ZOOM: return zoomable() ? (float)set.zoom / (float)ZOOM_MAX : 0.0f;
     case K_REC: return (float)(v & 1);
     case K_ROUTE: return (float)(v >> 1 & 1);
@@ -757,7 +810,7 @@ static float knob_frac(int pg, int k)
     case K_OCT: return ((float)(int8_t)v + 3.0f) / 5.0f;
     case K_GEN: return (float)v / (NUM_GENS - 1);
     case K_LEN: return (float)(v - MINLEN) / (float)(MAXLEN - MINLEN);
-    case K_RANGE: return kn->off == QO(root) ? (float)v / 14.0f : (float)range_pos(v, SCALES[set.cur.scale % NUM_SCALES].n) / 2.0f;
+    case K_RANGE: return kn->off == QO(root) ? (float)v / 14.0f : (float)range_pos(v, SCALES[CUR.scale % NUM_SCALES].n) / 2.0f;
     case K_RATE: return (float)ord_pos(RATE_ORD, NUM_RATES, v) / (NUM_RATES - 1);
     case K_VOICING: return (float)v / (NUM_VOICINGS - 1);
     case K_LDST: return (float)ldst_pos(v) / (NLPOS - 1);
@@ -789,7 +842,7 @@ static float knob_frac(int pg, int k)
     case K_BT: return (float)BT_MODE * 0.5f;
     case K_BTDEV: { int n = btdev_count(); return n > 1 ? (float)btdev_pick() / (float)(n - 1) : (float)(n > 0); }
     case K_BTLINK: return btdev_ready() ? 1.0f : btdev_busy() ? 0.5f : 0.0f;
-    case K_SPC: { int w = kn->off, x = spc_get(&set.cur, w); return spc_vel(w) ? (float)(x + 7) / 14.0f : (float)x / (float)SPC_HI[w]; }
+    case K_SPC: { int w = kn->off, x = spc_get(&CUR, w); return spc_vel(w) ? (float)(x + 7) / 14.0f : (float)x / (float)SPC_HI[w]; }
     case K_LCH: return (float)v / 15.0f;
     case K_CH: return (float)v / 13.0f;
     default: return (float)v / 100.0f;
@@ -861,7 +914,7 @@ static void after_switch(int kind, int slot)
 
 /* REC, a saved patch, history: while it plays, waiting for the two-bar line (the time going on unbroken, the tempo as
  * it is); stopped, at once */
-static void patch_queue(const Patch *np_in, int kind, int slot)
+static void patch_queue(const Patch *np_in, const Locks *nl, int kind, int slot)   /* (nl: its clips' locks) */
 {
     static Patch keep; keep = *np_in; keep.lowcut = eng.pend_on ? eng.pend.lowcut : set.cur.lowcut;   /* (LOW CUT one setting for all: never changed by a
                                                   * REC, a load or the history, the owner's: the kick's room kept) */
@@ -869,13 +922,15 @@ static void patch_queue(const Patch *np_in, int kind, int slot)
                                                   * history; a saved patch brings the one it was saved with. Before v2.1 REC dealt it: not kept from those) */
         if (kind != PEND_SLOT && (keep.ext[0] & EXT_CLIPS)) keep.arr = was->ext[0] & EXT_CLIPS ? was->arr : 0;
         if (kind != PEND_SLOT) { keep.algo = was->algo; keep.brk = was->brk; } }   /* (v2.6, the owner's: ALGO and BREAKS stick too, as the knobs show) */
+    static Locks nk; nk = *nl;                   /* (a CHAIN sticks as ARRANGE does; a saved patch brings its own) */
+    if (kind != PEND_SLOT) { const Locks *was = eng.pend_on ? &eng.pend_lk : &lk; for (int i = 0; i < NCHAIN; i++) nk.chain[i] = was->chain[i]; nk.nchain = was->nchain; }
     const Patch *np = &keep;
     if (set.playing) {
         eng.pend_on = 0; __asm__ volatile("" ::: "memory");
-        eng.pend = *np; eng.pend_carry = kind == PEND_REC; eng.pend_at = next_switch();
+        eng.pend = *np; eng.pend_lk = nk; eng.pend_carry = kind == PEND_REC; eng.pend_at = next_switch();
         ui.pend_kind = (uint8_t)kind; ui.pend_slot = (uint8_t)slot;
         __asm__ volatile("" ::: "memory"); eng.pend_on = 1;
-    } else { set.cur = *np; after_switch(kind, slot); }
+    } else { set.cur = *np; lk = nk; after_switch(kind, slot); }
 }
 static const Patch *patch_next(void) { return eng.pend_on ? &eng.pend : &set.cur; }
 
@@ -899,7 +954,9 @@ static void roll(int kind)
     }
     if (!set.playing && !CLK_IN && kind == ROLL_ALL) tempo = PERS_TEMPO[np.pers % NUM_PERS] - 40;   /* (stopped: the personality's) */
     np.tempo = (uint8_t)tempo;
-    patch_queue(&np, PEND_REC, 255);
+    static Locks nl; nl = eng.pend_on ? eng.pend_lk : lk;   /* (v2.8: a new patch or instrument starts with no clip locked; the rest keep them) */
+    if (kind == ROLL_ALL || kind == ROLL_INSTRUMENT) locks_clear(&nl);
+    patch_queue(&np, &nl, PEND_REC, 255);
     static const char *const WHAT[8] = { "NEW PATCH", "NEW SEQUENCERS", "NEW INSTRUMENT", "REWIRED", "NEW EFFECTS", "NEW ENVELOPES",
                                           "NEW LFOS", "NEW TIMBRES" };
     char nm[32]; patch_name(np.seed, nm);
@@ -923,18 +980,18 @@ static void hist_step(int d)
         np = hist[++hist_at];
     }
     if (set.playing) np.tempo = set.cur.tempo;
-    patch_queue(&np, PEND_HIST, 255);
+    patch_queue(&np, &hist_lk[hist_at], PEND_HIST, 255);
     patch_name(np.seed, nm);
     pop(d < 0 ? (set.playing ? "BACK TO, NEXT BAR" : "BACK TO") : (set.playing ? "FORWARD, NEXT BAR" : "FORWARD TO"), nm, C_TXT);
 }
 
 /* SAVE while it plays: the flash's erase stops the sound for tens of ms, so it fades out, saves and comes back */
 static int save_pending; static uint32_t save_t;
-static int store_save(void) { int ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0; save_end = plat_ms() | 1u; return ok; }
+static int store_save(int slot) { int ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0; ok &= lk_save(slot); save_end = plat_ms() | 1u; return ok; }
 static uint32_t drops(void) { return plat_xruns() - xr_saves; }
 static void store_now(int slot)
 {
-    store_ok = store_save();
+    store_ok = store_save(slot);
     char s[24] = "SLOT ", n[4]; int_text(slot + 1, n); text_cat(s, n);
     if (store_ok && save_over) { save_over = 0; text_cat(s, ": OVER IT"); pop("ALL 16 FULL", s, C_RED); }
     else if (store_ok) pop("SAVED", s, C_TXT);
@@ -957,7 +1014,8 @@ static void load_step(int d)
     if (set.slot == 255 && !eng.pend_on) hist_push();
     Patch np = set.saved[at];
     if (set.playing) np.tempo = set.cur.tempo;
-    patch_queue(&np, PEND_SLOT, at);
+    static Locks sl; lk_load(1 + at, &set.saved[at], &sl);
+    patch_queue(&np, &sl, PEND_SLOT, at);
     ui.list_until = plat_ms() + 2000u; ui.pop_until = 0;
     char nm[32]; patch_name(np.seed, nm); say_text("PATCH", nm);
 }
@@ -999,8 +1057,8 @@ static void select_osc(int s)
     }
     ui.sel = (s % NSRC + NSRC) % NSRC;
     pop("OSCILLATOR", SRC_NAME[ui.sel], OSC_C[ui.sel]);
-    text_cat(ui.pop_3, TYPE_NAME[set.cur.s[ui.sel].type % NUM_TYPES]);
-    if (!set.cur.s[ui.sel].level) text_cat(ui.pop_3, ", HIDDEN");
+    text_cat(ui.pop_3, TYPE_NAME[CUR.s[ui.sel].type % NUM_TYPES]);
+    if (!CUR.s[ui.sel].level) text_cat(ui.pop_3, ", HIDDEN");
 }
 
 /* the matrix's knobs: a cable's FROM (OFF, A..D), TO (any oscillator's input or a cutoff), AMOUNT; an LFO's shape
@@ -1012,7 +1070,7 @@ static void slot_turn(int kind, int d)
         SeqP *q = slot_lane();
         if (kind == K_TO) q->lane_to = (uint8_t)ldst_step(q->lane_to, d);   /* (the pitch stepped over) */
         else if (kind == K_AMT) q->lane_amt = (uint8_t)clamp(q->lane_amt + 2 * d, 0, 100);
-        if (eng.pend_on) eng.pend.q[(ui.slot - NCAB - NLFO) % NSEQ].lane_to = q->lane_to, eng.pend.q[(ui.slot - NCAB - NLFO) % NSEQ].lane_amt = q->lane_amt;
+        if (PENDING) eng.pend.q[(ui.slot - NCAB - NLFO) % NSEQ].lane_to = q->lane_to, eng.pend.q[(ui.slot - NCAB - NLFO) % NSEQ].lane_amt = q->lane_amt;
         return;
     }
     if (slot_is_lfo()) {
@@ -1038,7 +1096,7 @@ static void slot_turn(int kind, int d)
         }
         else c->amt = (uint8_t)clamp(c->amt + 2 * d, 0, 100);
     }
-    if (eng.pend_on) *pcab(&eng.pend, ui.slot % NCAB) = *pcab(&set.cur, ui.slot % NCAB), eng.pend.l[(ui.slot - NCAB + NLFO) % NLFO] = set.cur.l[(ui.slot - NCAB + NLFO) % NLFO];
+    if (PENDING) *pcab(&eng.pend, ui.slot % NCAB) = *pcab(&CUR, ui.slot % NCAB), eng.pend.l[(ui.slot - NCAB + NLFO) % NLFO] = CUR.l[(ui.slot - NCAB + NLFO) % NLFO];
 }
 
 static void knob_turn(int k, int d)
@@ -1051,7 +1109,8 @@ static void knob_turn(int k, int d)
         if (ann_on()) say_text("CLIP", CLIP_NAME[clip_shown()]);
         return;
     }
-    if (kn->kind == K_ARR && eng.arr_latch) { eng.arr_latch = 0; if (d < 0 && !set.cur.arr) { ui.last_knob = k; ui.knob_at = plat_ms(); return; } }   /* (its latch let go) */
+    if (kn->kind == K_ARR && lk.nchain) { engine_chain(&eng, 0, 0); changed(); ui.last_knob = k; ui.knob_at = plat_ms(); if (d < 0 || CUR.arr) return; }   /* (a CHAIN let go) */
+    if (kn->kind == K_ARR && eng.arr_latch) { eng.arr_latch = 0; if (d < 0 && !CUR.arr) { ui.last_knob = k; ui.knob_at = plat_ms(); return; } }   /* (its latch let go) */
     if (kn->kind == K_SEND) {
         send_turn(kn->off, d);
         changed(); ui.last_knob = k; ui.knob_at = plat_ms(); ui.pop_until = 0;
@@ -1059,8 +1118,8 @@ static void knob_turn(int k, int d)
         return;
     }
     if (kn->kind == K_SPC) {                     /* (v2.2: the REVERB's and the ECHO's, in the patch's spare bits) */
-        int w = kn->off, x = clamp(spc_get(&set.cur, w) + d, spc_vel(w) ? -7 : 0, SPC_HI[w]);
-        spc_set(&set.cur, w, x); if (eng.pend_on) spc_set(&eng.pend, w, x);
+        int w = kn->off, x = clamp(spc_get(&CUR, w) + d, spc_vel(w) ? -7 : 0, SPC_HI[w]);
+        spc_set(&CUR, w, x); if (PENDING) spc_set(&eng.pend, w, x);
         changed(); ui.last_knob = k; ui.knob_at = plat_ms(); ui.pop_until = 0;
         if (ann_on()) { char s[24]; knob_text(ui.page, k, s); say_text(kn->name, s); }
         return;
@@ -1090,7 +1149,7 @@ static void knob_turn(int k, int d)
     int v = kn->kind == K_OCT ? (int8_t)*p : kn->kind == K_REC ? *p & 1 : kn->kind == K_ROUTE ? *p >> 1 & 1 : kn->kind == K_CLOCK && CLK_THRU ? NSYNC
           : kn->kind == K_OSCS ? oscs_pos(p) : kn->kind == K_RATE ? ord_pos(RATE_ORD, NUM_RATES, *p)
           : kn->kind == K_LRATE ? ord_pos(LRATE_ORD, NUM_LRATES, *p)
-          : kn->kind == K_RANGE && kn->off == QO(range) ? range_pos(*p, SCALES[set.cur.scale % NUM_SCALES].n) : kn->kind == K_STYLE ? style_val() : *p, lo = 0, hi = 100, step = 2, wrap = 0;
+          : kn->kind == K_RANGE && kn->off == QO(range) ? range_pos(*p, SCALES[CUR.scale % NUM_SCALES].n) : kn->kind == K_STYLE ? style_val() : *p, lo = 0, hi = 100, step = 2, wrap = 0;
     switch (kn->kind) {
     case K_REC: case K_ROUTE: hi = 1; step = 1; break;
     case K_STYLE: hi = 3; step = 1; break;
@@ -1104,7 +1163,7 @@ static void knob_turn(int k, int d)
     case K_LEN: lo = MINLEN; hi = MAXLEN; step = 1; break;
     case K_RATE: hi = NUM_RATES - 1; step = 1; break;
     case K_VOICING: hi = NUM_VOICINGS - 1; step = 1; break;
-    case K_RANGE: if (kn->off == QO(root)) { int sn = SCALES[set.cur.scale % NUM_SCALES].n; hi = 2 * sn - 1 < 14 ? 2 * sn - 1 : 14; }
+    case K_RANGE: if (kn->off == QO(root)) { int sn = SCALES[CUR.scale % NUM_SCALES].n; hi = 2 * sn - 1 < 14 ? 2 * sn - 1 : 14; }
                   else hi = 2;
                   step = 1; break;
     case K_LDST: hi = NLDST - 1; step = 1; wrap = 1; break;
@@ -1147,11 +1206,11 @@ static void knob_turn(int k, int d)
     else if (kn->kind == K_STYLE) { set.style = (uint8_t)(v == 1); set.vis = (uint8_t)(v >= 2 ? v - 1 : 0); }
     else if (kn->kind == K_CLOCK) { set.sync = (uint8_t)(v == NSYNC ? SYNC_IN : v); set.bt_on = (uint8_t)((set.bt_on & 3u) | (v == NSYNC ? 4u : 0u)); }
     else *p = (uint8_t)v;
-    if (kn->kind == K_TYPE) patch_type_changed(&set.cur, ui.sel);
-    if (kn->kind == K_PERS && v != was && !set.playing && !CLK_IN) set.cur.tempo = (uint8_t)(PERS_TEMPO[v % NUM_PERS] - 40);
-    if (eng.pend_on && kn->where != 2) {         /* (a patch waiting for its bar: the knob turned in it too) */
-        uint8_t *q = (uint8_t *)&eng.pend + ((uint8_t *)p - (uint8_t *)&set.cur);
-        if ((uint8_t *)p >= (uint8_t *)&set.cur && (uint8_t *)p < (uint8_t *)(&set.cur + 1)) { *q = *p; if (kn->kind == K_OSCS) q[1] = p[1]; }
+    if (kn->kind == K_TYPE) patch_type_changed(&CUR, ui.sel);
+    if (kn->kind == K_PERS && v != was && !set.playing && !CLK_IN) CUR.tempo = (uint8_t)(PERS_TEMPO[v % NUM_PERS] - 40);
+    if (PENDING && kn->where != 2) {         /* (a patch waiting for its bar: the knob turned in it too) */
+        uint8_t *q = (uint8_t *)&eng.pend + ((uint8_t *)p - (uint8_t *)&CUR);
+        if ((uint8_t *)p >= (uint8_t *)&CUR && (uint8_t *)p < (uint8_t *)(&CUR + 1)) { *q = *p; if (kn->kind == K_OSCS) q[1] = p[1]; }
     }
     if (kn->where == 2) { autosave_at = plat_ms() + AUTOSAVE_MS; settings_apply(); }
     else changed();
@@ -1177,10 +1236,10 @@ static void settings_apply(void)
 /* HOME: K1-K4 the oscillators' levels; HOME held, their octaves */
 static void home_turn(int s, int d, int octave)
 {
-    SrcP *q = &set.cur.s[s];
+    SrcP *q = &CUR.s[s];
     if (octave) q->octave = (int8_t)clamp(q->octave + (d > 0 ? 1 : -1), -3, 2);
     else q->level = (uint8_t)clamp(q->level + 2 * d, 0, 100);
-    if (eng.pend_on) { if (octave) eng.pend.s[s].octave = q->octave; else eng.pend.s[s].level = q->level; }
+    if (PENDING) { if (octave) eng.pend.s[s].octave = q->octave; else eng.pend.s[s].level = q->level; }
     changed();
     ui.panel_kind = octave ? 1 : 0; ui.panel_until = plat_ms() + 2000u; ui.last_knob = s; ui.knob_at = plat_ms(); ui.pop_until = 0;
     if (ann_on()) { char n[8]; if (octave) int_text(q->octave, n); else int_text(q->level, n); say_text(SRC_NAME[s], n); }
@@ -1191,6 +1250,67 @@ static void page_to(int pg)
     ui.page = pg; ui.knob_at = 0; ui.pop_until = 0;
     if (ann_on()) say_text(PAGE_NAME[pg], page_has_osc(pg) ? SRC_NAME[ui.sel] : "");
 }
+
+/* ------------------------------------------------------------------ CLIP LOCKS (v2.8, the owner's): a white key held and a knob turned:
+ * that setting its clip's own. The knob is turned in a copy of the patch with the clip's locks over it, and what it
+ * changed is the clip's (held), or put back where it was from: a lock of the clip playing, or the patch */
+static Patch ed_p, ed_was;
+static int ed_clip(void) { return wk_clip >= 0 ? wk_clip : eng.clip & 15; }
+static void ed_begin(void) { ed_p = set.cur; locks_over(&ed_p, &lk, ed_clip()); cur_ = &ed_p; }
+static void ed_end(void)
+{
+    const uint8_t *n = (const uint8_t *)&ed_p, *w = (const uint8_t *)&ed_was; uint8_t *b = (uint8_t *)&set.cur; const int c = ed_clip(); int full = 0;
+    cur_ = &set.cur;
+    for (int o = 8; o < (int)sizeof(Patch); o++) {
+        if (n[o] == w[o]) continue;
+        const int two = lock_half(o);
+        for (int h = two; h <= two * 2; h++) {
+            const uint8_t m = h == 0 ? 0xFFu : h == 1 ? 0x0Fu : 0xF0u;
+            if (!((n[o] ^ w[o]) & m)) continue;
+            if (wk_clip >= 0 || lock_find(&lk, c, o, h) >= 0) full |= !lock_put(&lk, c, o, h, n[o]);
+            else b[o] = (uint8_t)((b[o] & ~m) | (n[o] & m));
+        }
+    }
+    if (full) { pop("NO ROOM", "48 LOCKS A PATCH", C_RED); ui.pop_until = plat_ms() + 1500u; }
+}
+static int lockable(int pg, int k)
+{
+    if (pg == PG_HOME) return 1;
+    const Knob *kn = knob_of(pg, k); const int kd = kn->kind;
+    return kn->where != 2 && kd != K_NONE && kd != K_PERS && kd != K_TEMPO && kd != K_ARR && kd != K_CLIP && kd != K_LOWCUT && kd != K_VMODE &&   /* (VOICES: the envelopes themselves change hands, never cleanly mid-note) */
+            kd < K_BT;
+}
+static void turn(int pg, int k, int d, int home)
+{
+    if (wk_clip >= 0) {
+        wk_used = 1;
+        if (!lockable(pg, k)) { if (knob_of(pg, k)->kind != K_NONE) { pop("NOT PER CLIP", knob_of(pg, k)->name, C_SUB); ui.pop_until = plat_ms() + 900u; } return; }
+    }
+    ed_begin(); ed_was = ed_p;
+    if (pg == PG_HOME) home_turn(k, d, home); else knob_turn(k, d);
+    ed_end();
+}
+/* whether a knob's setting is one of the shown clip's own */
+static int knob_locked(int pg, int k)
+{
+    const int c = ed_clip(); const Knob *kn = knob_of(pg, k); const uint8_t *p = 0; int n = 1;
+    if (kn->kind == K_SPC) { int h, o = spc_at(kn->off, &h); return lock_find(&lk, c, o, h) >= 0; }
+    if (kn->kind == K_SEND) { for (int s = 0; s < NSRC; s++) if (lock_find(&lk, c, (int)(send_of(&CUR, kn->off, s) - (uint8_t *)&CUR), 0) >= 0) return 1; return 0; }
+    if (kn->kind == K_FROM || kn->kind == K_TO || kn->kind == K_AMT) {
+        if (slot_is_lane()) { if (kn->kind == K_FROM) return 0; p = kn->kind == K_TO ? &slot_lane()->lane_to : &slot_lane()->lane_amt; }
+        else if (slot_is_lfo()) p = kn->kind == K_FROM ? &slot_lfo()->shape : kn->kind == K_TO ? &slot_lfo()->to : &slot_lfo()->depth;
+        else { Cable *x = slot_cab(); if (kn->kind == K_FROM && lock_find(&lk, c, (int)(&x->on - (uint8_t *)&CUR), 0) >= 0) return 1; p = kn->kind == K_FROM ? &x->from : kn->kind == K_TO ? &x->to : &x->amt; }
+    } else { if (kn->where == 2 || kn->where == 5 || kn->kind == K_NONE) return 0; p = knob_ptr(pg, k); if (kn->kind == K_OSCS) n = 2; }
+    for (int i = 0; p && i < n; i++) if (lock_find(&lk, c, (int)(p + i - (uint8_t *)&CUR), 0) >= 0) return 1;
+    return 0;
+}
+static void lock_mark(int x, int y, uint16_t c) { cv_rect(x + 1, y, 3, 1, c); cv_rect(x + 1, y, 1, 3, c); cv_rect(x + 3, y, 1, 3, c); cv_rect(x, y + 3, 5, 4, c); }   /* (a padlock) */
+static void chain_text(char *t)                  /* (the clips picked, by number: the last eight) */
+{
+    t[0] = 0; int a = ch_n > 8 ? ch_n - 7 : 0; if (a) text_cat(t, "..");
+    for (int i = a; i < ch_n; i++) { if (t[0]) text_cat(t, " "); char n[4]; int_text(ch_k[i] + 1, n); text_cat(t, n); }
+}
+static void clip_label(char *t, int k) { t[0] = 0; int_text(k + 1, t); text_cat(t, " "); text_cat(t, CLIP_NAME[k & 15]); }
 
 /* ------------------------------------------------------------------ the keys
  * White keys: the voice played in the scale, every oscillator to the key's note (at its own octave and ratio), bottom
@@ -1217,6 +1337,19 @@ static void keys_input(uint32_t keys, int home, int sel)
         int kk = WK[i]; uint32_t b = 1u << kk;
         if (kk >= NKEYS) continue;
         int down = (keys & b) && !(ui.keys & b), up = !(keys & b) && (ui.keys & b);
+        if (wk_clip >= 0 && wk_key == kk && !(keys & b)) {   /* (v2.8: a clip's key let go: that one next, unless it was held to lock) */
+            const int c = wk_clip; wk_clip = -1;
+            if (ch_n > 1) {                      /* (others tapped as it was held: the CHAIN begins) */
+                char t[24]; chain_text(t); engine_chain(&eng, ch_k, ch_n); changed(); key_events++; ch_n = 0;
+                pop("CHAIN, LOOPING", t, C_TXT); ui.pop_until = plat_ms() + 1200u;
+            } else if (!wk_used) {
+                int was = eng.arr_latch, ch = lk.nchain; if (ch) { engine_chain(&eng, 0, 0); changed(); }
+                engine_clip_arrange(&eng, c, 0); key_events++;
+                char t[16]; clip_label(t, c);
+                pop(ch ? "CHAIN LET GO, NEXT" : was ? "ARRANGE LET GO, NEXT" : c == eng.clip ? "CLIP, AGAIN" : "NEXT CLIP", t, C_TXT); ui.pop_until = plat_ms() + 900u;
+            }
+            continue;
+        }
         if (sel && i < NSRC) {                   /* (SEL held: the bottom four mute and unmute) */
             if (down) { eng.mute[i] = (uint8_t)!eng.mute[i]; ui.mute_keys |= b; ui.sel_used = 1; pop(eng.mute[i] ? "MUTED" : "PLAYING", SRC_NAME[i], OSC_C[i]); ui.pop_until = plat_ms() + 700u; }
             continue;
@@ -1227,13 +1360,20 @@ static void keys_input(uint32_t keys, int home, int sel)
             int deg = i + ui.oct * sn;
             ui.key_deg[kk] = (int8_t)deg; ui.note_keys |= b; ui.home_used = 1;
             engine_key(&eng, 1, deg, vel); key_events++;
-        } else if (down) {                       /* CLIPS: this one next, when the playing one ends; OCT+ held, ARRANGE latched on
-                                                  * from it (as a black key latches); alone, ARRANGE let go */
+        } else if (down) {                       /* CLIPS: this one next, when the playing one ends (as it's let go, v2.8: held, a
+                                                  * knob turned is locked to it); OCT+ held, ARRANGE latched on from it (as a
+                                                  * black key latches); alone, ARRANGE let go */
             int lat = ui.oct_held[1]; if (lat) ui.oct_used[1] = 1;
-            int was = eng.arr_latch;
-            engine_clip_arrange(&eng, i, lat); key_events++;
-            char t[16]; t[0] = 0; int_text(i + 1, t); text_cat(t, " "); text_cat(t, CLIP_NAME[i]);
-            pop(lat ? "ARRANGE, FROM" : was ? "ARRANGE LET GO, NEXT" : i == eng.clip ? "CLIP, AGAIN" : "NEXT CLIP", t, C_TXT); ui.pop_until = plat_ms() + 900u;
+            char t[16]; clip_label(t, i);
+            if (wk_clip >= 0 && !lat && plat_ms() - wk_t >= 200u) {   /* (CHAIN, the owner's: another held a moment already: this one after it) */
+                if (!ch_n) ch_k[ch_n++] = (uint8_t)wk_clip;
+                if (ch_n < NCHAIN) ch_k[ch_n++] = (uint8_t)i;
+                wk_used = 1; char c[24]; chain_text(c); pop("CHAIN", c, C_TXT); text_cat(ui.pop_3, "LET GO: THEY LOOP"); ui.pop_until = plat_ms() + 2500u;
+                continue;
+            }
+            if (lat && lk.nchain) { engine_chain(&eng, 0, 0); changed(); }
+            if (lat) { engine_clip_arrange(&eng, i, 1); key_events++; pop("ARRANGE, FROM", t, C_TXT); ui.pop_until = plat_ms() + 900u; }
+            else { wk_clip = i; wk_key = kk; wk_used = 0; ch_n = 0; wk_t = plat_ms(); pop(i == eng.clip ? "CLIP, PLAYING" : "CLIP", t, C_TXT); text_cat(ui.pop_3, "HOLD IT, TURN A KNOB TO LOCK"); ui.pop_until = plat_ms() + 900u; }
         } else if (up && (ui.note_keys & b)) { engine_key(&eng, 0, ui.key_deg[kk], 0); ui.note_keys &= ~b; }
     }
     /* the black keys: PERFORMANCE EFFECTS while held (the last pressed wins), as Expectation Reality's; with HOME held,
@@ -1309,10 +1449,16 @@ static void input(void)
     }
     if (down >> B_HOME & 1u) { ui.home_used = ui.page != PG_HOME; if (ui.page != PG_HOME) page_to(PG_HOME); }
     if ((up >> B_HOME & 1u) && !ui.home_used) info();
-    if (down >> B_SEL & 1u) ui.sel_used = 0;
+    if (down >> B_SEL & 1u) {
+        ui.sel_used = 0;
+        if (wk_clip >= 0) {                      /* (v2.8: a clip's key held + SEL: its locks let go) */
+            char t[16]; clip_label(t, wk_clip); int n = locks_drop(&lk, wk_clip);
+            ui.sel_used = 1; wk_used = 1; if (n) changed();
+            pop(n ? "LOCKS LET GO" : "NO LOCKS", t, C_TXT); ui.pop_until = plat_ms() + 900u;
+        }
+    }
     if ((up >> B_SEL & 1u) && !ui.sel_used) select_osc(ui.sel + 1);
-    int held_clip = -1;                          /* (a white key held, not HOME's or SEL's: its clip) */
-    if (!home && !(btn >> B_SEL & 1u)) { static const uint8_t WKH[16] = PLAT_WHITE_KEYS; for (int i = 0; i < 16; i++) if (WKH[i] < NKEYS && (keys >> WKH[i] & 1u)) { held_clip = i; break; } }
+    const int held_clip = home || (btn >> B_SEL & 1u) ? -1 : wk_clip;   /* (a white key held, not HOME's or SEL's: its clip) */
     if (down >> B_REC & 1u) {
         if (held_clip >= 0) {                    /* (v2.1, the owner's) a white key held + REC: that clip alone re-rolled, new
                                                   * patterns of its kind (kept with the patch; sixteen re-rolls and it's back) */
@@ -1346,8 +1492,8 @@ static void input(void)
     keys_input(keys, home, (int)(btn >> B_SEL & 1u));
     for (int k = 0; k < 4; k++) {
         if ((d = enc(EN_K1 + k)) == 0) continue;
-        if (ui.page != PG_HOME) knob_turn(k, (int)d);
-        else { home_turn(k, (int)d, home); if (home) ui.home_used = 1; }
+        turn(ui.page, k, (int)d, home);
+        if (ui.page == PG_HOME && home) ui.home_used = 1;
     }
     if ((d = enc(EN_SELECT)) != 0 && home && ui.page == PG_HOME) {   /* (HOME held + SELECT, v2.4: VENN's and SIERPINSKI's ZOOM, the
                                                   * whole screen seen: the octaves put away till HOME's let go) */
@@ -1363,8 +1509,8 @@ static void input(void)
     if ((d = enc(EN_ALGO)) != 0) load_step((int)d);
     if ((d = enc(EN_PRESET)) != 0) {             /* the chosen oscillator's TYPE, from any page */
         int pg = ui.page, lk = ui.last_knob; uint32_t ka = ui.knob_at;
-        ui.page = PG_OSC; knob_turn(0, (int)d); ui.page = pg;
-        if (pg != PG_OSC) { ui.last_knob = lk; ui.knob_at = ka; char s[24]; knob_text(PG_OSC, 0, s); pop(SRC_NAME[ui.sel], s, OSC_C[ui.sel]); }
+        ui.page = PG_OSC; turn(PG_OSC, 0, (int)d, 0); ui.page = pg;
+        if (pg != PG_OSC) { ui.last_knob = lk; ui.knob_at = ka; char s[24]; ed_begin(); knob_text(PG_OSC, 0, s); cur_ = &set.cur; pop(SRC_NAME[ui.sel], s, OSC_C[ui.sel]); }
     }
     ui.btn = btn; ui.keys = keys;
     {   /* the lights: the page's button lit, the others that do something glowing; SAVE lit while unsaved; PLAY green */
@@ -1378,6 +1524,8 @@ static void input(void)
             if (btn >> B_SEL & 1u) { for (int s = 0; s < NSRC; s++) klit = eng.mute[s] ? klit & ~(1u << WKM[s]) : klit | 1u << WKM[s]; }   /* (SEL held: the mutes) */
             else if (!home && WKM[eng.clip & 15] < NKEYS) {   /* (the clip playing lit; the one picked blinking) */
                 klit |= 1u << WKM[eng.clip & 15];
+                if (engine_chained(&eng) && eng.clip_next < 0 && (plat_ms() / 500u & 1u)) { int nx = engine_clip_after(&eng); if (WKM[nx & 15] < NKEYS) klit |= 1u << WKM[nx & 15]; }   /* (a CHAIN's next, slower) */
+                for (int i = 0; i < ch_n && wk_clip >= 0; i++) if (WKM[ch_k[i]] < NKEYS) klit |= 1u << WKM[ch_k[i]];
                 if (eng.clip_next >= 0 && (plat_ms() / 250u & 1u) && WKM[eng.clip_next & 15] < NKEYS) klit |= 1u << WKM[eng.clip_next & 15];
             }
         }
@@ -1654,7 +1802,7 @@ static void node_label(int n, const char *t, uint16_t c, int box)   /* (its name
 }
 static void draw_patch(int bx, int by, int bw, int bh)
 {
-    const Patch *p = &set.cur; const float br = 0.35f + 0.65f * (float)set.bright * 0.01f;
+    const Patch *p = &CUR; const float br = 0.35f + 0.65f * (float)set.bright * 0.01f;
     const int r = (bh < bw ? bh : bw) / 11, sag = bh / 12, slot = ui.page == PG_MATRIX ? ui.slot : -1;
     static const uint8_t PX[ND_LFO] = { 29, 71, 29, 71, 50, 50, 50, 5, 95 }, PY[ND_LFO] = { 33, 33, 66, 66, 50, 29, 72, 50, 50 };   /* (per cent) */
     for (int i = 0; i < ND_LFO; i++) { nd_x[i] = bx + PX[i] * bw / 100; nd_y[i] = by + PY[i] * bh / 100; }
@@ -1800,7 +1948,7 @@ static void draw_venn(int bx, int by, int bw, int bh)
     for (int k = 0; k < 8; k++) {
         int s = k % NSRC, outer = k >= NSRC;
         float lv = clamp01(eng.meter[s] * 1.4f), en = eng.env_s[s], pu = vn_p[s];
-        int heard = set.cur.s[s].level != 0;
+        int heard = CUR.s[s].level != 0;
         /* (the inner ring turning one way, the outer the other; each circle wandering a little round its place) */
         float a = (float)(k % NSRC) / (float)NSRC + (outer ? 0.125f - vn_rot : vn_rot) + 0.03f * sine_c(vn_ph[k]);
         float d = m * (0.28f + 0.08f * en + 0.14f * pu + 0.05f * sine_c(vn_ph[k] * 2.0f + 0.25f));   /* (one ring, a rosette: the
@@ -2016,6 +2164,7 @@ static void draw_view(void)
     uint32_t now = plat_ms();
     int panel = panel_on_();
     int vh = panel ? PANEL_TOP : VIEW_H;
+    ed_begin();                                  /* (v2.8: what's shown is what plays, the clip's locks and all; a clip's key held, that clip's) */
     /* strips of 30 rows (v2.5), in the canvas's two halves in turn: each is drawn while the one before is still being sent
      * (~21 ms for the whole screen), so the drawing and the sending share the time, not one waiting for the other */
     cv_begin(240, 60, C_BLACK);
@@ -2037,6 +2186,7 @@ static void draw_view(void)
         else if (now < ui.pop_until) draw_popup();
         lcd_blit(0, (uint32_t)(VIEW_Y + top), 240, (uint32_t)h, &cv_px[half * 240]);
     }
+    cur_ = &set.cur;
 }
 
 #define BEAT_X 214
@@ -2084,25 +2234,26 @@ static void draw_levels(int y0, int octaves)       /* HOME: the four levels (HOM
     for (int s = 0; s < NSRC; s++) {
         int cx = 30 + 60 * s, top = y0 + 26, h = 54, hot = ui.knob_at && plat_ms() - ui.knob_at < 2000u && ui.last_knob == s;
         if (hot) cv_rect(60 * s + 1, y0 + 1, 58, PANEL_H - 1, RGB(20, 20, 26));
-        const char *nm = TYPE_SHORT[set.cur.s[s].type % NUM_TYPES];
+        const char *nm = TYPE_SHORT[CUR.s[s].type % NUM_TYPES];
         cv_text(cx - text_w(&FONT_B, SRC_NAME[s]) / 2 - 12, y0 + 6, &FONT_B, SRC_NAME[s], OSC_C[s]);
         cv_text(cx - 2, y0 + 8, &FONT_XS, nm, dim(OSC_C[s], 0.8f));
         cv_rect(cx - 9, top, 18, h, C_WELL);
         char v[8];
         if (octaves) {
-            int o = set.cur.s[s].octave, my = top + 2 + (2 - o) * (h - 4) / 5;   /* (-3 at the bottom, +2 at the top) */
+            int o = CUR.s[s].octave, my = top + 2 + (2 - o) * (h - 4) / 5;   /* (-3 at the bottom, +2 at the top) */
             cv_rect(cx - 13, my - 1, 26, 3, C_WHITE);
             if (o > 0) { v[0] = '+'; int_text(o, v + 1); } else int_text(o, v);
         } else {
             int m = (int)(eng.meter[s] * (float)h);
             cv_rect(cx - 7, top + h - m, 14, m, dim(OSC_C[s], 0.65f));
-            int lv = set.cur.s[s].level, my = top + h - lv * h / 100;
+            int lv = CUR.s[s].level, my = top + h - lv * h / 100;
             cv_rect(cx - 13, my - 1, 26, 3, C_WHITE);
             int_text(lv, v);
             if (!lv) { v[0] = 0; text_cat(v, "HID"); }
             if (eng.mute[s]) { v[0] = 0; text_cat(v, "MUTE"); }
         }
         cv_text(cx - text_w(&FONT_B, v) / 2, top + h + 5, &FONT_B, v, eng.mute[s] ? OSC_C[s] : hot ? C_WHITE : C_TXT);
+        if (lock_find(&lk, ed_clip(), (int)((octaves ? (const uint8_t *)&CUR.s[s].octave : &CUR.s[s].level) - (const uint8_t *)&CUR), 0) >= 0) lock_mark(cx + 17, top + h + 9, C_LOCK);
     }
     if (octaves) cv_text(6, y0 + PANEL_H - 12, &FONT_T, "OCTAVES", C_SUB);
 }
@@ -2158,6 +2309,8 @@ static void draw_panel_rows(int y0)
         int at, n = page_dots(pg, &at);
         for (int d = 0; n > 1 && d < n; d++) cv_rect(tx + 8 + d * 8, y0 + 10, 5, 5, d == at ? (lay ? pc : C_TXT) : C_RULE);
     }
+    const int wk = wk_clip;
+    if (wk >= 0) { char t[20]; clip_label(t, wk); int w = text_w(&FONT_B, t), x = (lay ? 218 : 234) - w; cv_rect(x - 5, y0 + 4, w + 10, 16, C_LOCK); cv_text(x, y0 + 4, &FONT_B, t, C_BLACK); }   /* (the clip being locked) */
     if (lay) { const char *n = SRC_NAME[ui.sel]; cv_text(234 - text_w(&FONT_B, n), y0 + 4, &FONT_B, n, pc); }
     int focus = ui.knob_at && plat_ms() - ui.knob_at < 2500u;
     if (focus) {
@@ -2181,7 +2334,8 @@ static void draw_panel_rows(int y0)
         if (pg == PG_CLIPS) {                    /* (what's playing, and what comes after it) */
             const int nx = engine_clip_after(&eng); ch[0] = 0; text_cat(ch, "NOW "); text_cat(ch, CLIP_NAME[eng.clip & 15]); text_cat(ch, "   NEXT "); text_cat(ch, CLIP_NAME[nx & 15]); h = ch;
         }
-        cv_text(6, y0 + 26, &FONT_XS, h, dim(C_SUB, 0.8f));
+        if (wk >= 0) h = locks_count(&lk, wk) ? "TURN A KNOB: LOCKED. SEL: LET GO" : "TURN A KNOB: LOCKED TO THIS CLIP";
+        cv_text(6, y0 + 26, &FONT_XS, h, wk >= 0 ? C_LOCK : dim(C_SUB, 0.8f));
     }
     for (int k = 0; k < 4; k++) {
         int cx = 60 * k + 30, y = y0 + 50, hot = focus && k == ui.last_knob;
@@ -2202,23 +2356,26 @@ static void draw_panel_rows(int y0)
         if (knob_of(pg, k)->kind == K_NONE) continue;
         int bw = 48, fill = (int)(knob_frac(pg, k) * (float)bw + 0.5f);
         cv_rect(cx - bw / 2, y + 44, bw, 4, C_WELL);
-        cv_rect(cx - bw / 2, y + 44, fill, 4, dim(pc, hot ? 1.0f : 0.7f));
+        const int lkd = knob_locked(pg, k);      /* (v2.8: the clip's own: its bar amber, a padlock over its end) */
+        cv_rect(cx - bw / 2, y + 44, fill, 4, lkd ? C_LOCK : dim(pc, hot ? 1.0f : 0.7f));
+        if (lkd) lock_mark(cx + bw / 2 - 5, y + 36, C_LOCK);
     }
 }
 
 static void speak(void)
 {
     if (ann_on() && ann_where()) {
-        char t[160] = "", n[40];
+        char t[160] = "", n[40]; ed_begin();
         patch_label(n); text_cat(t, n); text_cat(t, ". ");
         text_cat(t, PAGE_NAME[ui.page]); text_cat(t, " page");
         if (page_has_osc(ui.page)) { text_cat(t, ", oscillator "); text_cat(t, SRC_NAME[ui.sel]); }
         for (int k = 0; k < 4; k++) {
             char v[24];
-            if (ui.page == PG_HOME) { int_text(set.cur.s[k].level, v); text_cat(t, ". "); text_cat(t, SRC_NAME[k]); }
+            if (ui.page == PG_HOME) { int_text(CUR.s[k].level, v); text_cat(t, ". "); text_cat(t, SRC_NAME[k]); }
             else { knob_text(ui.page, k, v); text_cat(t, ". "); text_cat(t, knob_of(ui.page, k)->name); }
             text_cat(t, " "); text_cat(t, v);
         }
+        cur_ = &set.cur;
         ann_say(t, 0, ANN_NOW);
     }
     ann_tick(plat_ms());
@@ -2315,7 +2472,7 @@ void app_frame(void)
         && (auto_fading || (save_hold = 1, auto_fading = 1, save_slow = droning, save_t = now, 0))
         && (gain_now <= 0.004f || now - save_t >= (save_slow ? 1500u : 250u))) {
         autosave_at = 0; auto_fading = 0;
-        store_ok = store_save();
+        store_ok = store_save(-1);
         save_hold = 0; slow_until = now + 2000u;   /* (the way back as slow as the way down) */
     }
     if (now - ui.last_head >= 100u && !full_now()) { ui.last_head = now; draw_header(); }
@@ -2337,6 +2494,10 @@ static int text_check(void)
         { int at; hw += 8 * page_dots(pg, &at); }
         if (page_has_osc(pg)) { int rw = 234 - text_w(&FONT_B, "D"); if (hw > rw - 4) { __builtin_printf("OVERLAP %s: the page name runs into the oscillator's letter\n", PAGE_NAME[pg]); n++; } }
         else if (hw > 238) { __builtin_printf("OVERLAP %s: the page name past the edge\n", PAGE_NAME[pg]); n++; }
+        for (int c = 0; c < NCLIP; c++) {        /* (v2.8: a clip's key held, its name at the right: clear of the page's) */
+            char t[20]; clip_label(t, c);
+            if (6 + text_w(&FONT_B, PAGE_NAME[pg]) + 4 > (page_has_osc(pg) ? 218 : 234) - text_w(&FONT_B, t) - 5) { __builtin_printf("OVERLAP %s: clip %s over the page's name\n", PAGE_NAME[pg], t); n++; }
+        }
         for (int k = 0; k < 4; k++) {
             const Knob *kn = knob_of(pg, k);
             const char *nm = kn->name;
@@ -2399,7 +2560,18 @@ int app_expect(const char *what, int *got)
         const felucca_font_t *ft = what[2] == 'b' ? &FONT_B : what[2] == 'm' ? &FONT_M : what[2] == 's' ? &FONT_S : &FONT_XS;
         *got = text_w(ft, t); return 1;
     }
-    if (!strcmp(what, "page")) *got = ui.page;
+    if (!strncmp(what, "live.", 5)) {            /* (v2.8: a setting as it plays, the clip's locks over it: live.lp) */
+        static Patch kept; kept = set.cur; set.cur = eng.live; const int r = app_expect(what + 5, got); set.cur = kept; return r; }
+    if (!strcmp(what, "chain")) *got = lk.nchain;
+    else if (!strcmp(what, "locks")) *got = locks_count(&lk, -1);
+    else if (!strncmp(what, "locksof", 7)) *got = locks_count(&lk, atoi(what + 7) - 1);
+    else if (!strcmp(what, "lp")) *got = set.cur.lp;
+    else if (!strcmp(what, "reso")) *got = set.cur.reso;
+    else if (!strcmp(what, "key")) *got = set.cur.key;
+    else if (!strncmp(what, "lvl", 3)) *got = set.cur.s[atoi(what + 3) & 3].level;
+    else if (!strncmp(what, "typ", 3) && what[3] >= '0' && what[3] <= '3') *got = set.cur.s[what[3] - '0'].type;
+    else if (!strcmp(what, "plays0")) *got = set.cur.q[0].to[0] * 10 + set.cur.q[0].to[1];
+    else if (!strcmp(what, "page")) *got = ui.page;
     else if (!strcmp(what, "sel")) *got = ui.sel;
     else if (!strcmp(what, "slot")) *got = ui.slot;
     else if (!strcmp(what, "nsaved")) *got = set.nsaved;

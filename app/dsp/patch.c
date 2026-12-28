@@ -63,6 +63,7 @@ const char *const ETIME_NAME[NUM_ETIMES] = { "15 MS", "40 MS", "90 MS", "1/32", 
 const float ETIME_VAL[NUM_ETIMES] = { -0.015f, -0.040f, -0.090f, 0.125f, 1.0f / 6.0f, 0.25f, 1.0f / 3.0f, 0.375f, 0.5f, 2.0f / 3.0f, 0.75f, 1.0f, 1.25f, 4.0f / 3.0f, 1.5f, 2.0f };
 /* (each one's byte, its lowest bit, its bits, and what 0 stands for) */
 static const struct { uint8_t at, sh, bits, def; } SPCF[NUM_SPC] = { { 0, 1, 3, 0 }, { 9, 0, 4, 6 }, { 9, 4, 4, 9 }, { 11, 0, 4, 0 }, { 0, 4, 2, 0 }, { 10, 0, 4, 10 }, { 10, 4, 4, 6 }, { 11, 4, 4, 0 } };
+_Static_assert(sizeof(Patch) <= 256, "a lock names a patch's byte in one");
 int spc_get(const Patch *p, int w)
 {
     int m = (1 << SPCF[w].bits) - 1, v = ((p->ext[SPCF[w].at] >> SPCF[w].sh) & m) ^ SPCF[w].def;
@@ -1847,6 +1848,49 @@ int patch_ok(const Patch *p)
                                                   * queue and the sequencer fell silent) */
     }
     return 1;
+}
+
+/* ------------------------------------------------------------------ CLIP LOCKS */
+void locks_clear(Locks *k) { for (int i = 0; i < NLOCK; i++) k->l[i].clip = 0xFFu; k->nchain = 0; }
+int lock_half(int off) { int e = off - (int)__builtin_offsetof(Patch, ext); return e == 0 || e >= 9; }
+int spc_at(int w, int *half) { *half = SPCF[w].sh >= 4 ? 2 : 1; return (int)__builtin_offsetof(Patch, ext) + SPCF[w].at; }
+int lock_find(const Locks *k, int clip, int off, int half)
+{
+    const uint8_t c = (uint8_t)(clip | half << 4);
+    for (int i = 0; i < NLOCK; i++) if (k->l[i].clip == c && k->l[i].off == off) return i;
+    return -1;
+}
+int lock_put(Locks *k, int clip, int off, int half, int val)
+{
+    int i = lock_find(k, clip, off, half);
+    if (i >= 0) { k->l[i].val = (uint8_t)val; return 1; }
+    for (i = 0; i < NLOCK; i++) if (k->l[i].clip == 0xFFu) break;
+    if (i == NLOCK) return 0;
+    k->l[i].off = (uint8_t)off; k->l[i].val = (uint8_t)val;
+    __asm__ volatile("" ::: "memory");           /* (the clip last: the sound never sees half a lock) */
+    k->l[i].clip = (uint8_t)(clip | half << 4);
+    return 1;
+}
+int locks_drop(Locks *k, int clip)
+{
+    int n = 0;
+    for (int i = 0; i < NLOCK; i++) if (k->l[i].clip != 0xFFu && (clip < 0 || (k->l[i].clip & 15) == clip)) { k->l[i].clip = 0xFFu; n++; }
+    return n;
+}
+int locks_count(const Locks *k, int clip) { int n = 0; for (int i = 0; i < NLOCK; i++) n += k->l[i].clip != 0xFFu && (clip < 0 || (k->l[i].clip & 15) == clip); return n; }
+void locks_over(Patch *p, const Locks *k, int clip)
+{
+    Patch was; int n = 0; uint8_t *b = (uint8_t *)p;
+    for (int i = 0; i < NLOCK; i++) {
+        const Lock l = k->l[i];
+        if (l.clip == 0xFFu || (l.clip & 15) != clip || l.off >= sizeof(Patch) || l.off < 8u) continue;   /* (never the seeds) */
+        if (!n++) was = *p;
+        b[l.off] = l.clip & 0x10u ? (uint8_t)((b[l.off] & 0xF0u) | (l.val & 0x0Fu)) : l.clip & 0x20u ? (uint8_t)((b[l.off] & 0x0Fu) | (l.val & 0xF0u)) : l.val;
+    }
+    if (n && !patch_ok(p)) {                     /* (a cable half locked, its other end moved since: that cable out; still wrong, none) */
+        for (int i = 0; i < NCAB; i++) { Cable *c = pcab(p, i); if (c->from >= NFROM || !cab_to_ok(c->from, c->to)) *c = *pcab(&was, i); }
+        if (!patch_ok(p)) *p = was;
+    }
 }
 
 void patch_name(uint32_t seed, char *out)

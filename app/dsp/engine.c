@@ -122,13 +122,13 @@ void engine_init(Engine *e, Patch *p)
 {
     wt_make();
     memset(e, 0, sizeof *e);
-    e->p = p;
+    e->base = p; e->live = *p; e->p = &e->live;
     rng_seed(&e->rng, p->seed ^ 0xB0BBu);
     for (int s = 0; s < NSRC; s++) {
         Src *S = &e->S[s];
         S->noise = 0x1234567u * (uint32_t)(s + 1) | 1u; S->ent_r = 0x9E3779B9u * (uint32_t)(s + 1); S->note = S->note_t = 60; S->glide_k = 1;
         S->kr[0] = 1.0f; S->kr[1] = 1.189f; S->kr[2] = 1.498f; S->kr[3] = 1.782f;
-        S->mute_g = 1; S->ks_len = 100; S->ks_gl = 1; S->l_lvl = 1;
+        S->mute_g = 1; S->ty_g = 1; S->ks_len = 100; S->ks_gl = 1; S->l_lvl = 1;
         S->dp.len = 2.5f + 1.3f * (float)s; S->dt.len = 4.0f + 2.1f * (float)s;
         S->dl.len = 7.0f + 2.3f * (float)s; S->dn.len = 5.0f + 1.9f * (float)s;   /* (each its own pace: they never move together) */
         S->ev_g = S->ev_t = 1.0f; S->dcap = s ? 0.95f : 0.5f;
@@ -350,6 +350,28 @@ const char *const CLIP_NAME[NCLIP] = { "INTRO", "MAIN", "MAIN 2", "MAIN 3", "BUI
 static const uint8_t CLIP_ORD[] = { 0, 1, 2, 4, 5, 8, 6, 7, 9, 5, 3, 12, 11, 10, 13, 14, 1, 15 };
 #define NORD (int)(sizeof CLIP_ORD / sizeof CLIP_ORD[0])
 
+/* the patch as it plays: the settings, the playing clip's locks over them */
+/* (jump: a new patch's, all at once. Else what would click if it leapt, a clip's lock coming or going: some settings move as a
+ * knob spun quickly does, a few at most a block (all the way in about 70 ms, COMP 200); an oscillator's TYPE, or the ALGO, waits
+ * a block while what it changes is faded out, and then back in: a dip of ~10 ms) */
+static void live_make(Engine *e, int jump)
+{
+#define SL_(f, n) { (uint8_t)__builtin_offsetof(Patch, f), n }
+    static const uint8_t SLOW[][2] = { SL_(reso, 8), SL_(lp, 8), SL_(squelch, 8), SL_(comp, 3), SL_(lofi, 8), SL_(lofitype, 8) };
+    enum { NSLOW = sizeof SLOW / sizeof SLOW[0] };
+    uint8_t was[NSLOW], ty[NSRC], *b = (uint8_t *)&e->live; const uint8_t al = e->live.algo;
+    for (int i = 0; i < NSLOW; i++) was[i] = b[SLOW[i][0]];
+    for (int s = 0; s < NSRC; s++) ty[s] = e->live.s[s].type;
+    e->live = *e->base; if (e->locks) locks_over(&e->live, e->locks, e->clip & 15);
+    if (jump) { for (int s = 0; s < NSRC; s++) e->S[s].ty_w = 0; return; }
+    for (int i = 0; i < NSLOW; i++) { const int o = SLOW[i][0], m = SLOW[i][1], d = (int)b[o] - (int)was[i]; if (d > m) b[o] = (uint8_t)(was[i] + m); else if (d < -m) b[o] = (uint8_t)(was[i] - m); }
+    int all = 0; for (int s = 0; s < NSRC; s++) all |= e->S[s].ty_g > 0.05f;
+    const int hold = e->live.algo != al && all; if (hold) e->live.algo = al;
+    for (int s = 0; s < NSRC; s++) {
+        const int h = e->live.s[s].type != ty[s] && e->S[s].ty_g > 0.05f; if (h) e->live.s[s].type = ty[s];
+        e->S[s].ty_w = (uint8_t)(h || hold);
+    }
+}
 static int clip_arr_on(const Engine *e) { const Patch *p = e->p; return (p->ext[0] & EXT_CLIPS) && ((p->arr && p->arr < NUM_ARR) || e->arr_latch); }
 static uint32_t clip_len(const Patch *p, int k)   /* (ticks: ARRANGE's 16, 32, 64 bars: 4, 8, 16 a clip; OFF 4; a FILL a quarter) */
 {
@@ -360,7 +382,9 @@ static uint32_t clip_len(const Patch *p, int k)   /* (ticks: ARRANGE's 16, 32, 6
 static int clip_var_of(const Patch *p, int k) { return (p->ext[1 + (k & 15) / 2] >> ((k & 1) * 4)) & 15; }   /* (its re-rolls) */
 static void clip_apply(Engine *e, int k)
 {
-    const Patch *p = e->p; k = (k % NCLIP + NCLIP) % NCLIP; const int al = p->algo < NUM_ALGOS ? p->algo : 0;
+    const Patch *p = e->p; k = (k % NCLIP + NCLIP) % NCLIP;
+    e->clip = k; live_make(e, 0);                /* (v2.8: its locks in from here) */
+    const int al = p->algo < NUM_ALGOS ? p->algo : 0;
     levels_set(e); e->clip_algo = p->algo;
     e->clip = k; e->clip_var = (uint8_t)clip_var_of(p, k);
     {   uint32_t sl = (uint32_t)CLIP[k].salt + 16u * e->clip_var;   /* (re-rolled: a seed of its own again) */
@@ -390,9 +414,23 @@ static void clip_apply(Engine *e, int k)
 }
 void engine_clip(Engine *e, int k) { if (k >= 0 && k < NCLIP) e->clip_next = k; }
 void engine_clip_arrange(Engine *e, int k, int on) { engine_clip(e, k); e->arr_latch = (uint8_t)(on != 0); }
+/* CHAIN (v2.8, the owner's): the clips picked play in order, round and round; begun on the clip playing, it carries on from it */
+int engine_chained(const Engine *e) { return e->locks && e->locks->nchain >= 2 && e->locks->nchain <= NCHAIN; }
+static int chain_next(const Engine *e) { const int i = e->chain_at + 1; return i >= 0 && i < e->locks->nchain ? i : 0; }
+void engine_chain(Engine *e, const uint8_t *k, int n)
+{
+    if (!e->locks) return;
+    e->locks->nchain = 0; __asm__ volatile("" ::: "memory");
+    if (n < 2) return;
+    if (n > NCHAIN) n = NCHAIN;
+    for (int i = 0; i < n; i++) e->locks->chain[i] = k[i] & 15;
+    e->chain_at = (k[0] & 15) == e->clip ? 0 : -1; e->clip_next = -1; e->arr_latch = 0;
+    __asm__ volatile("" ::: "memory"); e->locks->nchain = (uint8_t)n;
+}
 int engine_clip_after(const Engine *e)       /* (the clip after this one: the one picked, else ARRANGE's next, else the same again) */
 {
     if (e->clip_next >= 0) return e->clip_next;
+    if (engine_chained(e)) return e->locks->chain[chain_next(e)] & 15;
     return clip_arr_on(e) ? CLIP_ORD[e->clip_ord + 1 >= NORD ? 1 : e->clip_ord + 1] : e->clip;
 }
 /* each block: a new patch starts its clips over; a clip's end: the one picked, else ARRANGE's next, else the same again */
@@ -402,7 +440,8 @@ static void clip_step(Engine *e)
     if (p->seed != e->clip_seed || e->tick < e->clip_t0) {
         e->clip_seed = p->seed; e->clip_next = -1; e->clip_ord = 0;
         e->clip_t0 = e->tick / (uint32_t)(4 * TPB) * (uint32_t)(4 * TPB);
-        clip_apply(e, clip_arr_on(e) ? CLIP_ORD[0] : 1);
+        e->chain_at = 0;
+        clip_apply(e, engine_chained(e) ? e->locks->chain[0] & 15 : clip_arr_on(e) ? CLIP_ORD[0] : 1);
         return;
     }
     if (p->algo != e->clip_algo) clip_apply(e, e->clip);   /* (ALGO turned: which ones play worked out again) */
@@ -413,7 +452,8 @@ static void clip_step(Engine *e)
     if (e->clip_next >= 0) {
         k = e->clip_next; e->clip_next = -1;
         for (int i = 0; i < NORD; i++) if (CLIP_ORD[i] == k) { e->clip_ord = i; break; }   /* (ARRANGE carries on from it) */
-    } else if (clip_arr_on(e)) { e->clip_ord = e->clip_ord + 1 >= NORD ? 1 : e->clip_ord + 1; k = CLIP_ORD[e->clip_ord]; }
+    } else if (engine_chained(e)) { e->chain_at = chain_next(e); k = e->locks->chain[e->chain_at] & 15; }
+    else if (clip_arr_on(e)) { e->clip_ord = e->clip_ord + 1 >= NORD ? 1 : e->clip_ord + 1; k = CLIP_ORD[e->clip_ord]; }
     clip_apply(e, k);
 }
 
@@ -436,7 +476,7 @@ static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
         if (E > 0.0f && rng_chance(&e->rng, E * 0.9f) && p->q[q].muts < 999u) {
             PatSpec ps = spec_of(p, q); int sn = SCALES[p->scale % NUM_SCALES].n;
             pattern_mutate(&Q->pat, &ps, sn, pat_seed(p, q), p->q[q].muts);
-            p->q[q].muts++; Q->sig = sig_of(p, q); e->mutated++;
+            p->q[q].muts = ++e->base->q[q].muts; Q->sig = sig_of(p, q); e->mutated++;
         }
         if (E > 0.6f && rng_chance(&e->rng, (E - 0.6f) * 0.6f)) Q->shift = (int8_t)clampi(Q->shift + (Q->shift > 1 ? -1 : Q->shift < -1 ? 1 : (rng_chance(&e->rng, 0.5f) ? 1 : -1)), -3, 3);
         else if (E <= 0.6f) Q->shift = 0;
@@ -515,12 +555,17 @@ static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
  * REC's carry the macros and MOTION as they are then (they're yours) */
 static void patch_switch(Engine *e, uint32_t at)
 {
-    Patch *p = e->p;
+    Patch *p = e->base;                          /* (the settings themselves, no clip's locks) */
     if (e->pend_carry) {
         e->pend.mood = p->mood; e->pend.activity = p->activity; e->pend.evolve = p->evolve; e->pend.drift = p->drift;
         e->pend.link = p->link; e->pend.tangle = p->tangle; e->pend.flow = p->flow; e->pend.chaos = p->chaos;
     }
-    *p = e->pend; levels_set(e);
+    *p = e->pend;
+    if (e->locks) {
+        int same = e->locks->nchain == e->pend_lk.nchain; for (int i = 0; i < NCHAIN && i < e->locks->nchain; i++) same &= e->locks->chain[i] == e->pend_lk.chain[i];
+        *e->locks = e->pend_lk; if (!same) e->chain_at = -1;   /* (another CHAIN, a saved patch's: from its first) */
+    }
+    live_make(e, 1); levels_set(e);
     for (int q = 0; q < NSEQ; q++) {
         pattern_make(e, q);
         uint32_t tps = RATE_TICKS[e->Q[q].pat.rate % NUM_RATES];
@@ -557,6 +602,7 @@ static void guard_step(Engine *e, float dt)
 }
 void engine_block_begin(Engine *e, int nsub)
 {
+    live_make(e, 0);
     if (e->guard && e->bpm > 0.0f) guard_step(e, (float)(nsub * BLK) / SR);
     {   const Patch *q = e->p; float ts = ETIME_VAL[spc_get(q, SPC_ETIME)];
         ts = (ts < 0.0f ? -ts : ts * 60.0f / fm_maxf(e->bpm, 20.0f)) * fm_exp2f(clampf(e->fx_add[7], -1.0f, 1.0f));
@@ -1103,6 +1149,8 @@ static void control_src(Engine *e, int s)
     }
     float lvl = (float)e->lvl[s] * 0.01f; lvl *= lvl;
     float g = lvl * TGAIN[sp->type % NUM_TYPES] * S->l_lvl * S->l_amp * S->mute_g;
+    S->ty_g += ((S->ty_w ? 0.0f : 1.0f) - S->ty_g) * (S->ty_w ? 0.4f : 0.25f); if (S->ty_g > 0.999f) S->ty_g = 1.0f;
+    g *= S->ty_g;
     if (sp->type == T_SCANNED) {                 /* SCANNED: the masses moved a step (springs to their neighbours, pulled
                                                   * back to a sine, damped), what the cables pushed in added where the
                                                   * ring is being read; SHAPE soft and slow .. stiff and quick */

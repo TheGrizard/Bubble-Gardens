@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: MPL-2.0
+# CHAINS (v2.8, the owner's): a white key held, others tapped: they play in that order, round and round
+wait 3000
+expect clip 2
+key w0 down 100
+wait 300
+key w4 down 100
+wait 60
+key w4 up
+wait 60
+key w9 down 100
+wait 60
+key w9 up
+wait 60
+shot chain_pick.png
+key w0 up
+wait 100
+expect chain 3
+expect clipnext 0
+expect clipafter 1
+wait 10000
+expect clip 1
+expect clipafter 5
+wait 9700
+expect clip 5
+expect clipafter 10
+wait 7500
+expect clip 10
+expect clipafter 1
+# (a fill: a quarter as long)
+wait 2500
+expect clip 1
+# it sticks through REC, from its first clip
+tap REC
+wait 6500
+expect pend 0
+expect chain 3
+expect clip 1
+expect clipafter 5
+tap SEQ
+wait 200
+expect page 31
+shot chain_page.png
+# kept with a saved patch
+tap SAVE
+wait 1500
+# a white key alone: let go
+key w2 down 100
+wait 80
+key w2 up
+wait 100
+expect chain 0
+expect clipnext 3
+wait 10500
+expect clip 3
+# begun on the clip playing: on from it, one twice
+key w2 down 100
+wait 300
+key w5 down 100
+wait 60
+key w5 up
+wait 60
+key w5 down 100
+wait 60
+key w5 up
+wait 60
+key w2 up
+wait 100
+expect chain 3
+expect clipafter 6
+wait 10500
+expect clip 6
+expect clipafter 6
+# two keys overlapped in a hurry: the second picked, no chain
+key w3 down 100
+wait 60
+key w4 down 100
+wait 40
+key w3 up
+wait 40
+key w4 up
+wait 100
+expect chain 0
+expect clipnext 5
+# the saved one brings its own back, off and on
+tap PLAY
+wait 9000
+reboot
+wait 3500
+expect chain 0
+tap HOME
+wait 300
+turn ALGO 1
+wait 7000
+expect chain 3
+wait 6000
+expect clip 1
+# ARRANGE turned: the chain let go
+tap SEQ
+wait 200
+turn K2 1
+wait 100
+expect chain 0
+expect arr 1

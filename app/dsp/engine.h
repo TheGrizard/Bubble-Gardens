@@ -61,6 +61,7 @@ typedef struct {
     float rnd_shp, rnd_f; int rnd_deg;   /* the black keys': held till the next note */
     float vshp;                          /* DYNAMICS: its note's velocity in its SHAPE (harder: brighter, more complex) */
     float mute_g;                        /* muted: faded */
+    float ty_g; uint8_t ty_w;            /* (v2.8: faded out while its TYPE, or the ALGO, waits to change: live_make) */
     float vn, rs, es, l_rvs, l_ecs;      /* SPACE: its last note's velocity; its sends now, and the wiring's on them */
     float l_semi, l_shp, l_amp, l_pan, l_lvl, l_ent; int l_deg;   /* the LFOs' and lanes' sum this control step */
     float sync_lfo;                      /* an LFO into its SYNC: its last value (a rising edge strikes it again) */
@@ -122,7 +123,9 @@ extern int16_t fz_buf[FZ_N];
 extern volatile int fz_w;
 typedef struct Engine Engine;
 struct Engine {
-    Patch *p;                            /* the settings it follows (the app's); EVOLVE counts up its muts */
+    Patch *p;                            /* the settings as they play (v2.8): live, made anew each block from the app's (base; EVOLVE
+                                          * counts up its muts) with the playing clip's locks (0 none) over them */
+    Patch *base, live; Locks *locks, pend_lk;   /* (pend_lk: the waiting patch's) */
     Src S[NSRC];
     SeqS Q[NSEQ];
     Ev q[EVQ]; int nq;
@@ -209,6 +212,7 @@ struct Engine {
      * seed of its own, busier or sparser, now and then a fourth up, twice or half as fast) and which oscillators play;
      * a clip picked starts when the playing one ends; ARRANGE (a v2.1 patch's) plays through them by itself */
     int clip, clip_next, clip_ord; uint32_t clip_t0, clip_seed; uint8_t cmute[NSRC];
+    volatile int chain_at;               /* CHAIN: which of its clips is playing (-1: about to begin) */
     int8_t clip_root, clip_rate, rate_was; float clip_act; uint8_t clip_algo, clip_alone, lvl[NSRC]; int pu_was, first;   /* (lvl: each LEVEL as it plays) */
     uint8_t arr_latch, clip_var;                   /* (v2.1, the owner's: ARRANGE latched on from the keys, OCT+ held + a white key) */
     /* the FM-1's keys: notes played on the whole voice (a ring from the UI loop to the render: on, degree, velocity) */
@@ -245,6 +249,8 @@ void engine_clip_arrange(Engine *e, int k, int on);   /* OCT+ held + a white key
 extern const char *const CLIP_NAME[16];
 int engine_clip_after(const Engine *e);
 int engine_audible(const Engine *e);
+void engine_chain(Engine *e, const uint8_t *k, int n);   /* clips to play in order, looping (n under 2: let go) */
+int engine_chained(const Engine *e);
 #define NCLIP 16
 void engine_key(Engine *e, int on, int deg, int vel);   /* a key: the whole voice plays a scale degree (from the UI loop) */
 void engine_all_off(Engine *e);

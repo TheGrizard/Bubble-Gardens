@@ -1,0 +1,205 @@
+# SPDX-License-Identifier: MPL-2.0
+# CLIP LOCKS (v2.8, the owner's): a white key held and a knob turned, that setting its clip's own. The clip playing is heard at once;
+# another's waits for it; SEL lets them go; kept with the patch, brought back by a saved place and the history, gone at REC
+wait 3000
+expect clip 2
+expect locks 0
+tap ENV
+tap ENV
+wait 200
+expect page 10
+turn K1 -60
+turn K1 40
+expect lp 80
+# the clip playing (MAIN, the second white key): heard at once, the patch itself as it was, and letting go picks nothing
+key w1 down 100
+wait 200
+shot lock_hold.png
+turn K1 -20
+wait 100
+expect live.lp 40
+expect lp 80
+expect locksof2 1
+key w1 up
+wait 200
+expect clipnext 0
+shot lock_playing.png
+# another clip's: not heard yet, and not picked
+key w2 down 100
+wait 100
+turn K1 10
+turn K2 -60
+turn K2 35
+wait 100
+expect live.lp 40
+expect locksof3 2
+shot lock_other.png
+key w2 up
+wait 200
+expect clipnext 0
+expect live.lp 40
+# picked: a tap still picks; its locks in as it starts, and out as it ends
+key w2 down 100
+wait 80
+key w2 up
+wait 100
+expect clipnext 3
+wait 12000
+expect clip 3
+expect live.lp 100
+expect live.reso 70
+expect lp 80
+key w3 down 100
+wait 80
+key w3 up
+wait 12000
+expect clip 4
+expect live.lp 80
+# back on MAIN: turned without the key, what's heard moves: the clip's own there, the patch's elsewhere
+key w1 down 100
+wait 80
+key w1 up
+wait 12000
+expect clip 2
+expect live.lp 40
+turn K1 5
+wait 100
+expect live.lp 50
+expect lp 80
+turn K2 -60
+turn K2 10
+wait 100
+expect live.reso 20
+expect reso 20
+expect locks 3
+# two settings in one byte, each its own (the REVERB's TYPE and the ECHO's; DECAY and TONE)
+tap FX
+tap FX
+wait 100
+expect page 27
+turn K1 -10
+turn K2 -20
+turn K2 5
+turn K3 -20
+turn K3 5
+key w1 down 100
+wait 50
+turn K1 2
+turn K2 8
+wait 50
+key w1 up
+wait 100
+expect live.spc0 2
+expect spc0 0
+expect live.spc1 13
+expect spc1 5
+expect live.spc2 5
+turn K3 4
+wait 100
+expect spc2 9
+expect live.spc2 9
+tap FX
+wait 100
+turn K1 -5
+turn K1 2
+wait 100
+expect spc4 2
+expect live.spc4 2
+expect live.spc0 2
+# the levels, at home
+tap HOME
+wait 200
+key w1 down 100
+wait 50
+turn K1 -60
+turn K1 15
+wait 100
+key w1 up
+expect live.lvl0 30
+expect locksof2 4
+shot lock_home.png
+# not a clip's to have: the tempo, the clock
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+wait 100
+expect page 21
+key w1 down 100
+wait 50
+turn K4 10
+turn K1 3
+wait 100
+key w1 up
+expect tempo 100
+expect locksof2 5
+# an oscillator's type, and which two a sequencer plays
+tap EDIT
+wait 100
+key w1 down 100
+wait 50
+turn K1 3
+wait 100
+key w1 up
+expect locks >6
+tap SEQ
+tap SEQ
+tap SEQ
+wait 100
+expect page 4
+key w1 down 100
+wait 50
+turn K1 1
+wait 100
+key w1 up
+# kept: saved, off and on
+tap SAVE
+wait 1500
+tap PLAY
+wait 9000
+reboot
+wait 3500
+tap HOME
+wait 500
+expect clip 2
+expect live.lp 50
+expect lp 80
+expect live.lvl0 30
+expect locksof3 2
+# REC: a new patch, no clip locked; the history brings them back, and so does the saved place
+tap REC
+wait 7000
+expect pend 0
+expect locks 0
+press HOME
+wait 50
+tap OCT-
+wait 50
+release HOME
+wait 7000
+expect pend 0
+expect locksof3 2
+expect live.lp 50
+tap REC
+wait 7000
+expect locks 0
+turn ALGO 1
+wait 7000
+expect pend 0
+expect locksof3 2
+expect live.lp 50
+# let go: SEL with the key held, that clip's only
+key w1 down 100
+wait 100
+tap SEL
+wait 50
+key w1 up
+wait 100
+expect locksof2 0
+expect locksof3 2
+expect live.lp 80
+expect clipnext 0
+expect sel 0
+# no more than there's room for: said so, nothing broken
+tap ENV
+wait 100

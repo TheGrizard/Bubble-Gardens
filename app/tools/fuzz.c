@@ -73,7 +73,13 @@ int main(int argc, char **argv)
         patch_roll(&pt, rnd(), 1);
         scramble(&pt, how);
         if (!patch_ok(&pt)) { fprintf(stderr, "round %d: the scrambled patch fails patch_ok (the fuzzer's ranges, or the check)\n", r); bad++; continue; }
-        engine_init(&eng, &pt); eng.playing = 1; eng.sync_req = 1; eng.midi = 0;
+        /* (v2.8) clips' locks, their values from another scrambled patch: any byte, any clip */
+        static Locks lk; static Patch other; locks_clear(&lk);
+        if (r & 1) {
+            patch_default(&other); other.pers = (uint8_t)ri(4); patch_roll(&other, rnd(), 1); scramble(&other, r % 3);
+            for (int i = 0, n = ri(NLOCK + 8); i < n; i++) { int o = 8 + ri((int)sizeof(Patch) - 8), h = lock_half(o) ? 1 + ri(2) : 0; if (!lock_put(&lk, ri(16), o, h, ((uint8_t *)&other)[o])) break; }
+        }
+        engine_init(&eng, &pt); eng.playing = 1; eng.sync_req = 1; eng.midi = 0; eng.locks = &lk;
         long blocks = (long)(secs * 44100.0 / BLKN); double pk = 0; long quiet = 0, none = 0; int nan = 0;
         for (long b = 0; b < blocks; b++) {
             if (ri(40) == 0) eng.pu = ri(3) ? 0 : ri(NUM_PU);              /* (black keys mashed) */
@@ -97,7 +103,7 @@ int main(int argc, char **argv)
             if (only == r && bm > 0.95f) fprintf(stderr, "  t %.3f peak %.2f lev %.3f gc %.3f cm_mk %.2f cmp_g %.2f comp %d mode %d dr_mk %.2f pu %d keys %d play %d vca %d reso %d lp %d tangle %d\n", (double)b * BLKN / 44100.0, (double)bm, (double)eng.lev_g, (double)eng.lev_gc, (double)eng.cm_mk, (double)eng.cmp_g, eng.p->comp, eng.p->cmptype, (double)eng.dr_mk, eng.pu_eff, eng.keys_down, eng.playing, eng.p->vca, eng.p->reso, eng.p->lp, eng.p->tangle);
             if ((double)bm > pk) pk = (double)bm;
             quiet = bm < 1e-5f ? quiet + 1 : 0;
-            {   int lv = 0; for (int s = 0; s < NSRC; s++) lv |= pt.s[s].level; none = lv && !engine_audible(&eng) ? none + 1 : 0; }   /* (v2.6: an ALGORITHM, a
+            {   int lv = 0; for (int s = 0; s < NSRC; s++) lv |= eng.live.s[s].level; none = lv && !engine_audible(&eng) ? none + 1 : 0; }   /* (v2.6: an ALGORITHM, a
                                                   * clip and EVOLVE between them once left nothing to hear) */
             if (none == 172) { fprintf(stderr, "round %d (pers %d, how %d): nothing left to hear for a second (algo %d, clip %d)\n", r, pers, how, pt.algo, eng.clip); bad++; }
             if (nan) break;

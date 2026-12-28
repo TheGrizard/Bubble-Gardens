@@ -20,9 +20,10 @@ int app_bt_at_boot(void);
 #define APP_BLE_AT_BOOT (app_bt_at_boot())
 #define APP_CANVAS_PX (240u * 60u)       /* the screen drawn in bands of 60 rows: the pool's RAM goes to the sound */
 
-/* the store: the settings (the patch playing, the saved ones, MIDI) and the panel's calibration */
-enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_NOBJ };
-#define APP_STORE_MAP {0xFC000u, 0xDC000u}
+/* the store: the settings (the patch playing, the saved ones, MIDI), the panel's calibration and the clips' locks */
+enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_LOCKS, OBJ_NOBJ };   /* (OBJ_LOCKS, v2.8: the clips' locks, on their own: the settings as they
+                                          * were, and an older version put back finds them so) */
+#define APP_STORE_MAP {0xFC000u, 0xDC000u, 0xDA000u}
 
 /* the contract: the platform calls these */
 void app_init(void);
