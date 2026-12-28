@@ -30,7 +30,7 @@ static void scramble(Patch *p, int how)
     p->tempo = (uint8_t)ri(161); p->key = (uint8_t)ri(12); p->scale = (uint8_t)ri(NUM_SCALES); p->lowcut = (uint8_t)ri(NUM_LOWCUTS);
     p->vca = (uint8_t)ri(NUM_VCA); p->prog = (uint8_t)ri(NUM_PROGS); p->prog_bars = (uint8_t)ri(3); p->arr = (uint8_t)ri(NUM_ARR); p->cr = (uint8_t)ri(NUM_CR); p->algo = (uint8_t)(ri(3) ? 0 : ri(NUM_ALGOS)); p->vmode = (uint8_t)ri(NUM_VMODES); p->drvtype = (uint8_t)ri(NUM_CHORUS); p->cmptype = (uint8_t)ri(NUM_CMODES);
     for (int i = 9; i < 12; i++) p->ext[i] = (uint8_t)ri(256);
-    p->ext[0] = (uint8_t)ri(64);
+    p->ext[0] = (uint8_t)ri(128);
     for (int s = 0; s < NSRC; s++) {
         SrcP *q = &p->s[s];
         q->type = (uint8_t)ri(NUM_TYPES); q->shape = (uint8_t)ri(101); q->ent = (uint8_t)ri(101); q->var = (uint8_t)ri(256);
@@ -68,7 +68,7 @@ int main(int argc, char **argv)
     int bad = 0, only = getenv("ONLY") ? atoi(getenv("ONLY")) : -1;
     double worst_pk = 0; int worst_r = -1;
     for (int r = 0; r < rounds; r++) {
-        int how = r % 3, pers = ri(4);
+        int how = r % 3, pers = ri(NUM_PERS);
         patch_default(&pt); pt.pers = (uint8_t)pers;
         patch_roll(&pt, rnd(), 1);
         scramble(&pt, how);
@@ -76,7 +76,7 @@ int main(int argc, char **argv)
         /* (v2.8) clips' locks, their values from another scrambled patch: any byte, any clip */
         static Locks lk; static Patch other; locks_clear(&lk);
         if (r & 1) {
-            patch_default(&other); other.pers = (uint8_t)ri(4); patch_roll(&other, rnd(), 1); scramble(&other, r % 3);
+            patch_default(&other); other.pers = (uint8_t)ri(NUM_PERS); patch_roll(&other, rnd(), 1); scramble(&other, r % 3);
             for (int i = 0, n = ri(NLOCK + 8); i < n; i++) { int o = 8 + ri((int)sizeof(Patch) - 8), h = lock_half(o) ? 1 + ri(2) : 0; if (!lock_put(&lk, ri(16), o, h, ((uint8_t *)&other)[o])) break; }
         }
         engine_init(&eng, &pt); eng.playing = 1; eng.sync_req = 1; eng.midi = 0; eng.locks = &lk;

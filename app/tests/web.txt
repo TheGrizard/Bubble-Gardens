@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: MPL-2.0
+# DIMENSIONS and ENTITY (v2.9): no sequencers, the web: PERSONA, REC, SEQ's pages its own, its knobs, clips, a lock, saved
+wait 2000
+expect web 0
+tap GLO
+tap GLO
+wait 100
+turn K1 9
+turn K1 -1
+wait 100
+expect pers 4
+expect web 0
+tap REC
+wait 5000
+expect web 1
+expect webraw 0
+expect page 19
+tap SEQ
+wait 100
+expect page 31
+tap SEQ
+wait 100
+expect page 32
+shot web.png
+turn K3 -60
+turn K3 20
+expect webchance 40
+tap SEQ
+wait 100
+expect page 33
+shot web2.png
+turn K4 -60
+turn K4 15
+expect webforget 30
+tap SEQ
+wait 100
+expect page 7
+tap SEQ
+wait 100
+expect page 31
+expect played 1
+wait 6000
+expect played 1
+# a clip picked, another patching of it; its own FORGET
+key w3 down 100
+tap SEQ
+tap SEQ
+turn K4 20
+key w3 up
+wait 200
+expect locks 1
+key w3 down 100
+wait 60
+key w3 up
+wait 9000
+expect clip 4
+expect live.webforget 70
+expect webforget 30
+expect played 1
+wait 4000
+expect played 1
+# ENTITY: no scale
+tap GLO
+tap GLO
+wait 100
+turn K1 9
+expect pers 5
+tap REC
+wait 6000
+expect web 1
+expect webraw 1
+shot web_entity.png
+tap SAVE
+wait 1500
+reboot
+wait 2500
+expect pers 5
+expect web 1
+expect webraw 1
+# and back to a personality with sequencers: their pages again
+tap SEQ
+tap SEQ
+wait 100
+expect page 32
+tap GLO
+tap GLO
+turn K1 -9
+tap SEQ
+tap SEQ
+tap REC
+wait 6000
+expect pers 0
+expect web 0
+expect page 3
+tap SEQ
+wait 100
+expect page 4

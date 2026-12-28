@@ -86,8 +86,8 @@ const uint8_t LRATE_ORD[NUM_LRATES] = { 22, 21, 20, 0, 1, 2, 3, 4, 7, 5, 8, 6, 9
 const char *const LTRIG_NAME[NUM_LTRIG] = { "OFF", "SEQ 1", "SEQ 2", "ANY NOTE" };
 const char *const CHORUS_NAME[NUM_CHORUS] = { "JUNO I", "JUNO II", "ENSEMBLE", "WARBLE", "VHS" };
 const char *const CMODE_NAME[NUM_CMODES] = { "GLUE", "SP-404", "FOLD" };
-const char *const PERS_NAME[NUM_PERS] = { "FIZZ", "BLOOM", "TEMPLE", "SWAMP" };
-const uint8_t PERS_TEMPO[NUM_PERS] = { 140, 130, 65, 85 };
+const char *const PERS_NAME[NUM_PERS] = { "FIZZ", "BLOOM", "TEMPLE", "SWAMP", "DIMENSIONS", "ENTITY" };
+const uint8_t PERS_TEMPO[NUM_PERS] = { 140, 130, 65, 85, 116, 140 };
 int patch_cab_max = 10;   /* (Expectation Reality's: BRAINDANCE, FLOORS, CLOUDS, IMPLODE) */
 const char *const LOWCUT_NAME[NUM_LOWCUTS] = { "OFF", "60 HZ", "90 HZ", "120 HZ", "160 HZ", "220 HZ" };
 const float LOWCUT_HZ[NUM_LOWCUTS] = { 20.0f, 60.0f, 90.0f, 120.0f, 160.0f, 220.0f };
@@ -1538,8 +1538,119 @@ static void new_part(Patch *p, uint32_t seed, int what)
     space_deal(p, seed, what);
 }
 
+static void cab(Patch *p, int i, int from, int to, int amt);
+/* ------------------------------------------------------------------ DIMENSIONS and ENTITY (v2.9, the owner's: "raw modular bleep
+ * and bloop jam", "with full fm and pm and oscillators interacting"): no sequencers, the web (web.h): a bleep, a second voice,
+ * a bloop under them and a hidden modulator, all bending each other. The kind first, the instrument to suit it. what: 1 the
+ * instrument and its cables, 2 the web, 4 the LFOs, 8 the effects */
+int patch_web_force = -1;
+const char *const WEB_NAME[NUM_WEBS] = { "DIVIDERS", "CROSSTALK", "KRELL", "BURSTS", "CHANCE", "LOOP", "SHORT CIRCUIT", "MELTDOWN", "RIPPED CABLES", "RIOT" };
+void pers_pack(Patch *p) { if (PERS_WEB(p)) { p->pers = p->pers == PERS_DIM ? PERS_BLOOM : PERS_FIZZ; p->ext[0] |= EXT_PERS; } else p->ext[0] &= (uint8_t)~EXT_PERS; }
+void pers_unpack(Patch *p) { if ((p->ext[0] & EXT_PERS) && p->pers <= PERS_BLOOM) p->pers = p->pers == PERS_BLOOM ? PERS_DIM : PERS_ENTITY; p->ext[0] &= (uint8_t)~EXT_PERS; }
+
+static void web_osc(Patch *p, Rng *z, int s, const uint8_t *t, int n, int sl, int sh, int oct, int lv)
+{
+    set_src(&p->s[s], t[rng_int(z, n)], rr(z, sl, sh), 0, lv, oct, 0); p->s[s].ratio = 0; p->s[s].sflags = 0; p->s[s].var = (uint8_t)rng_int(z, 8);
+    if (p->s[s].type == T_BITS) p->s[s].var |= 1;
+}
+static void web_cab(Patch *p, int *n, int from, int to, int kind, int amt) { if (*n < NCAB) { cab(p, *n, from, kind >= 100 ? kind - 100 + to : to * NKINDS + kind, amt); ++*n; } }
+#define CUT_LP (100 + DST_LP)
+static void web_deal(Patch *p, uint32_t seed, int what)
+{
+    Rng z; const int en = p->pers == PERS_ENTITY;
+    if (what & 2) {                              /* the web: its kind, its clock, how much of it comes */
+        rng_seed(&z, seed * 2246822519u ^ 0x3EB2u); rng_u32(&z); rng_u32(&z); SeqP *a = &p->q[0], *b = &p->q[1];
+        static const uint8_t RD[NUM_WEBS] = { R_16, R_16, R_16, R_16, R_16, R_16, R_16, R_16, R_16, R_16 };
+        const int was = (p->ext[0] & EXT_WEB) ? a->gen % NUM_WEBS : -1; int k = en ? WEB_SHORT + rng_int(&z, 4) : rng_int(&z, 6);
+        if (!(what & 1) && was >= 0 && (was >= WEB_SHORT) == en && (en || rng_chance(&z, 0.4f))) k = was;   /* (REC held: ENTITY's kinds keep to their
+                                                  * instrument) */
+        if (patch_web_force >= 0) k = patch_web_force % NUM_WEBS;
+        memset(a, 0, sizeof *a); memset(b, 0, sizeof *b);
+        a->gen = (uint8_t)k; a->len = b->len = 16; a->rate = b->rate = RD[k];
+        if (k == WEB_DIV && rng_chance(&z, 0.25f)) a->rate = R_8;
+        if (k == WEB_CHANCE && rng_chance(&z, 0.3f)) a->rate = (uint8_t)(rng_chance(&z, 0.5f) ? R_8 : R_8T);
+        if (k == WEB_KRELL && rng_chance(&z, 0.4f)) a->rate = R_8;
+        a->density = (uint8_t)rr(&z, 42, 62); b->density = 50; a->range = (uint8_t)(RANGE_OCT | (rng_chance(&z, 0.6f) ? 2 : rng_chance(&z, 0.6f) ? 1 : 4)); b->range = RANGE_OCT | 2;
+        a->accent = (uint8_t)rr(&z, 40, 70); a->slide = (uint8_t)rr(&z, 40, 75); b->accent = (uint8_t)rr(&z, 35, 90); b->slide = (uint8_t)rr(&z, 12, 55);
+        a->to[0] = 0; a->to[1] = 1; b->to[0] = 2; b->to[1] = 3; a->voicing = b->voicing = VO_UNISON;
+        p->pseed = seed * 2654435761u ^ 0x5EB0u; p->ext[0] |= EXT_WEB; for (int i = 1; i < 9; i++) p->ext[i] = 0;
+        static const uint8_t SC[6][4] = { { 10, 5, 1, 6 }, { 9, 5, 10, 8 }, { 6, 4, 10, 1 }, { 5, 10, 9, 11 }, { 1, 5, 11, 10 }, { 5, 9, 11, 2 } };   /* (each kind its scales) */
+        if (k < WEB_SHORT) p->scale = SC[k][rng_int(&z, 4)]; else p->scale = (uint8_t)(rng_chance(&z, 0.5f) ? 5 : 9);
+        p->swing = 0; p->prog = 0; p->prog_bars = 1; p->arr = 0; p->cr = 0;
+        p->dyn = (uint8_t)(en ? rr(&z, 50, 75) : rr(&z, 40, 65));
+    }
+    const int k = (p->ext[0] & EXT_WEB) ? p->q[0].gen % NUM_WEBS : en ? WEB_MELT : WEB_DIV, raw = k >= WEB_SHORT, hold = k == WEB_SHORT || k == WEB_RIPPED;
+    if (what & 1) {                              /* the instrument, and who bends whom */
+        rng_seed(&z, seed ^ 0x3EB1u); int n = 0;
+        for (int i = 0; i < NCAB; i++) { Cable *c = pcab(p, i); c->on = 0; c->amt = 0; c->from = 0; c->to = 0; }
+        static const uint8_t BL[8] = { T_SINE, T_SINE, T_PING, T_FM, T_CZ, T_TERRAIN, T_BONGO, T_SINE }, B2[8] = { T_BONGO, T_SINE, T_FOLD, T_PING, T_MODAL, T_FM, T_SINE, T_WAVE },
+            LO[6] = { T_SINE, T_FOLD, T_CZ, T_BONGO, T_SINE, T_808 }, MD[5] = { T_SINE, T_SINE, T_SINE, T_FM, T_CHAOS };
+        static const uint8_t RA[7] = { T_SINE, T_SINE, T_SYNC, T_FM, T_LOGIC, T_FOLD, T_CZ }, RB[8] = { T_BITS, T_FOLD, T_SINE, T_FM, T_LOGIC, T_METAL, T_REESE, T_CHAOS }, RC[5] = { T_SINE, T_FOLD, T_REESE, T_FM, T_CZ },
+            RM[6] = { T_SINE, T_CHAOS, T_LOGIC, T_METAL, T_DIGINOISE, T_FM };
+        if (!raw) {
+            web_osc(p, &z, 0, BL, 8, 6, 45, 0, rr(&z, 70, 76)); web_osc(p, &z, 1, B2, 8, 12, 50, k == WEB_KRELL ? 1 : rng_chance(&z, 0.25f) ? 1 : 0, rr(&z, 62, 70));
+            web_osc(p, &z, 2, LO, 6, 14, 40, -2, rr(&z, 74, 79)); web_osc(p, &z, 3, MD, 5, 0, 20, rng_chance(&z, 0.2f) ? 1 : 0, 0);
+            static const uint8_t RT_[6] = { 0, 0, 1, 1, 2, 5 }; p->s[3].ratio = RT_[rng_int(&z, 6)];
+            if (p->s[1].type == T_BONGO) p->s[1].level = (uint8_t)(p->s[1].level + 2);
+            if (p->s[0].type == T_PING) p->s[0].shape = (uint8_t)rr(&z, 40, 65);
+            if (p->s[1].type == T_PING) { p->s[1].shape = (uint8_t)rr(&z, 45, 68); if (p->s[0].type == T_PING) p->s[1].type = rng_chance(&z, 0.5f) ? T_FM : T_BONGO; }   /* (never two: little for
+                                                  * the FM to bite on) */
+            /* the modulator into both, the two into each other, the bloop and the filter too: always a loop somewhere */
+            web_cab(p, &n, 3, 0, rng_chance(&z, 0.75f) ? K_PM : K_FM, 100); web_cab(p, &n, 3, 1, rng_chance(&z, 0.75f) ? K_PM : K_FM, rr(&z, 80, 100));
+            web_cab(p, &n, 0, 1, rng_chance(&z, 0.6f) ? K_PM : K_FM, rr(&z, 70, 100)); web_cab(p, &n, 1, rng_chance(&z, 0.5f) ? 0 : 3, rng_chance(&z, 0.5f) ? K_PM : K_FM, rr(&z, 60, 100));
+            web_cab(p, &n, 0, rng_chance(&z, 0.5f) ? 3 : 2, K_PM, rr(&z, 60, 90)); web_cab(p, &n, rng_int(&z, 2), 2, rng_chance(&z, 0.5f) ? K_PM : K_FM, rr(&z, 60, 90));
+            web_cab(p, &n, 2, rng_chance(&z, 0.5f) ? 0 : 3, K_FM, rr(&z, 40, 70));
+            if (rng_chance(&z, 0.45f)) web_cab(p, &n, rng_chance(&z, 0.6f) ? 3 : 2, 1, K_RING, 90);
+            if (rng_chance(&z, 0.25f)) web_cab(p, &n, 3, 1, K_SYNC, 100);
+            if (rng_chance(&z, 0.4f)) web_cab(p, &n, rng_int(&z, 2), 0, CUT_LP, rr(&z, 35, 65));
+        } else {
+            web_osc(p, &z, 0, RA, 7, 35, 65, 0, rr(&z, 66, 76)); web_osc(p, &z, 1, RB, 8, 45, 70, 0, rr(&z, 60, 70)); web_osc(p, &z, 2, RC, 5, 45, 72, k == WEB_SHORT || k == WEB_RIPPED ? -1 : -2, rr(&z, 73, 82));
+            web_osc(p, &z, 3, RM, 6, 30, 60, 0, k == WEB_RIOT ? 0 : rr(&z, 48, 56));
+            if (k == WEB_RIOT) p->s[3].type = T_SINE;
+            static const uint8_t CP[12][3] = { { 0, 1, K_FM }, { 1, 0, K_FM }, { 1, 2, K_PM }, { 2, 0, K_PM }, { 3, 0, K_FM }, { 0, 3, K_FM }, { 2, 3, K_PM }, { 3, 1, K_RING }, { 1, 2, K_FM }, { 2, 1, K_SYNC }, { 3, 2, K_FM }, { 2, 0, K_SHAPE } };
+            int used = 0;                         /* (eight of these, the first loops always) */
+            web_cab(p, &n, 0, 1, K_FM, 100); web_cab(p, &n, 1, 0, K_FM, 100); web_cab(p, &n, 3, 0, K_FM, 100); used = 1 | 2 | 16;
+            for (int t = 0; t < 40 && n < 9; t++) { const int i = rng_int(&z, 12); if (used >> i & 1) continue; used |= 1 << i; web_cab(p, &n, CP[i][0], CP[i][1], CP[i][2], 100); }
+            web_cab(p, &n, rng_chance(&z, 0.5f) ? 3 : 1, 0, CUT_LP, 100);
+        }
+        p->algo = 0; p->vmode = VM_EACH; p->vca = V_ENV; p->hp = 0; p->attack = (uint8_t)(k == WEB_KRELL ? rr(&z, 6, 20) : 0); p->fattack = 0;
+        if (!raw) { p->decay = (uint8_t)(k == WEB_KRELL ? rr(&z, 70, 80) : rr(&z, 48, 62)); p->fdecay = (uint8_t)(p->decay - rr(&z, 4, 10)); p->lp = (uint8_t)rr(&z, 48, 58); p->reso = (uint8_t)rr(&z, 20, 46); p->squelch = (uint8_t)rr(&z, 50, 66); p->keytrk = 60; }
+        else { p->decay = (uint8_t)rr(&z, 48, 56); p->fdecay = (uint8_t)rr(&z, 38, 46); p->lp = (uint8_t)(hold ? rr(&z, 72, 80) : rr(&z, 56, 64)); p->reso = (uint8_t)rr(&z, 56, 68); p->squelch = (uint8_t)(hold ? 0 : rr(&z, 44, 58)); p->keytrk = 30; }
+        for (int s = 0; s < NSRC; s++) p->s[s].pan = (uint8_t)(s == 0 ? rr(&z, 28, 44) : s == 1 ? rr(&z, 56, 72) : 50);
+        if (rng_chance(&z, 0.5f)) { const int t = p->s[0].pan; p->s[0].pan = p->s[1].pan; p->s[1].pan = (uint8_t)t; }
+    }
+    if (what & 4) {                              /* the LFOs: yours beside the web's own: two slow ones, the rest free */
+        rng_seed(&z, seed ^ 0x3EB3u); lfos_off(p); lanes_off(p);
+        lfo(p, 0, LS_SMOOTH, rr(&z, 10, 11), DST_LP, rr(&z, 12, 30)); lfo(p, 1, LS_SMOOTH, 10, rng_chance(&z, 0.5f) ? DST_RVS + rng_int(&z, 2) : DST_ECS + rng_int(&z, 2), rr(&z, 25, 55));
+        if (raw) lfo(p, 2, LS_RANDOM, rr(&z, 4, 6), DST_ENT + rng_int(&z, 2), rr(&z, 20, 50));
+    }
+    if (what & 8) {                              /* the effects and the space */
+        rng_seed(&z, seed ^ 0x3EB4u);
+        p->drive = (uint8_t)(!raw && rng_chance(&z, 0.3f) ? rr(&z, 8, 18) : 0); p->drvtype = CH_ENSEMBLE; p->shift = 50; p->shmix = 0; p->panning = 50; p->width = (uint8_t)rr(&z, 58, 72);
+        p->lofi = (uint8_t)(raw ? rr(&z, 10, 26) : 0); p->lofitype = (uint8_t)(raw ? rr(&z, 46, 76) : 0); p->comp = (uint8_t)(raw ? rr(&z, 38, 52) : rr(&z, 18, 30)); p->cmptype = (uint8_t)(raw ? CM_FOLD : CM_GLUE);
+        static const uint8_t RVT[NUM_WEBS][2] = { { RV_SPRING, RV_ROOM }, { RV_ROOM, RV_GRAINS }, { RV_AMBIENT, RV_AMBIENT }, { RV_SPRING, RV_ROOM }, { RV_ROOM, RV_AMBIENT }, { RV_ROOM, RV_SPRING }, { RV_SPRING, RV_ROOM }, { RV_ROOM, RV_REVERSE }, { RV_GRAINS, RV_ROOM }, { RV_ROOM, RV_SPRING } };
+        static const uint8_t ECT[NUM_WEBS][2] = { { EC_PING, EC_TAPE }, { EC_TAPE, EC_PING }, { EC_TAPE, EC_PING }, { EC_TAPE, EC_PING }, { EC_PING, EC_TAPE }, { EC_PING, EC_TAPE }, { EC_TAPE, EC_CLEAN }, { EC_CLEAN, EC_PING }, { EC_PING, EC_CLEAN }, { EC_PING, EC_TAPE } };
+        spc_set(p, SPC_RTYPE, RVT[k][rng_int(&z, 2)]); spc_set(p, SPC_ETYPE, ECT[k][rng_int(&z, 2)]);
+        spc_set(p, SPC_RDEC, k == WEB_KRELL ? rr(&z, 8, 12) : raw ? rr(&z, 3, 6) : rr(&z, 4, 9)); spc_set(p, SPC_RTONE, rr(&z, 6, 10));
+        static const uint8_t ETD[6] = { 9, 10, 9, 5, 7, 4 }, ETR[6] = { 0, 1, 4, 0, 2, 5 };
+        spc_set(p, SPC_ETIME, raw ? ETR[rng_int(&z, 6)] : ETD[rng_int(&z, 6)]); spc_set(p, SPC_EREP, raw ? rr(&z, 8, 11) : rr(&z, 5, 8)); spc_set(p, SPC_EVEL, rr(&z, 0, 4)); spc_set(p, SPC_RVEL, 0);
+        for (int s = 0; s < NSRC; s++) { p->s[s].rsend = (uint8_t)(s == 2 ? (raw ? 0 : rr(&z, 0, 8)) : raw ? rr(&z, 3, 8) : k == WEB_KRELL ? rr(&z, 34, 48) : rr(&z, 14, 28)); p->s[s].esend = (uint8_t)(s == 2 ? 0 : raw ? rr(&z, 4, 9) : rr(&z, 14, 34)); }
+    }
+}
+/* (its key: round the circle of fifths, as the others', the scale the kind's) */
+static void web_key(Patch *p, uint32_t seed)
+{
+    Rng z; rng_seed(&z, seed ^ 0x3EB5u); const int x = rng_int(&z, 100);
+    p->key = (uint8_t)((p->key + (x < 35 ? 7 : x < 65 ? 5 : x < 80 ? 3 : x < 90 ? 10 : 0)) % 12);
+}
+
 void patch_roll(Patch *p, uint32_t seed, int all)
 {
+    if (PERS_WEB(p)) {                           /* (v2.9: DIMENSIONS, ENTITY: the web) */
+        p->seed = seed; patch_temper = 0; if (all) web_key(p, seed);
+        web_deal(p, seed, 15); p->ext[0] |= EXT_CLIPS; return;
+    }
+    p->ext[0] &= (uint8_t)~EXT_WEB;
     Rng r; rng_seed(&r, seed);
     p->seed = seed; p->algo = 0;
     if (all) deal_key(p, &r);
@@ -1580,6 +1691,7 @@ void patch_roll(Patch *p, uint32_t seed, int all)
  * kinds, PANNING; dealt as a roll of its personality would, but on a seed of their own; the swing (the groove) kept */
 void patch_roll_fx(Patch *p, uint32_t seed)
 {
+    if (PERS_WEB(p)) { web_deal(p, seed ^ 0xEFFu, 8); return; }
     Patch q = *p; q.seed = seed;
     Rng r; rng_seed(&r, seed ^ 0xEFFu);
     deal_fx(&q, &r);
@@ -1608,6 +1720,7 @@ void patch_roll_env(Patch *p, uint32_t seed)
  * cables, lanes and everything else kept. (HOME held + REC rewires the cables, and moves the LFOs, as before) */
 void patch_roll_lfos(Patch *p, uint32_t seed)
 {
+    if (PERS_WEB(p)) { web_deal(p, seed ^ 0x1F05u, 4); return; }
     Rng r; rng_seed(&r, seed ^ 0x1F05u);
     deal_lfos(p, &r, 1);
     if (p->pers == PERS_TEMPLE) temple_calm(p, 0);
@@ -1730,6 +1843,8 @@ void patch_style(Patch *p, uint32_t seed, int style)
 
 void patch_roll_patterns(Patch *p, uint32_t seed)
 {
+    if (PERS_WEB(p)) { web_deal(p, seed ^ 0x5EEDu, 2); return; }
+    p->ext[0] &= (uint8_t)~EXT_WEB;
     Rng r; rng_seed(&r, seed ^ 0x5EEDu);
     uint8_t to[NSEQ][2]; for (int i = 0; i < NSEQ; i++) { to[i][0] = p->q[i].to[0]; to[i][1] = p->q[i].to[1]; }
     int st = bloom_stab(p);                      /* (BLOOM's role, as it is before the dealing) */
@@ -1752,6 +1867,7 @@ void patch_roll_patterns(Patch *p, uint32_t seed)
 
 void patch_roll_instrument(Patch *p, uint32_t seed)
 {
+    if (PERS_WEB(p)) { p->seed = seed; web_deal(p, seed ^ 0x1257u, 1); return; }
     Rng r; rng_seed(&r, seed ^ 0x1257u);
     p->seed = seed;
     deal_instrument(p, &r);
@@ -1781,6 +1897,10 @@ void patch_roll_instrument(Patch *p, uint32_t seed)
 
 void patch_roll_cables(Patch *p, uint32_t seed)
 {
+    if (PERS_WEB(p)) {                           /* (the oscillators kept: the cables, the LFOs, and how the web's plugged in) */
+        Patch q = *p; web_deal(&q, seed ^ 0xCAB1Eu, 1); for (int i = 0; i < NCAB; i++) *pcab(p, i) = *pcab(&q, i);
+        web_deal(p, seed ^ 0xCAB1Eu, 4); return;
+    }
     Rng r; rng_seed(&r, seed ^ 0xCAB1Eu);
     deal_cables(p, &r);
     if (p->pers == PERS_FIZZ || p->pers == PERS_BLOOM) clean_cables(p);
@@ -1824,7 +1944,7 @@ int patch_ok(const Patch *p)
     if (p->mood > 100 || p->activity > 100 || p->evolve > 100 || p->drift > 100) return 0;
     if (p->link > 100 || p->tangle > 100 || p->flow > 100 || p->chaos > 100) return 0;
     if (p->key > 11 || p->scale >= NUM_SCALES || p->swing > 100 || p->tempo > 160) return 0;
-    if (p->pers > 4 || p->drive > 100 || p->lofi > 100 || p->comp > 100 || p->lowcut >= NUM_LOWCUTS || p->width > 100) return 0;
+    if (p->pers >= NUM_PERS || p->drive > 100 || p->lofi > 100 || p->comp > 100 || p->lowcut >= NUM_LOWCUTS || p->width > 100) return 0;
     if (p->vca >= NUM_VCA || p->attack > 100 || p->decay > 100 || p->squelch > 100 || p->lp > 100 || p->reso > 100 || p->hp > 100
         || p->fattack > 100 || p->fdecay > 100 || p->keytrk > 100
         || p->vmode >= NUM_VMODES || p->drvtype >= NUM_CHORUS || p->lofitype > 100 || p->cmptype >= NUM_CMODES || p->panning > 100) return 0;
@@ -1891,6 +2011,7 @@ void locks_over(Patch *p, const Locks *k, int clip)
         for (int i = 0; i < NCAB; i++) { Cable *c = pcab(p, i); if (c->from >= NFROM || !cab_to_ok(c->from, c->to)) *c = *pcab(&was, i); }
         if (!patch_ok(p)) *p = was;
     }
+    if (n) p->ext[0] = (uint8_t)((p->ext[0] & 0x3Fu) | (was.ext[0] & 0xC0u));   /* (never the web: it shares a byte with the ECHO's TYPE) */
 }
 
 void patch_name(uint32_t seed, char *out)

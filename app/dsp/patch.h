@@ -169,7 +169,9 @@ extern const char *const LRATE_NAME[NUM_LRATES];
 extern const float LRATE_VAL[NUM_LRATES];  /* beats a cycle (tied), or Hz (free) */
 
 /* PERSONALITY: what REC deals, each made to sit with one of Expectation Reality's */
-enum { PERS_FIZZ, PERS_BLOOM, PERS_TEMPLE, PERS_SWAMP, NUM_PERS };   /* (v0.1-0.3 had a fifth, FERAL (4): read as FIZZ) */
+enum { PERS_FIZZ, PERS_BLOOM, PERS_TEMPLE, PERS_SWAMP, PERS_DIM, PERS_ENTITY, NUM_PERS };   /* (v0.1-0.3 had a fifth, FERAL (4): read as FIZZ;
+                                                  * v2.9: DIMENSIONS and ENTITY, the web's; both 4 as they're kept, see pers_pack) */
+#define PERS_WEB(p) ((p)->pers >= PERS_DIM)
 extern int patch_cab_max;              /* the cables' greatest dealt AMOUNT (the rolls start gentle; turned up by hand) */
 extern const char *const PERS_NAME[NUM_PERS];
 #define NUM_PROGS 9                      /* PROGRESSION (v1.4): OFF and eight, four chords round (two-chord ones twice) */
@@ -188,6 +190,7 @@ extern const uint8_t ALGO_MODS[NUM_ALGOS][NSRC];   /* each oscillator's modulato
 int algo_is_mod(int algo, int s);                  /* s modulates another (so isn't heard: its LEVEL its depth) */
 int algo_root(int algo, int s);                    /* the carrier at the end of s's chain (s itself, a carrier) */
 extern const uint8_t PERS_TEMPO[NUM_PERS];
+extern int patch_web_force;              /* (the tools': the web's kind, -1 as dealt) */
 extern int patch_new;                    /* (v2.1: the personalities remade, a bit each: 15 all) */
 
 typedef struct {
@@ -208,6 +211,14 @@ enum { SPC_RTYPE, SPC_RDEC, SPC_RTONE, SPC_RVEL, SPC_ETYPE, SPC_ETIME, SPC_EREP,
 extern const char *const REVERB_NAME[NUM_REVERBS], *const ECHO_NAME[NUM_ECHOS], *const ETIME_NAME[NUM_ETIMES];
 extern const float ETIME_VAL[NUM_ETIMES];  /* beats, or (below 0) seconds */
 #define EXT_CLIPS 1u                     /* (ext[0], v2.1's rolls: ARRANGE plays through the clips, not v1.5's sections) */
+#define EXT_WEB 64u                      /* (ext[0], v2.9: no sequencers: the web plays (web.h); its settings in theirs: the first's TYPE the
+                                          * web's kind, RATE its clock, DENSITY its CHANCE, RANGE and ROOT its notes', ACCENT its SWEEP,
+                                          * SLIDE its LENGTHS, muts EVOLVE's; the second's ACCENT its BURSTS, SLIDE its FORGET) */
+#define EXT_PERS 128u                    /* (ext[0], as kept only: PERSONALITY's BLOOM is DIMENSIONS, its FIZZ ENTITY: an older version, which
+                                          * would throw every setting away at a number it doesn't know, reads those two) */
+/* the web's kinds: DIMENSIONS' six (in key), ENTITY's four (no scale) */
+enum { WEB_DIV, WEB_CROSS, WEB_KRELL, WEB_BURSTS, WEB_CHANCE, WEB_LOOP, WEB_SHORT, WEB_MELT, WEB_RIPPED, WEB_RIOT, NUM_WEBS };
+extern const char *const WEB_NAME[NUM_WEBS];
 #define SX_HOLD 1u                       /* (VOICES EACH: its voice held open, a drone, the others still playing notes: FIZZ's bed) */
 #define SX_AIR 2u                        /* (the first oscillator's only, for the patch: the top left open to ~12 kHz, FIZZ's air) */
 
@@ -292,6 +303,8 @@ extern const char *const LOWCUT_NAME[NUM_LOWCUTS];
 extern const float LOWCUT_HZ[NUM_LOWCUTS];
 
 void patch_default(Patch *p);
+void pers_pack(Patch *p);                /* (a patch as it's kept, and back) */
+void pers_unpack(Patch *p);
 void patch_bring(Patch *p);          /* a patch from settings version 1 (v0.1, v0.2) brought forward */
 int patch_ok(const Patch *p);
 /* REC and its parts. Each keeps the macros, MOTION and the tempo; all: a new key too */

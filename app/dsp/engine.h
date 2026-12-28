@@ -121,6 +121,31 @@ extern VStep vsteps[2][ENGINE_SUB];
 extern float vcuth[2][BLKN];
 extern int16_t fz_buf[FZ_N];
 extern volatile int fz_w;
+/* THE WEB (v2.9; web.h): what's patched (made from the seed), and its modules' state */
+enum { CV_NONE, CV_L0, CV_L1, CV_L2, CV_L3, CV_DA, CV_DB, CV_MEM, CV_M3, CV_M5, CV_ST, CV_OSC, CV_B2, CV_SLOW, CV_R0, CV_R1, CV_R2, CV_R3, CV_CQ, NWV };   /* voltages, 0..1: the
+                                                  * LFOs, the register's two readings, the loop's step (and three and five on), the
+                                                  * divisions' staircase, an oscillator's own wave sampled, a bit, a very slow LFO, each
+                                                  * voice's held at its note, (CQ) each cable's own held */
+enum { WG_ON, WG_D2, WG_D3, WG_D4, WG_D5, WG_D7, WG_D8, WG_P3, WG_P4, WG_P5, WG_P7, WG_L0, WG_L1, WG_L2, WG_L10, WG_SLOW, WG_B0, WG_B1, WG_B2, WG_B3, WG_B4, WG_B5, WG_B6,
+       WG_COIN, WG_NK, NWG, WG_R0 = 32, WG_R1, WG_R2, WG_R3 };   /* gates: the clock's divisions (square), its every third, fourth, fifth, seventh (a
+                                                  * pulse), the LFOs compared, the register's bits, the coin, off the kick; (R: RIPPED's own) */
+enum { WT_NONE, WT_CK, WT_HALF, WT_DOT, WT_O1, WT_O2, WT_C0, WT_C1, WT_C2, WT_E0, WT_E1, WT_E2, WT_E3, WT_CHAIN };   /* what strikes a voice */
+enum { WO_AND, WO_XOR, WO_NOT, WO_OR };          /* two gates into one */
+typedef struct {
+    uint8_t tk, a, b, c, op, edge, odds, pcv, vcv, dcv, lcv, hcv, ncv, ta, tb, fol, jit, near_, bn, bgap, bk, blipt, gate, slide;
+    int8_t span, off, dlo, dsp, blip, llo, lsp, hsp, nsp, esw;   /* (pitch: degrees, or semitones with no scale; lengths and the filter: tenths of an
+                                                  * octave; blip: semitones it drops in from; esw: its envelope into its pitch) */
+} WVoice;
+typedef struct { uint8_t cv, lo, sp, env, gate, storm; } WCable;   /* (depth: fiftieths) */
+typedef struct { float hz, xd; uint8_t xm, sine; } WLfo;
+typedef struct { int8_t left, deg, st; float wait, gap, k, vel, dec; } WBurst;
+typedef struct {
+    WVoice v[NSRC]; WCable c[NCAB]; WLfo l[4]; float slow_hz, ohz[2]; uint8_t st_w[5], tap[2][3], loop, regdiv, ratch; uint32_t muts, sig;
+    uint32_t start, n, h, ck, was, sec, r, reg; uint16_t t2; uint8_t at, coin, nk, last, mode, gap, lg[NSRC], ty[NSRC]; int8_t left, ldeg[NSRC];
+    float lph[4], sph, oph[2], fx, to, hold, hot, wild, wild2, range, quiet, mem[8], r_[NSRC], rq[NCAB], cv[NWV], cs[NWV], bl[NSRC], pg[NSRC], wait[NSRC], fake[NSRC], lvel[NSRC], ldec[NSRC];
+    WBurst b[3];
+    float jsemi[NSRC], jlp[NSRC], jshp[NSRC], jpan[NSRC], jes[NSRC], jlvl[NSRC], jdec[NSRC], jcab[NCAB];   /* what comes out of it */
+} Web;
 typedef struct Engine Engine;
 struct Engine {
     Patch *p;                            /* the settings as they play (v2.8): live, made anew each block from the app's (base; EVOLVE
@@ -233,6 +258,7 @@ struct Engine {
     float meter[NSRC], env_s[NSRC], cab_lvl[NCAB]; int events[NSRC];
     int8_t wave[NSRC][WAVE_N];           /* the screen's: one cycle of each oscillator's wave, as it sounds now */
     uint32_t mutated;
+    Web W;
 };
 
 void engine_init(Engine *e, Patch *p);
