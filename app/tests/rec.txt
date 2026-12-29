@@ -90,6 +90,18 @@ expect samecables 1
 expect sameseqs 1
 expect samefx 1
 expect markall 0
+# v2.9 (the owner's): SEQ held + REC: new sequencers, as REC held on its own
+press SEQ
+tap REC
+release SEQ
+wait 6000
+expect sameseqs 0
+expect sametypes 1
+expect sametimbres 1
+expect sameenv 1
+expect samelfos 1
+expect samefx 1
+expect markall 0
 press EDIT
 tap REC
 release EDIT

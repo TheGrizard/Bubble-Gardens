@@ -59,9 +59,6 @@ wait 2800
 shot fenv.png
 tap FX
 wait 2800
-shot reverbecho.png
-tap FX
-wait 2800
 shot reverb.png
 tap FX
 wait 2800

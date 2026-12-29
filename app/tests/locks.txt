@@ -74,18 +74,17 @@ expect reso 20
 expect locks 3
 # two settings in one byte, each its own (the REVERB's TYPE and the ECHO's; DECAY and TONE)
 tap FX
-tap FX
 wait 100
 expect page 27
-turn K1 -10
-turn K2 -20
-turn K2 5
+turn K2 -10
 turn K3 -20
 turn K3 5
+turn K4 -20
+turn K4 5
 key w1 down 100
 wait 50
-turn K1 2
-turn K2 8
+turn K2 2
+turn K3 8
 wait 50
 key w1 up
 wait 100
@@ -94,14 +93,15 @@ expect spc0 0
 expect live.spc1 13
 expect spc1 5
 expect live.spc2 5
-turn K3 4
+turn K4 4
 wait 100
 expect spc2 9
 expect live.spc2 9
 tap FX
 wait 100
-turn K1 -5
-turn K1 2
+expect page 29
+turn K2 -5
+turn K2 2
 wait 100
 expect spc4 2
 expect live.spc4 2

@@ -379,7 +379,11 @@ effects) shared by all four oscillators: one voice.
   Then (the owner's, the same evening): ARRANGE RANDOM (`ARR_RANDOM` 4, `rn_plan`: 2, 4, 8 or 16 bars trimmed to land on the transport's
   four-bar line, `rn_clip`'s odds, a FILL at a phrase's end four in ten); kept as 32 BARS + SX_ARR (s[3].sflags; `pers_pack`): an older
   patch_ok refuses arr over 3. CHAINS: a clip tapped again comes out (so no repeats), a lit key held changes the chain playing, all lit
-  and the one playing flashing (`klit`; tests: keylitN, keyflashN).
+  and the one playing flashing (`klit`; tests: keylitN, keyflashN). TAKE TURNS RANDOM (`turns_rnd`: nine four-bar conversations picked
+  by the time and the seed; kept as 1 BAR + SX_CR; sticks through REC, the other settings the roll's). SEQ held + REC = REC held.
+  FX's pages now REVERB (AMOUNT, TYPE, DECAY, TONE), ECHO (AMOUNT, TYPE, TIME, FEEDBACK); page 28 (REVERB + ECHO, "confusing") gone, its
+  number kept (PG_FREE); both VELOCITYs, still one setting for all four, on EDIT's SENDS beside each send. MOTION is never rolled
+  (he asked: kept static, like the macros).
   MOOD ("doesn't seem to do much now"): since v2.1 the automatic balance (fx.c, the tilt) aimed the same wherever MOOD was, and lifted
   or calmed most of it away within ~3 s (FIZZ's 1.5-8 kHz moved 1 dB end to end; 3 to 10 in v1.8). Its aim follows MOOD now
   (MOOD_TL/TR), the tilt itself leans with it at once (`tl_md`, ~60 ms), the low-pass moves two octaves either way (1.25). At 12

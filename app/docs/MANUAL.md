@@ -45,7 +45,7 @@ under the kick and answers the snare, and the drums play in the garden's key.
 | HOME tapped at home | the FM-1's health: CPU, drops, cores, saving |
 | HOME on any other page | back home |
 | REC | a new patch: everything new, at the next two-bar line |
-| REC held (about a second) | new sequencers on the same instrument |
+| SEQ held + REC (since v2.9), or REC held about a second | new sequencers on the same instrument |
 | SEL held + REC | a new instrument playing the same sequences |
 | HOME held + REC | the cables and LFOs rewired |
 | FX held + REC | new effects, everything else kept |
@@ -76,7 +76,7 @@ The pages, one button each, pressed again for the next:
 | EDIT | OSCILLATOR, TUNING, SENDS |
 | SEQ | CLIPS, SEQUENCER 1, SEQ 1 PLAYS, SEQUENCER 2, SEQ 2 PLAYS, LANES, ACCENTS |
 | ENV | ENVELOPE, FILTER, FILTER ENV |
-| FX | REVERB + ECHO, REVERB, ECHO, EFFECTS, EFFECTS 2, EFFECTS 3 |
+| FX | REVERB, ECHO, EFFECTS, EFFECTS 2, EFFECTS 3 |
 | LFO | MATRIX, LFOS, MOTION |
 | GLO | MACROS, PERSONALITY, VISUALS, SCALE, CHORDS |
 | ARP | MIDI, CHANNELS, USB AUDIO, BLUETOOTH |
@@ -340,11 +340,13 @@ glide quickly into the next note without opening the envelope again, as on a 303
 | Knob | Setting | Range |
 |---|---|---|
 | K1 | **REVERB**: how much of this oscillator goes to the reverb | 0 (dry) to 100 |
-| K2 | **ECHO**: how much of it goes to the echo | 0 (dry) to 100 |
+| K2 | **VELOCITY**: which notes go in more, by how hard each is played. **One setting for all four oscillators** | QUIET 7 (the soft notes wash out, the loud ones stay dry) → OFF (all alike) → LOUD 7 (the accents splash out, the rest stay dry) |
+| K3 | **ECHO**: how much of this oscillator goes to the echo | 0 (dry) to 100 |
+| K4 | **VELOCITY**, the echo's, for all four too | as the reverb's |
 
-You don't need this page: REC sets the balance between the four, and FX's first page turns them all up and down together.
-It's here for when you want one oscillator wetter or drier than the rest. (With VOICES on ONE or PAIRS the oscillators
-sharing a voice share a send too, somewhere between theirs, by their levels.)
+SELECT chooses the oscillator. This is where to give just the bass a little reverb, or keep one sound dry: REC sets the balance
+between the four, and AMOUNT on the REVERB and ECHO pages turns them all up and down together. (With VOICES on ONE or
+PAIRS the oscillators sharing a voice share a send too, somewhere between theirs, by their levels.)
 
 ## 8. SEQ: the sequencers
 
@@ -368,7 +370,7 @@ Under the page's name it says which clip is playing **NOW** and which comes **NE
 |---|---|---|
 | K1 | **CLIP**: picks the next clip, as pressing its white key does; it starts when the playing one ends | INTRO, MAIN, MAIN 2 ... OUTRO |
 | K2 | **ARRANGE**: plays through the clips by itself (CHAIN: one of your own is playing, section 15) | OFF, 16 BARS, 32 BARS, 64 BARS (4, 8 or 16 bars a clip), RANDOM |
-| K3 | **TAKE TURNS**: the two sequencers answering each other (call and response) | OFF, 1/2 BAR, 1 BAR, 2 BARS |
+| K3 | **TAKE TURNS**: the two sequencers answering each other (call and response) | OFF, 1/2 BAR, 1 BAR, 2 BARS, RANDOM |
 
 **ARRANGE** turns the patch into a track, playing through the sixteen clips: INTRO, MAIN, MAIN 2, BUILD, PEAK, BREAK, B,
 B 2, a FILL, PEAK, MAIN 3, GROOVE, SOLO, HALF, B 3, FILL 2, round again from MAIN, OUTRO; a fill lasts a quarter of a
@@ -388,7 +390,10 @@ with the knob at OFF; the page says LATCHED), and a white key alone, or K2, lets
 
 **TAKE TURNS** is call and response: the first sequencer plays for a half bar, bar or two bars, then rests while the
 second answers, and so on. REC deals it on some of SWAMP's and TEMPLE's rolls, now and then on FIZZ and BLOOM. While a clip leaves only one of them
-to hear (INTRO, GROOVE, SOLO, BREAK), it plays on alone (since v2.6).
+to hear (INTRO, GROOVE, SOLO, BREAK), it plays on alone (since v2.6). **RANDOM** (new in v2.9) makes each four bars a different
+conversation: quick half-bar answers, long turns, one talking over most of it, both together for a bar; never the same twice
+running. Set to RANDOM it stays through REC; the other settings are the roll's. On DIMENSIONS and ENTITY, the two higher
+sounds take turns with the low one.
 
 On a **patch saved before v2.1** there are no clips to play through: ARRANGE moves in its old sections instead, round and
 round, over 16, 32 or 64 bars counted from the first beat (Expectation Reality's bar):
@@ -662,32 +667,21 @@ shapes each note.
 
 The reverb and the echo first: how much of each on one page (since v2.7), then their settings; then the rest.
 
-### REVERB + ECHO (FX; new in v2.7)
-
-![REVERB + ECHO](img/reverbecho.png)
-
-| Knob | Setting | Range |
-|---|---|---|
-| K1 | **REVERB**: how much | OFF to 100 |
-| K2 | **VELOCITY**: which notes go in more, by how hard each is played | QUIET 7 (the soft notes wash out, the loud ones stay dry) → OFF (all alike) → LOUD 7 (the accents splash out, the rest stay dry) |
-| K3 | **ECHO**: how much | OFF to 100 |
-| K4 | **VELOCITY**, the echo's | as the reverb's |
-
-One knob for the whole patch, and it stays **clean**: the balance between the four oscillators is kept underneath, the bass
-left dry (or nearly, in TEMPLE) and the beds held back, so turning it up never washes out the low end. REC deals the
-balance with each roll; turn a dry patch up and it's worked out for you. To change one oscillator's share, use SENDS (EDIT
-three times).
-
-### REVERB (FX twice; new in v2.2)
+### REVERB (FX; new in v2.2)
 
 ![REVERB](img/reverb.png)
 
 | Knob | Setting | Range |
 |---|---|---|
-| K1 | **TYPE** | the five below |
-| K2 | **DECAY**: how long it rings (REVERSE: how long a stretch it turns round, too) | short to long |
-| K3 | **TONE** | dark to bright |
-| K4 | **AMOUNT**: the page before's REVERB, here too | OFF to 100 |
+| K1 | **AMOUNT**: how much of the whole patch goes in | OFF to 100 |
+| K2 | **TYPE** | the five below |
+| K3 | **DECAY**: how long it rings (REVERSE: how long a stretch it turns round, too) | short to long |
+| K4 | **TONE** | dark to bright |
+
+AMOUNT is one knob for the whole patch, and it stays **clean**: the balance between the four oscillators is kept underneath, the
+bass left dry (or nearly, in TEMPLE) and the beds held back, so turning it up never washes out the low end. REC deals the
+balance with each roll; turn a dry patch up and it's worked out for you. To change one oscillator's share, or have the loud or
+the quiet notes go in more, use **SENDS** (EDIT three times).
 
 | Type | What it is |
 |---|---|
@@ -697,18 +691,21 @@ three times).
 | **REVERSE** | the last moment played backwards, swelling up, in a small space |
 | **GRAINS** | a cloud: grains of the last half second or so, some backwards, some an octave up or down, blurred into a long space |
 
-### ECHO (FX three times; new in v2.2)
+### ECHO (FX twice; new in v2.2)
 
 ![ECHO](img/echo.png)
 
 | Knob | Setting | Range |
 |---|---|---|
-| K1 | **TYPE** | CLEAN (one plain delay), PING PONG (left, right, left), TAPE (wow and flutter, each repeat darker and thinner; turn TIME and the repeats bend in pitch as the tape speeds up or slows down) |
-| K2 | **TIME** | 15, 40 and 90 MS, then in time: 1/32, 1/16T, 1/16, 1/8T, 1/16D, 1/8, 1/4T, 1/8D, 1/4, 5/16, 1/2T, 1/4D, 1/2 (T a triplet, D dotted; one too long for a slow tempo is halved, still in time) |
-| K3 | **REPEATS** | one to a great many; never running away |
-| K4 | **AMOUNT**: REVERB + ECHO's ECHO, here too | OFF to 100 |
+| K1 | **AMOUNT**: how much of the whole patch goes in, so how loud the echoes are (clean, as the reverb's) | OFF to 100 |
+| K2 | **TYPE** | CLEAN (one plain delay), PING PONG (left, right, left), TAPE (wow and flutter, each repeat darker and thinner; turn TIME and the repeats bend in pitch as the tape speeds up or slows down) |
+| K3 | **TIME** | 15, 40 and 90 MS, then in time: 1/32, 1/16T, 1/16, 1/8T, 3/32, 1/8, 1/4T, 3/16, 1/4, 5/16, 1/2T, 3/8, 1/2 (T a triplet; one too long for a slow tempo is halved, still in time) |
+| K4 | **FEEDBACK**: how many times it repeats before dying away | one to a great many; never running away |
 
-**Making them move.** Every send, the REVERB's DECAY and TONE and the ECHO's TIME and REPEATS are places in the wiring
+(Until v2.9 FX had a REVERB + ECHO page in front of these two, with both amounts and the VELOCITYs. FEEDBACK was REPEATS, 3/16 was
+1/8D.)
+
+**Making them move.** Every send, the REVERB's DECAY and TONE and the ECHO's TIME and FEEDBACK are places in the wiring
 (the MATRIX, below), for LFOs, lanes and cables. The one to try first: a cable FROM **VEL 1** (how hard sequencer 1's
 notes are) TO **A ECHO**: the hard notes thrown out into the echo, the soft ones left dry.
 
@@ -719,7 +716,7 @@ every send at 0, sounding as they did.
 **Going back** to a firmware before v2.2 isn't safe for your patches: the older one doesn't know the new wiring, and can
 start over with none of them.
 
-### EFFECTS (FX four times)
+### EFFECTS (FX three times)
 
 ![EFFECTS](img/fx.png)
 
@@ -734,7 +731,7 @@ They work on the whole voice, after the envelope, in this order: LO-FI, CHORUS, 
 then COMP. (Each oscillator has an ENTROPY of its own, on the
 OSCILLATOR page, before the mix: its wave pulled out of shape inside the patch, where the cables pick it up.)
 
-### EFFECTS 2 (FX five times)
+### EFFECTS 2 (FX four times)
 
 ![EFFECTS 2](img/fx2.png)
 
@@ -761,7 +758,7 @@ COMP's level is matched as it plays: turning it up, or changing its mode, change
 Patches from before v0.6 come in with the chorus off (JUNO I), their lo-fi as it was, COMP on GLUE and PANNING as it
 was. (DRIVE on EFFECTS became CHORUS in v0.6.)
 
-### EFFECTS 3 (FX six times)
+### EFFECTS 3 (FX five times)
 
 A **frequency shifter**, Bode-style: every partial moved by the same number of Hz, so they leave their harmony.
 
@@ -819,7 +816,7 @@ depth); GATE 1, GATE 2 (each sequencer's note lengths, a quarter to four times);
 ACTIVITY: more notes or fewer); COMP, SHIFT MIX and LO-FI TYPE (tape to fold); SWING; RATE 1, RATE 2 (each
 sequencer's speed, up to three steps of its RATE knob either way: half time, double time and between); ACCENT 1,
 ACCENT 2 (how many of each sequencer's notes are accented); VECTOR X and VECTOR Y (below); and, after them, each oscillator's ENTROPY; and since v2.2 each oscillator's
-REVERB and ECHO (its sends), REV DECAY, REV TONE, ECHO TIME and REPEATS. None of them moves a pitch, so nothing goes out of tune.
+REVERB and ECHO (its sends), REV DECAY, REV TONE, ECHO TIME and FEEDBACK. None of them moves a pitch, so nothing goes out of tune.
 
 **VECTOR X and Y** (as a Prophet VS's joystick): the mix moved round the four oscillators as corners, A and B along the bottom, C and D along the top. An LFO on VECTOR X slides from the left pair to the right; one on Y from the bottom to the top; both together circle round all four. At a corner its oscillator comes up (to twice), the far ones fade out; with nothing on them, the mix is as set.
 
@@ -841,7 +838,7 @@ REVERB and ECHO (its sends), REV DECAY, REV TONE, ECHO TIME and REPEATS. None of
 or the voice's **LOW-PASS** or **HIGH-PASS** cutoff, at audio rate.
 
 Since v2.2 an oscillator's cable reaches the effects too: any REVERB or ECHO send, REV DECAY, REV TONE, ECHO TIME,
-REPEATS, CHORUS, LO-FI, LO-FI TYPE, COMP, SHIFT, SHIFT MIX and WIDTH. There its loudness does the moving, not its
+FEEDBACK, CHORUS, LO-FI, LO-FI TYPE, COMP, SHIFT, SHIFT MIX and WIDTH. There its loudness does the moving, not its
 wave: the louder the bass, the more lo-fi, say.
 
 A cable into **its own** oscillator is feedback (an FM or PM into itself: a sine grows a saw's edge, then noise); its
@@ -1136,7 +1133,7 @@ stopped, at once. The popup shows its name, key and scale, and its **temperament
 | Press | What's new | What's kept |
 |---|---|---|
 | **REC** | everything: the oscillators, the envelope and filter, the cables, the LFOs, the sequencers, the effects, the swing, the key and scale (round the circle of fifths: below), the palette | the macros, MOTION, the tempo, ARRANGE, ALGO, BREAKS |
-| **REC held** (about a second) | the sequencers: their types, lengths, rates, densities, which oscillators they play, their voicings, ranges, roots and lanes; the swing | the instrument, the key and scale, the effects |
+| **SEQ held + REC** (since v2.9), or **REC held** (about a second) | the sequencers: their types, lengths, rates, densities, which oscillators they play, their voicings, ranges, roots and lanes; the swing | the instrument, the key and scale, the effects |
 | **SEL held + REC** | the instrument: the oscillators' types, shapes, ratios, octaves, drives, levels and pans, the envelope and filter, the cables and LFOs | the sequencers, the key and scale, the effects |
 | **HOME held + REC** | the cables (how many, from where to where, how deep) and where the LFOs go and how deep | everything else, the LFOs' shapes and rates too |
 | **FX held + REC** | the effects: the CHORUS and its kind, LO-FI and its kind, COMP and its mode, PANNING (dealt as the personality's rolls would) | everything else: the sounds, the sequences, the swing, WIDTH and LOW CUT |

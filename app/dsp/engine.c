@@ -309,6 +309,18 @@ static int bass_seq(const Patch *p)
 }
 /* whether a sequencer rests at a tick: ARRANGE's sections, or TAKE TURNS (each its own window, the first sequencer first;
  * not while a section has one of them out: the other plays on alone). A rest only skips the notes: the pattern runs on */
+/* TAKE TURNS RANDOM (v2.9, the owner's): each four bars a conversation of its own, in half bars: who plays (1 the first sequencer, 2 the
+ * second, 3 both), either way round; the same four bars never twice running. Worked out from the time, so nothing drifts */
+static int turns_rnd(const Engine *e, uint32_t t)
+{
+    static const uint8_t TALK[9][8] = {
+        { 1, 1, 2, 2, 1, 1, 2, 2 }, { 1, 1, 1, 1, 2, 2, 2, 2 }, { 1, 2, 1, 2, 1, 1, 2, 2 }, { 1, 1, 1, 1, 2, 2, 3, 3 }, { 3, 3, 3, 3, 1, 1, 2, 2 },
+        { 1, 1, 1, 2, 1, 1, 1, 2 }, { 1, 1, 1, 1, 1, 1, 2, 2 }, { 1, 2, 2, 2, 1, 2, 3, 3 }, { 3, 3, 1, 2, 3, 3, 1, 2 } };
+    const uint32_t ph = t / (uint32_t)(16 * TPB); uint32_t h[2];
+    for (int i = 0; i < 2; i++) { uint32_t x = (ph - (uint32_t)i + 1u) * 2654435761u ^ e->p->seed; x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; x *= 3266489917u; h[i] = x ^ x >> 16; }
+    int k = (int)(h[0] % 9u); if (k == (int)(h[1] % 9u)) k = (k + 1 + (int)(h[0] >> 8 & 3u)) % 9;
+    const int w = TALK[k][t / (uint32_t)(2 * TPB) & 7u]; return h[0] >> 12 & 1u ? (w & 1) << 1 | w >> 1 : w;
+}
 static int seq_rests(const Engine *e, int q, uint32_t t)
 {
     const Patch *p = e->p;
@@ -321,6 +333,7 @@ static int seq_rests(const Engine *e, int q, uint32_t t)
     if (out[0] || out[1]) return out[q];
     if (p->cr && p->cr < NUM_CR && !e->clip_alone) {   /* (v2.6: nor while the clip leaves only one of them heard: it had half its
                                                   * bars silent) */
+        if (p->cr == CR_RANDOM) return !(turns_rnd(e, t) >> q & 1);
         uint32_t span = (uint32_t)(2 * TPB) << (p->cr - 1);
         return (int)((t / span) & 1u) != q;
     }
