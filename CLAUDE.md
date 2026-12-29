@@ -365,8 +365,14 @@ effects) shared by all four oscillators: one voice.
   SQUELCH, COMP, LO-FI glide a few a block, a TYPE or ALGO change waits out a ~10 ms fade: clicked before, measured. CHAINS: a white
   key held, others tapped, looping (`engine_chain`). A clip's key now picks on letting go. No clip locked: the sound is bit for bit
   v2.7's.
-- Next, agreed with the owner (28 December 2026), not built: two new personalities with no sequencers, clocks, dividers, LFOs,
-  comparators, chance gates, sample and holds, shift registers, bursts and self-triggering envelopes patched to each other and the
-  oscillators, with full FM and PM between them: **DIMENSIONS** (in key; mock-ups 1-6: DIVIDERS, CHANCE, CROSSTALK, KRELL, BURSTS,
-  WITH THE DRUMS) and **ENTITY** (raw, no scale: SHORT CIRCUIT, MELTDOWN, RIPPED CABLES, WITH THE DRUMS). He liked all ten.
-  The mock-ups' source: docs/mockups (jam.c drives the app's own engine, demos.h the ten patches).
+- v2.9 (the owner's: "not using sequencers and just clocks and lfos and gates routed together", "with full fm and pm"; he named
+  them): personalities DIMENSIONS (in key) and ENTITY (raw, no scale). THE WEB (dsp/web.h, `Engine.W`, 956 B): modules (a clock,
+  dividers, four LFOs, comparators, a register, a loop of eight, a coin, bursts, envelopes' ends) and rules: WVoice (what strikes a
+  voice, its pitch, length, filter), WCable (what moves a cable's depth), made from the patterns' seed (`web_make`, ten kinds WEB_*,
+  each from a mock-up in docs/mockups he liked), stepped each control step in engine_block_patch (~3 M/s). On by EXT_WEB (ext[0] bit
+  6); its settings in the sequencers' bytes (see patch.h), so no new size: older versions load it (and play it with sequencers).
+  PERSONALITY kept as BLOOM / FIZZ + EXT_PERS (`pers_pack`, `settings_put`): an older patch_ok refuses pers over 4 and would drop
+  every setting. patch.c `web_deal`. FM allowed to 24 times the pitch only with a web (`fm_lo`...): the others bit for bit v2.7's.
+  Checked against the mock-ups by numbers (notes a second, brightness, silences: /tmp feat.py), 200 rolls. render WEB=0..9.
+  The owner said yes to them on 29 December 2026. Memory now all but full (device build): the pool 335,432 of the 335,872 it may use, RAM
+  95,368 of 98,304, RAM code 29,756 of 32,768: anything new that needs memory has to free some first.

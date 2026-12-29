@@ -200,3 +200,14 @@ wait 2800
 shot clip_lock.png
 key w1 up
 wait 500
+tap GLO
+tap GLO
+turn K1 9
+turn K1 -1
+wait 200
+tap REC
+wait 9000
+tap SEQ
+tap SEQ
+wait 3000
+shot web.png

@@ -93,9 +93,9 @@ static int settings_ok(void)
     if (set.palette >= NPAL || set.style > 1 || set.usb_full > 3 || set.usb_lvl > 100 || set.bright > 100 || set.speed > 100) return 0;
     if (!patch_ok(&set.cur)) return 0;
     for (int i = 0; i < set.nsaved; i++) if (!patch_ok(&set.saved[i])) return 0;
-    /* (v0.1-0.3's fifth personality, FERAL, gone from v0.4: a patch of it read as FIZZ) */
-    if (set.cur.pers >= NUM_PERS) set.cur.pers = PERS_FIZZ;
-    for (int i = 0; i < NSAVED; i++) if (set.saved[i].pers >= NUM_PERS) set.saved[i].pers = PERS_FIZZ;
+    /* (v0.1-0.3's fifth personality, FERAL, gone from v0.4: a patch of it read as FIZZ; as kept, 4 is only ever that) */
+    if (set.cur.pers >= PERS_DIM) set.cur.pers = PERS_FIZZ;
+    for (int i = 0; i < NSAVED; i++) if (set.saved[i].pers >= PERS_DIM) set.saved[i].pers = PERS_FIZZ;
     return 1;
 }
 
@@ -114,6 +114,13 @@ static void bring_v7(Patch *p)
 static void bring_all_v7(void) { bring_v7(&set.cur); for (int i = 0; i < NSAVED; i++) bring_v7(&set.saved[i]); }
 
 static uint8_t store_buf[sizeof(settings_t)] __attribute__((aligned(4)));   /* (what's kept, read in: the settings at power-on, the locks) */
+/* (v2.9: DIMENSIONS and ENTITY kept as older versions can read them: pers_pack) */
+static void pers_all(settings_t *t, void (*f)(Patch *)) { f(&t->cur); for (int i = 0; i < NSAVED; i++) f(&t->saved[i]); }
+static int settings_put(void)
+{
+    memcpy(store_buf, &set, sizeof set); pers_all((settings_t *)(void *)store_buf, pers_pack);
+    return plat_store_save(OBJ_SETTINGS, store_buf, sizeof set) == 0;
+}
 /* the settings kept: this version's own, or (in later versions) an older one brought forward, case by case, never
  * dropping one; or nothing usable (another firmware's, a first start): the defaults */
 static void settings_load(void)
@@ -130,7 +137,7 @@ static void settings_load(void)
         memcpy(&set, raw, sizeof set);
         bring_all_v7();
         set.ver = SET_VER;
-        store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
+        store_ok = settings_put();
     }
     else if (magic == SET_MAGIC && ver == 5 && n == v5n) {
         /* v1.1-1.3's: each patch 16 bytes shorter (v1.4's PROGRESSION at its end: off); every patch kept */
@@ -140,7 +147,7 @@ static void settings_load(void)
             memcpy(i ? (void *)&set.saved[i - 1] : (void *)&set.cur, raw + __builtin_offsetof(settings_t, cur) + (uint32_t)i * (uint32_t)PATCH_V5_SIZE, PATCH_V5_SIZE);
         bring_all_v7();
         set.ver = SET_VER;
-        store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
+        store_ok = settings_put();
     }
     else if (magic == SET_MAGIC && ver >= 2 && ver <= 4 && n == v4n) {
         /* v0.3-1.0's: each patch 16 bytes shorter (v1.1's four more cables at its end: none); every patch kept */
@@ -156,7 +163,7 @@ static void settings_load(void)
         }
         bring_all_v7();
         set.ver = SET_VER;
-        store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
+        store_ok = settings_put();
     }
     else if (magic == SET_MAGIC && ver == 1 && n == (int)(__builtin_offsetof(settings_t, cur) + (1 + NSAVED) * PATCH_V1_SIZE)) {
         /* v0.1-0.2's: each patch 32 bytes shorter (the effects' characters, then v1.1's cables new at its end), the FILTER ENV new in three
@@ -174,20 +181,19 @@ static void settings_load(void)
         }
         bring_all_v7();
         set.ver = SET_VER;
-        store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
+        store_ok = settings_put();
     }
     else n = -1;
     if (set.bt_on > 7u || (set.bt_on & 3u) > 2u) set.bt_on = 0;
     if (n >= 0 && set.zoom > ZOOM_MAX) set.zoom = 0;
     if (n < 0 || !settings_ok()) {
-        settings_defaults();
-        store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
-    }
+        settings_defaults(); store_ok = settings_put();
+    } else pers_all(&set, pers_unpack);
     if (!(set.once & 1u)) {                      /* (v2.1, once: SIERPINSKI the main view now, the owner's, for anyone on the old
                                                   * MATRIX; PATCH or a choice kept) */
         if (!set.style && !set.vis) set.vis = 2;
         set.once |= 1u;
-        store_ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0;
+        store_ok = settings_put();
     }
     {   /* power-on: an oscillator turned right down was a mute of the moment (unless it was dealt hidden) */
         for (int s = 0; s < NSRC; s++) if (set.cur.s[s].level > 0 && set.cur.s[s].level < 10) set.cur.s[s].level = 60;
@@ -431,27 +437,34 @@ static const char *const NOTE_NAME[12] = { "C", "C#", "D", "D#", "E", "F", "F#",
 /* ------------------------------------------------------------------ the pages */
 enum { PG_HOME, PG_OSC, PG_TUNE, PG_SEQ1, PG_PLAY1, PG_SEQ2, PG_PLAY2, PG_LANES, PG_ACCENT, PG_ENV, PG_FILTER, PG_FENV, PG_FX, PG_FX2, PG_FX3, PG_MATRIX,
        PG_LFOS, PG_MOTION, PG_MACROS, PG_PERS, PG_VISUALS, PG_SCALE, PG_CHORDS, PG_MIDI, PG_CHAN, PG_USB, PG_BT,
-       PG_RV, PG_RVS, PG_EC, PG_ECS, PG_CLIPS, NPAGES };   /* (v2.2: the REVERB's and the ECHO's; v2.7: PG_RVS both their amounts, FX's
+       PG_RV, PG_RVS, PG_EC, PG_ECS, PG_CLIPS, PG_WEB, PG_WEB2, NPAGES };   /* (v2.2: the REVERB's and the ECHO's; v2.7: PG_RVS both their amounts, FX's
                                                   * first, PG_ECS each oscillator's own sends, EDIT's last) */
 static const char *const PAGE_NAME[NPAGES] = { "HOME", "OSCILLATOR", "TUNING", "SEQUENCER 1", "SEQ 1 PLAYS", "SEQUENCER 2",
     "SEQ 2 PLAYS", "LANES", "ACCENTS", "ENVELOPE", "FILTER", "FILTER ENV", "EFFECTS", "EFFECTS 2", "EFFECTS 3", "MATRIX", "LFOS", "MOTION", "MACROS", "PERSONALITY", "VISUALS",
-    "SCALE", "CHORDS", "MIDI", "CHANNELS", "USB AUDIO", "BLUETOOTH", "REVERB", "REVERB + ECHO", "ECHO", "SENDS", "CLIPS" };
+    "SCALE", "CHORDS", "MIDI", "CHANNELS", "USB AUDIO", "BLUETOOTH", "REVERB", "REVERB + ECHO", "ECHO", "SENDS", "CLIPS", "THE WEB", "WEB 2" };   /* (v2.9: THE WEB in the sequencers' place, where a patch has one) */
 static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_ENV, B_ENV, B_ENV, B_FX, B_FX, B_FX, B_LFO,
-    B_LFO, B_LFO, B_GLO, B_GLO, B_GLO, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_ARP, B_FX, B_FX, B_FX, B_EDIT, B_SEQ };
+    B_LFO, B_LFO, B_GLO, B_GLO, B_GLO, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_ARP, B_FX, B_FX, B_FX, B_EDIT, B_SEQ, B_SEQ, B_SEQ };
 /* the order a button's pages come in (v2.4, the owner's: FX's begin with the REVERB's and the ECHO's, how much first; v2.5: SEQ's with CLIPS):
  * the pages' own numbers stay as they were */
-static const uint8_t PAGE_ORD[NPAGES] = { PG_HOME, PG_RVS, PG_RV, PG_EC, PG_CLIPS, PG_OSC, PG_OSC + 1, PG_ECS, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26 };
+static const uint8_t PAGE_ORD[NPAGES] = { PG_HOME, PG_RVS, PG_RV, PG_EC, PG_CLIPS, PG_WEB, PG_WEB2, PG_OSC, PG_OSC + 1, PG_ECS, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26 };
 _Static_assert(PG_OSC == 1 && PG_FX == 12 && PG_BT == 26, "PAGE_ORD goes by the pages' numbers");
+/* (v2.9: a patch with a web shows its pages in the sequencers' place; the tests look at them all) */
+static int pages_all;
+static int page_on(int pg)
+{
+    const int web = (CUR.ext[0] & EXT_WEB) != 0;
+    return pages_all || (pg == PG_WEB || pg == PG_WEB2 ? web : pg == PG_ACCENT || (pg >= PG_SEQ1 && pg <= PG_PLAY2) ? !web : 1);
+}
 /* button b's pages: how many, and pg's place among them */
 static int page_dots(int pg, int *at)
 {
     int n = 0; *at = 0;
-    for (int i = 1; i < NPAGES; i++) if (PAGE_BTN[PAGE_ORD[i]] == PAGE_BTN[pg]) { if (PAGE_ORD[i] == pg) *at = n; n++; }
+    for (int i = 1; i < NPAGES; i++) if (PAGE_BTN[PAGE_ORD[i]] == PAGE_BTN[pg] && page_on(PAGE_ORD[i])) { if (PAGE_ORD[i] == pg) *at = n; n++; }
     return n;
 }
 enum { K_NONE, K_PCT, K_TYPE, K_RATIO, K_OCT, K_PAN, K_GEN, K_LEN, K_RATE, K_VOICING, K_RANGE, K_LDST, K_OSCS, K_VCA,
        K_LOWCUT, K_SLOT, K_FROM, K_TO, K_AMT, K_LFO, K_LSHAPE, K_LRATE, K_PERS, K_ALGO, K_PROG, K_PBARS, K_ARR, K_CR, K_STYLE, K_KEY, K_SCALE, K_TEMPO, K_ONOFF,
-       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING, K_VMODE, K_SHIFT, K_LTRIG, K_SPC, K_ZOOM, K_CLIP, K_SEND,
+       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING, K_VMODE, K_SHIFT, K_LTRIG, K_SPC, K_ZOOM, K_CLIP, K_SEND, K_WEB,
        K_BT, K_BTDEV, K_BTLINK };   /* (Bluetooth's last: from K_BT on, knob_turn treats a knob as Bluetooth's) */
 /* where: 0 the patch, 1 the chosen oscillator, 2 the settings, 3 sequencer 1, 4 sequencer 2, 5 the matrix's slot,
  * 6 the chosen LFO */
@@ -496,6 +509,8 @@ static const Knob PAGES[NPAGES][4] = {
     { { "TYPE", K_SPC, 5, SPC_ETYPE }, { "TIME", K_SPC, 5, SPC_ETIME }, { "REPEATS", K_SPC, 5, SPC_EREP }, { "AMOUNT", K_SEND, 5, 1 } },
     { { "REVERB", K_PCT, 1, SO_(rsend) }, { "ECHO", K_PCT, 1, SO_(esend) }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 } },
     { { "CLIP", K_CLIP, 5, 0 }, { "ARRANGE", K_ARR, 0, PO(arr) }, { "TAKE TURNS", K_CR, 0, PO(cr) }, { "", K_NONE, 0, 0 } },   /* (v2.5, the owner's: from CHORDS) */
+    { { "PATCHED", K_WEB, 3, QO(gen) }, { "CLOCK", K_RATE, 3, QO(rate) }, { "CHANCE", K_PCT, 3, QO(density) }, { "RANGE", K_RANGE, 3, QO(range) } },   /* (v2.9) */
+    { { "SWEEP", K_PCT, 3, QO(accent) }, { "LENGTHS", K_PCT, 3, QO(slide) }, { "BURSTS", K_PCT, 4, QO(accent) }, { "FORGET", K_PCT, 4, QO(slide) } },
 };
 static const uint8_t SPC_HI[NUM_SPC] = { NUM_REVERBS - 1, 15, 15, 7, NUM_ECHOS - 1, 15, 15, 7 };
 static int spc_vel(int w) { return w == SPC_RVEL || w == SPC_EVEL; }
@@ -709,6 +724,7 @@ static void knob_text(int pg, int k, char *s)
     case K_OCT: { int o = (int8_t)v; if (o > 0) text_cat(s, "+"); int_text(o, s + strlen_(s)); break; }
     case K_PAN: if (v >= 49 && v <= 51) text_cat(s, "C"); else { text_cat(s, v < 50 ? "L" : "R"); int_text(v < 50 ? 50 - v : v - 50, s + 1); } break;
     case K_GEN: text_cat(s, GEN_NAME[v % NUM_GENS]); break;
+    case K_WEB: text_cat(s, WEB_NAME[v % NUM_WEBS]); break;
     case K_LEN: int_text(v, s); break;
     case K_RANGE: {                              /* (in words, the owner's: RANGE an octave spread, ROOT the note the tune
                                                   * is built up from, by its name) */
@@ -809,6 +825,7 @@ static float knob_frac(int pg, int k)
     case K_RATIO: return (float)v / (NUM_RATIOS - 1);
     case K_OCT: return ((float)(int8_t)v + 3.0f) / 5.0f;
     case K_GEN: return (float)v / (NUM_GENS - 1);
+    case K_WEB: return (float)v / (NUM_WEBS - 1);
     case K_LEN: return (float)(v - MINLEN) / (float)(MAXLEN - MINLEN);
     case K_RANGE: return kn->off == QO(root) ? (float)v / 14.0f : (float)range_pos(v, SCALES[CUR.scale % NUM_SCALES].n) / 2.0f;
     case K_RATE: return (float)ord_pos(RATE_ORD, NUM_RATES, v) / (NUM_RATES - 1);
@@ -960,10 +977,12 @@ static void roll(int kind)
     static const char *const WHAT[8] = { "NEW PATCH", "NEW SEQUENCERS", "NEW INSTRUMENT", "REWIRED", "NEW EFFECTS", "NEW ENVELOPES",
                                           "NEW LFOS", "NEW TIMBRES" };
     char nm[32]; patch_name(np.seed, nm);
-    char t[32] = ""; text_cat(t, WHAT[kind]); if (set.playing) text_cat(t, ", NEXT BAR");
+    const int web = (np.ext[0] & EXT_WEB) != 0;   /* (v2.9) */
+    char t[32] = ""; text_cat(t, web && kind == ROLL_SEQS ? "NEW WEB" : WHAT[kind]); if (set.playing) text_cat(t, ", NEXT BAR");
     pop(t, nm, OSC_C[(seed >> 3) % NSRC]);
-    text_cat(ui.pop_3, NOTE_NAME[np.key % 12]); text_cat(ui.pop_3, " "); text_cat(ui.pop_3, SCALES[np.scale % NUM_SCALES].name);
-    if (kind == ROLL_ALL || kind == ROLL_INSTRUMENT) { text_cat(ui.pop_3, "  "); text_cat(ui.pop_3, TEMPER_NAME[patch_temper % NUM_TEMPERS]); }   /* (its TEMPERAMENT) */
+    if (!web || np.q[0].gen < WEB_SHORT) { text_cat(ui.pop_3, NOTE_NAME[np.key % 12]); text_cat(ui.pop_3, " "); text_cat(ui.pop_3, SCALES[np.scale % NUM_SCALES].name); }
+    else text_cat(ui.pop_3, "NO SCALE");
+    if (kind == ROLL_ALL || kind == ROLL_INSTRUMENT) { text_cat(ui.pop_3, "  "); text_cat(ui.pop_3, web ? WEB_NAME[np.q[0].gen % NUM_WEBS] : TEMPER_NAME[patch_temper % NUM_TEMPERS]); }   /* (its TEMPERAMENT) */
     else { char c[4]; text_cat(ui.pop_3, "  "); int_text(patch_ncables(&np), c); text_cat(ui.pop_3, c); text_cat(ui.pop_3, " CABLES"); }
 }
 
@@ -987,7 +1006,7 @@ static void hist_step(int d)
 
 /* SAVE while it plays: the flash's erase stops the sound for tens of ms, so it fades out, saves and comes back */
 static int save_pending; static uint32_t save_t;
-static int store_save(int slot) { int ok = plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0; ok &= lk_save(slot); save_end = plat_ms() | 1u; return ok; }
+static int store_save(int slot) { int ok = settings_put(); ok &= lk_save(slot); save_end = plat_ms() | 1u; return ok; }
 static uint32_t drops(void) { return plat_xruns() - xr_saves; }
 static void store_now(int slot)
 {
@@ -1160,6 +1179,7 @@ static void knob_turn(int k, int d)
     case K_OCT: lo = -3; hi = 2; step = 1; break;   /* (down to -3: the owner's, deeper) */
     case K_PAN: step = 1; break;
     case K_GEN: hi = NUM_GENS - 1; step = 1; wrap = 1; break;
+    case K_WEB: hi = NUM_WEBS - 1; step = 1; wrap = 1; break;
     case K_LEN: lo = MINLEN; hi = MAXLEN; step = 1; break;
     case K_RATE: hi = NUM_RATES - 1; step = 1; break;
     case K_VOICING: hi = NUM_VOICINGS - 1; step = 1; break;
@@ -1439,7 +1459,7 @@ static void input(void)
         for (int b = 0; b < 7; b++) {
             if (!(down >> BTNS[b] & 1u)) continue;
             int first = -1, next = -1, here = PAGE_BTN[ui.page] == BTNS[b], past = 0;
-            for (int i = 1; i < NPAGES; i++) if (PAGE_BTN[PAGE_ORD[i]] == BTNS[b]) {
+            for (int i = 1; i < NPAGES; i++) if (PAGE_BTN[PAGE_ORD[i]] == BTNS[b] && page_on(PAGE_ORD[i])) {
                 if (first < 0) first = PAGE_ORD[i];
                 if (past && next < 0) next = PAGE_ORD[i];
                 if (PAGE_ORD[i] == ui.page) past = here;
@@ -1447,6 +1467,7 @@ static void input(void)
             page_to(here ? (next >= 0 ? next : first) : first);
         }
     }
+    if (!page_on(ui.page)) page_to(PAGE_BTN[ui.page] == B_SEQ && page_on(PG_WEB) ? PG_WEB : PG_SEQ1);   /* (another kind of patch playing: its own pages) */
     if (down >> B_HOME & 1u) { ui.home_used = ui.page != PG_HOME; if (ui.page != PG_HOME) page_to(PG_HOME); }
     if ((up >> B_HOME & 1u) && !ui.home_used) info();
     if (down >> B_SEL & 1u) {
@@ -1854,7 +1875,7 @@ static void draw_patch(int bx, int by, int bw, int bh)
     }
     if (used >> ND_ENV & 1u) node_label(ND_ENV, "ENV", dim(C_TXT, br * 0.8f), 1);
     if (used >> ND_MIX & 1u) node_label(ND_MIX, "MIX", dim(C_TXT, br * 0.8f), 1);
-    for (int q = 0; q < NSEQ; q++) node_label(ND_SEQ + q, q ? "S2" : "S1", dim(C_SEQN, br), 1);
+    for (int q = 0; q < NSEQ; q++) node_label(ND_SEQ + q, p->ext[0] & EXT_WEB ? (q ? "GATE" : "CLK") : q ? "S2" : "S1", dim(C_SEQN, br), 1);
     for (int i = 0; i < NLFO; i++) { char t[6] = "L1"; t[1] = (char)('1' + i); node_label(ND_LFO + i, t, dim(C_LFON, br * (used >> (ND_LFO + i) & 1u ? 1.0f : 0.35f)), 1); }
     {   const int on[NNODE - ND_FX] = { p->shmix > 0, p->drive > 0, p->lofi > 0, 0, 0, p->comp > 0, 0 };
         for (int i = ND_FX; i < NNODE; i++) node_label(i, FXN[i - ND_FX], dim(C_TXT, br * (used >> i & 1u ? 1.0f : on[i - ND_FX] ? 0.65f : 0.3f)), 1);
@@ -2272,7 +2293,8 @@ static const felucca_font_t *val_fit(int pg, int k, char *v, int *x)
         if (kn->kind == K_TYPE) { uint8_t *p = knob_ptr(pg, k); if (p) { v[0] = 0; text_cat(v, TYPE_SHORT[*p % NUM_TYPES]); } }
         if (kn->kind == K_ALGO) for (int i = 0; v[i]; i++) if (v[i] == ' ') { v[i] = 0; break; }   /* (its number: the line above names it
                                                   * in full) */
-        static const char *const SHORT[][2] = { { "RESONANCE", "RESO" }, { "WAVETABLE", "WAVETBL" }, { "LOW-PASS", "LP" } };
+        static const char *const SHORT[][2] = { { "RESONANCE", "RESO" }, { "WAVETABLE", "WAVETBL" }, { "LOW-PASS", "LP" },
+                                                 { "DIMENSIONS", "DIMENSN" }, { "SHORT CIRCUIT", "SHORT C." }, { "RIPPED CABLES", "RIPPED" }, { "CROSSTALK", "CROSSTLK" } };
         for (unsigned i = 0; i < sizeof SHORT / sizeof SHORT[0]; i++) {   /* (a long word in it shortened, the rest kept) */
             const char *w0 = SHORT[i][0];
             for (int a = 0; v[a]; a++) {
@@ -2328,8 +2350,8 @@ static void draw_panel_rows(int y0)
             "THE ONE FILTER FOR ALL FOUR", "EACH NOTE OPENS THE LOW PASS", "THE OUTPUT'S EFFECTS", "EACH EFFECT'S CHARACTER, PANNING", "THE FREQUENCY SHIFTER", "CABLES, LFOS, LANES: SELECT TOO", "THE LFOS' SHAPES AND RATES",
             "TANGLE: HOW HARD THE CABLES BITE", "WHERE IT GOES", "WHAT REC DEALS", "THE SCREEN", "THE NOTES, THE TEMPO",
             "THE CHORDS IT MOVES THROUGH", "SYNC, AND EXPECTATION REALITY HEARD", "HEARD ON ONE, OUT ON THREE", "THE RECORDING'S LEVEL", "",
-            "THE REVERB'S CHARACTER", "HOW MUCH; LOUD OR QUIET NOTES MORE", "THE ECHO'S CHARACTER", "HOW MUCH OF THIS ONE GOES IN", "" };
-        _Static_assert(PG_CHORDS == 22 && PG_RV == 27 && PG_CLIPS == 31 && NPAGES == 32, "a hint for every page (v1.8: CHORDS had none, the rest a page late)");
+            "THE REVERB'S CHARACTER", "HOW MUCH; LOUD OR QUIET NOTES MORE", "THE ECHO'S CHARACTER", "HOW MUCH OF THIS ONE GOES IN", "", "CLOCKS, GATES, CHANCE: NO SEQUENCER", "HOW FAR IT REACHES, WHAT IT KEEPS" };
+        _Static_assert(PG_CHORDS == 22 && PG_RV == 27 && PG_CLIPS == 31 && PG_WEB2 == 33 && NPAGES == 34, "a hint for every page (v1.8: CHORDS had none, the rest a page late)");
         const char *h = pg == PG_BT ? bt_hint() : HINT[pg]; char ch[40];
         if (pg == PG_CLIPS) {                    /* (what's playing, and what comes after it) */
             const int nx = engine_clip_after(&eng); ch[0] = 0; text_cat(ch, "NOW "); text_cat(ch, CLIP_NAME[eng.clip & 15]); text_cat(ch, "   NEXT "); text_cat(ch, CLIP_NAME[nx & 15]); h = ch;
@@ -2489,7 +2511,7 @@ static int text_check(void)
     static settings_t keep; static int n; n = 0;
     keep = set; int kp = ui.page, ks = ui.sel, kslot = ui.slot, klfo = ui.lfo;
     for (int pg = 1; pg < NPAGES; pg++) {
-        ui.page = pg;
+        ui.page = pg; pages_all = pg == PG_WEB || pg == PG_WEB2;
         int hw = 6 + text_w(&FONT_B, PAGE_NAME[pg]) + 8;   /* (the name, then its button's page dots) */
         { int at; hw += 8 * page_dots(pg, &at); }
         if (page_has_osc(pg)) { int rw = 234 - text_w(&FONT_B, "D"); if (hw > rw - 4) { __builtin_printf("OVERLAP %s: the page name runs into the oscillator's letter\n", PAGE_NAME[pg]); n++; } }
@@ -2537,7 +2559,7 @@ static int text_check(void)
             if (fworst > 0) { __builtin_printf("OVERLAP %s K%d %s: turned, \"%s %s\" %d px past the edge\n", PAGE_NAME[pg], k + 1, nm, nm, fv, fworst); n++; }
         }
     }
-    set = keep; ui.page = kp; ui.sel = ks; ui.slot = kslot; ui.lfo = klfo; ui.knob_at = 0;
+    pages_all = 0; set = keep; ui.page = kp; ui.sel = ks; ui.slot = kslot; ui.lfo = klfo; ui.knob_at = 0;
     {   int worst = 0; uint32_t ws = 0;          /* (the header: every patch name, with its *, clear of the beat's box) */
         for (uint32_t sd = 0; sd < 200000u; sd++) { char t[40]; patch_name(sd * 2654435761u, t); text_cat(t, "*"); int w = text_w(&FONT_B, t); if (w > worst) { worst = w; ws = sd * 2654435761u; } }
         if (4 + worst > BEAT_X - 4) { char t[40]; patch_name(ws, t); __builtin_printf("OVERLAP the header: the name \"%s*\" %d px, into the beat's box\n", t, worst); n++; }
@@ -2670,6 +2692,11 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "seqlen0")) *got = set.cur.q[0].len;
     else if (!strcmp(what, "seqlen1")) *got = set.cur.q[1].len;
     else if (!strcmp(what, "seqgen0")) *got = set.cur.q[0].gen;
+    else if (!strcmp(what, "web")) *got = (set.cur.ext[0] & EXT_WEB) != 0;
+    else if (!strcmp(what, "webraw")) *got = set.cur.q[0].gen >= WEB_SHORT;
+    else if (!strcmp(what, "webchance")) *got = set.cur.q[0].density;
+    else if (!strcmp(what, "webforget")) *got = set.cur.q[1].slide;
+    else if (!strcmp(what, "played")) { static uint32_t was; *got = eng.ntrig - was > 3u; was = eng.ntrig; }   /* (more than three notes since last asked) */
     else if (!strcmp(what, "cab0amt")) *got = set.cur.c[0].amt;
     else if (!strcmp(what, "lfo0depth")) *got = set.cur.l[0].depth;
     else if (!strncmp(what, "level", 5)) *got = set.cur.s[atoi(what + 5) & 3].level;

@@ -124,6 +124,7 @@ static void describe(const Patch *p)
             p->s[0].rsend, p->s[1].rsend, p->s[2].rsend, p->s[3].rsend, ECHO_NAME[spc_get(p, SPC_ETYPE)], ETIME_NAME[spc_get(p, SPC_ETIME)], spc_get(p, SPC_EREP), spc_get(p, SPC_EVEL), p->s[0].esend, p->s[1].esend, p->s[2].esend, p->s[3].esend);
     for (int i = 0; i < NCAB; i++) if (pcab_c(p, i)->on) { char d[16]; dst_text(pcab_c(p, i)->to, d); fprintf(stderr, "  cable %s -> %s %d\n", FROM_NAME[pcab_c(p, i)->from % NFROM], d, pcab_c(p, i)->amt); }
     for (int i = 0; i < NLFO; i++) { char d[16]; dst_text(p->l[i].to, d); fprintf(stderr, "  LFO %d %s %s -> %s %d\n", i + 1, LSHAPE_NAME[p->l[i].shape], LRATE_NAME[p->l[i].rate], d, p->l[i].depth); }
+    if (p->ext[0] & EXT_WEB) { fprintf(stderr, "  WEB %s clock %s chance %d range %d root %d sweep %d lengths %d bursts %d forget %d\n", WEB_NAME[p->q[0].gen % NUM_WEBS], RATE_NAME[p->q[0].rate], p->q[0].density, p->q[0].range & 127, p->q[0].root, p->q[0].accent, p->q[0].slide, p->q[1].accent, p->q[1].slide); return; }
     for (int q = 0; q < NSEQ; q++) { const SeqP *s = &p->q[q]; char d[16]; dst_text(s->lane_to, d);
         fprintf(stderr, "  SEQ %d -> %s+%s %s len %d %s dens %d %s range %d root %d lane -> %s %d\n", q + 1, SRC_NAME[s->to[0]], SRC_NAME[s->to[1]], GEN_NAME[s->gen], s->len, RATE_NAME[s->rate], s->density,
                 VOICING_NAME[s->voicing], seq_range(s->range, SCALES[p->scale % NUM_SCALES].n), s->root, d, s->lane_amt); }
@@ -253,7 +254,7 @@ int main(int argc, char **argv)
     patch_default(&pt);
     if (strcmp(argv[1], "default")) {
         uint32_t seed = (uint32_t)strtoul(argv[1], 0, 0);
-        pt.pers = (uint8_t)(env_i("PERS", 0) % NUM_PERS);
+        pt.pers = (uint8_t)(env_i("PERS", 0) % NUM_PERS); patch_web_force = env_i("WEB", -1);   /* (WEB=0..9: DIMENSIONS' or ENTITY's kind) */
         patch_roll(&pt, seed, 1);
         pt.tempo = (uint8_t)(PERS_TEMPO[pt.pers] - 40);
         if (getenv("STYLE")) patch_style(&pt, seed, atoi(getenv("STYLE")));   /* (STYLE=0..5: the v1.5 trial recipes) */

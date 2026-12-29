@@ -257,7 +257,8 @@ static void oscs_step(Engine *e, Order *O, int nglide, const int *live, int sb)
 static NOINL int voice_env(const Engine *e, Voice *V, int vca, float *restrict env, float *restrict evl, float *restrict fe8)
 {
     float en = V->env, vel = V->vel, vt = V->vel_t, fe = V->fenv, top; int st = V->stage, fs = V->fstage;
-    const float ak = e->att_k, dk = e->dec_k, fak = e->fatt_k, fdk = V->acc ? e->fdec_k * e->fdec_k : e->fdec_k;   /* (accented: twice as quick) */
+    const float jd = e->W.sig ? fm_exp2f(-e->W.jdec[V - e->V]) : 1.0f;   /* (the web's: each voice's own length) */
+    const float ak = e->att_k, dk = e->W.sig ? 1.0f - (1.0f - e->dec_k) * jd : e->dec_k, fak = e->fatt_k, fdk = e->W.sig ? 1.0f - (1.0f - e->fdec_k) * jd : V->acc ? e->fdec_k * e->fdec_k : e->fdec_k;   /* (accented: twice as quick) */
     for (int j = 0; j < BLK;) {                  /* (each stage in a loop of its own until it ends) */
         if (st == 0) {
             if (vca != V_DRONE) { en = 0.0f; for (; j < BLK; j++) env[j] = 0.0f; break; }

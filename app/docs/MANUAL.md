@@ -348,6 +348,8 @@ sharing a voice share a send too, somewhere between theirs, by their levels.)
 
 ## 8. SEQ: the sequencers
 
+(DIMENSIONS and ENTITY have none: see THE WEB, at the end of this section.)
+
 Two sequencers, each on a **length and rate of its own**, so they drift against each other (polymeters) and meet
 again. The rolls keep it musical: one sequencer **anchors the bar** (8, 16 or 32 steps) and the other leans against
 it, mostly **three against four** (12, 6 or 24 steps: a 12 against a 16 lands back on the one every three bars, so you
@@ -521,6 +523,51 @@ Which steps is fixed for each step, so the line repeats as written. An **accente
 ENV opens further and closes twice as quick (a 303's bark). A **sliding** step is held over into the next one, which
 ties on without a new attack and **glides** there (about 15 ms: a quick slide). FIZZ and BLOOM deal some of each; the black keys'
 SLIDE makes every note slide while held.
+
+### THE WEB and WEB 2 (SEQ twice, three times; new in v2.9)
+
+![THE WEB](img/web.png)
+
+The two new personalities, **DIMENSIONS** and **ENTITY**, have **no sequencers**. Their notes and their movement come from
+a small modular patched together by REC: a clock and its divisions, four LFOs bending each other's speed, gates put
+through logic, a coin toss, a shift register, a loop of eight random voltages that slowly forgets, sample and holds,
+bursts, and envelopes that start each other as they die away. The same things that make the notes also move the filters
+and the depth of every cable, so the FM and PM are always changing. While a patch like that plays, these two pages take the
+place of the sequencers' (CLIPS and LANES stay).
+
+| Knob | Setting |
+|---|---|
+| K1 | **PATCHED**: which way it's patched (below). Any of the ten works on any instrument |
+| K2 | **CLOCK**: how fast its clock runs, 4 bars to 1/32, in time with everything else. The ones with clocks of their own speed up and slow down with it too |
+| K3 | **CHANCE**: how many of the notes it asks for actually come (ACTIVITY, on MACROS, moves this as well) |
+| K4 | **RANGE**: how far up and down its pitches go |
+
+| PATCHED | What's happening |
+|---|---|
+| **DIVIDERS** | one clock divided by 2, 3, 4, 5, 7 and 8, the divisions fighting through logic; the pitches are the divisions added up, a staircase that never quite repeats |
+| **CROSSTALK** | two clocks bending each other's speed through a shift register they both fill (as a Benjolin does): it settles into a pattern, then falls out of it |
+| **KRELL** | no clock at all: each note, as it dies away, starts the next |
+| **BURSTS** | the LFOs, as they cross each other, throwing handfuls of notes like bouncing balls |
+| **CHANCE** | a coin tossed on every pulse: heads the first voice, tails the second, a slow LFO leaning on the coin; the pitches from the loop that forgets |
+| **LOOP** | the shift register looping in time, stepping round the kick: the one made most for drums |
+| **SHORT CIRCUIT** | no scale. Four oscillators always on, bending each other in loops, chopped by the register |
+| **MELTDOWN** | no scale. One clock wound up from a crawl until its ticks turn into a note, then dropped |
+| **RIPPED CABLES** | no scale. A hand in the patch bay: on random beats the cables, the pitches and the oscillators themselves are swapped mid-note |
+| **RIOT** | no scale. The same violence in time with the drums, off the kick, with a fill every fourth bar |
+
+**WEB 2**
+
+| Knob | Setting |
+|---|---|
+| K1 | **SWEEP**: how far the web moves each voice's filter and SHAPE |
+| K2 | **LENGTHS**: how different the notes' lengths are: 0 all alike, 100 from ticks to long tails |
+| K3 | **BURSTS**: how often a note becomes a handful |
+| K4 | **FORGET**: how quickly its loops change: 0 a loop locked as it is, 100 never the same twice |
+
+TANGLE (LFO three times) sets how hard the cables bite, here as everywhere. EVOLVE unplugs a cable now and then and plugs it in
+somewhere else. Each **clip** is another way of patching the same instrument, so the white keys, chains, locks and
+ARRANGE all work. REC held deals a new web for the same sounds. On the MATRIX page and in the PATCH style the cables
+brighten and fade as the web moves them; its clock and its gates are marked CLK and GATE.
 
 ## 9. ENV: the envelope and the filter
 
@@ -909,6 +956,8 @@ What REC deals. Each is made to sit with one of Expectation Reality's, at its te
 | **BLOOM** | FLOORS | 130 | **Since v2.1: peak-time hypnotic techno.** VOICES **EACH**, the top open: a rolling **bassline** (BASSLINE, in the gaps of a four-on-the-floor kick) on an FM growl, a REESE, a saw or a sub; **stabs** on a length against the bar (3, 5, 6, 7, 10 or 12 steps), a fifth apart or alone, on a REESE, KEYS, a wavetable or FM, a metal ping over them now and then; the filter snapping each stab and swept slowly over bars; a **bed** of dark air or hiss held underneath (HOLD); now and then driven (LO-FI DISTORTION). Before v2.1: techno, dark, round, not acid. The first sequencer a driving **bassline** off every beat (a SUB, a dark FM bass or a REESE, with a saw under it), a bar long mostly, sixteenths full; the second leaning against it (**polymetric**, three against four mostly), sparse, on half an octave: either **dub-techno stabs** (two oscillators a fifth apart, or one alone: FM, saws, folds or REESE mostly) or a hypnotic **plucked line** (PING or STRING). Dark scales, the filter low; little resonance or squelch; one to three cables, into the timbres and the filter; GATE; GLUE; a chorus always |
 | **TEMPLE** | CLOUDS | 65 | **Since v2.1, a facelift toward Tim Hecker and Oneohtrix Point Never: modern ambient drone.** VOICES **EACH**: two **drones** held open (HOLD) a third or a fifth apart on a slow line (FALL, DRUNK or MELODY, a bar or two a note), bowed, wavetable, scanned, REESE, VOICE, GRAINS or CHAOS, swelling and saturating slowly (their levels and ENTROPY breathing); over them an **arpeggio** of glass or Juno-like pulses (ARP, TURING or MUTANT, eighths or sixteenths), or three rolls in ten only sparse glints; a **texture** of hiss or grains held under it all; an ensemble chorus, LO-FI DISTORTION (Hecker's saturation) or worn tape, SP-404 now and then, a shimmer (the frequency shifter) one roll in four. Before v2.1: slow, harmonious, ambient and meditative drones: always **DRONE**, VOICES **PAIRS**; sines, bowed tones, soft FM and vowels, barely folded folds (a string, a ping or KEYS now and then; one roll in ten a quiet breath of noise an octave down); both sequencers **FALL** on the home chord's notes, quarter-note steps on long loops; the filter mostly closed and soft, its envelope swelling each note in over half a second to a few seconds; no pitch movement, smooth slow LFOs only (nothing faster than 0.6 Hz); the cables only a gentle glassy PM; consonant scales; nothing driven, no breaks (since v1.5); since v1.7 one sound in three a gentle ENTROPY (its cycle warped, no more), now and then breathing on a sine over four or eight bars, and one roll in three a LO-FI FOLD barely turned: a round warmth, glassy at most |
 | **SWAMP** | IMPLODE | 85 | **Since v2.1: lo-fi hip hop and Burial.** VOICES **EACH**. Two rolls in three: **7th chords** on KEYS (or a soft wavetable) a bar each, a **sub** on their roots, a **voice** singing a few notes, sliding (or a pluck, an e-piano, a bowed tone); one in three Burial's side: a ghostly pad drifting (FALL, two bars a note) and the voice in sixteenths, chopped and sliding. Always the **crackle and rain** of an old record held underneath (a NOISE hiss, HOLD, its ENTROPY breathing), worn tape, a VHS or WARBLE chorus's wobble, SP-404 mostly, swung (55-70). Before v2.1: lo-fi, two ways, VOICES **PAIRS**. Three rolls in four (since v1.5) **LO-FI CHORDS**: the first sequencer CHORDS, a 7th chord on **KEYS** a bar or two each, comped now and then, a soft pad or a bell an octave over them (no sub: light, not deep); the second a **simple melody** (MELODY mostly, MARKOV or DRUNK) in eighths or quarters over an octave, on a pluck mostly (PING), a voice, an e-piano, a sine or a warm saw, in the chords' octave (an octave up was twee); a chorus, a little tape, GLUE, nothing driven or crushed; minor mostly, Dorian, harmonic minor or Phrygian now and then, never major (since v1.7). The fourth roll **experimental and broken**: the first sequencer **slow** (FALL, DRUNK, MELODY or TURING, a step every bar to every two bars): long bowed tones, breathy vowels, wavetables, KEYS or strings; the second **fast and broken** (GLITCH, MUTANT, TURING or RATCHET in 1/16T, 1/32, 1/16 or 1/8T): pings and CZ resonance, or crushed BITS and BUBBLE; heavy tape and digital lo-fi, sometimes the frequency shifter swirling, **BREAKS** up; since v1.7 its experimental side two rolls in five past the digital crush into LO-FI DISTORTION or FOLD, and ENTROPY on its sounds |
+| **DIMENSIONS** (v2.9) | any | 116 | **Modular bleeps and bloops, in key, with no sequencers.** VOICES **EACH**: a bleep, a second voice, a bloop two octaves under them and a hidden modulator, all in each other's FM and PM, played by the web: DIVIDERS, CROSSTALK, KRELL, BURSTS, CHANCE or LOOP (SEQ, THE WEB). Rooms, springs and echoes round the top two; the bloop dry |
+| **ENTITY** (v2.9) | any | 140 | **The raw one: no scale, no sequencers.** The same modular pushed until it breaks: deep feedback FM, oscillators chopped, swapped and torn, through distortion and folding: SHORT CIRCUIT, MELTDOWN, RIPPED CABLES or RIOT |
 
 Choosing a personality changes what the **next** REC deals; the patch playing stays. Stopped, it brings its tempo.
 
@@ -1074,7 +1123,7 @@ ways. The line under the page's name says what it's doing (its name on FIND ME, 
 ![REC](img/rec.png)
 
 REC re-deals the patch. While it plays, the new one comes in at the **next two-bar line** (the popup says NEXT BAR);
-stopped, at once. The popup shows its name, key and scale, and its **temperament** (TAME, ALIVE or FERAL: PERSONALITY, below); for the other rolls, how many cables it has.
+stopped, at once. The popup shows its name, key and scale, and its **temperament** (TAME, ALIVE or FERAL: PERSONALITY, below; for DIMENSIONS and ENTITY, how it's patched instead); for the other rolls, how many cables it has.
 
 | Press | What's new | What's kept |
 |---|---|---|
@@ -1270,7 +1319,8 @@ USB, or with TRS MIDI cables.
 - **One clock**: tied LFOs and the two sequencers line up with Expectation Reality's bars.
 
 The personalities pair up at the same tempos: **FIZZ** with BRAINDANCE (140), **BLOOM** with FLOORS (130), **TEMPLE**
-with CLOUDS (65), **SWAMP** with IMPLODE (85).
+with CLOUDS (65), **SWAMP** with IMPLODE (85). **DIMENSIONS** and **ENTITY** go with any of them: a REC while following its clock
+keeps its tempo and key; LOOP and RIOT leave the kick its step.
 
 ## 18. MIDI reference
 

@@ -44,7 +44,9 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   filter, a metallic lead hopping onto small struck details, a bass line, and a churning bed that never falls silent), BLOOM (peak-time hypnotic
   techno: a rolling bassline under stabs on lengths against the bar, the filter swept over bars), TEMPLE (modern ambient
   drone after Tim Hecker and Oneohtrix Point Never: saturated swelling drones under glassy arpeggios) and SWAMP (lo-fi hip
-  hop and Burial: e-piano 7th chords, a sub, a sliding voice, record crackle, worn tape, swung), each balanced against pink
+  hop and Burial: e-piano 7th chords, a sub, a sliding voice, record crackle, worn tape, swung), and two with no sequencers
+  at all: DIMENSIONS (clocks, dividers, LFOs, gates, chance and sample and holds patched into each other and into the
+  oscillators: modular bleeps and bloops, in key) and ENTITY (the same torn apart: no scale). Each balanced against pink
   noise, with a gentle automatic tilt.
 - **The macros, as on its siblings.** MOOD (12 o'clock as set, darker or brighter either way, the notes blurring
   longer), ACTIVITY, EVOLVE (the sequences rewriting themselves, the balance shifting in sections) and DRIFT (After

@@ -17,7 +17,7 @@ int engine_raw;                          /* (tools/render's measuring: 1 no leve
 
 /* each type's level, so they sit together at the same LEVEL (measured in tools/render: `render types`) */
 /* (VOICES EACH, v2.1: a voice whose oscillator has HOLD a drone, the rest as VCA says) */
-static inline int vca_of(const Engine *e, int v) { return e->nv == NSRC && (e->p->s[v].sflags & SX_HOLD) ? V_DRONE : e->p->vca; }
+static inline int vca_of(const Engine *e, int v) { return e->nv == NSRC && ((e->p->s[v].sflags & SX_HOLD) || (e->W.sig && (e->p->q[0].gen == WEB_SHORT || e->p->q[0].gen == WEB_RIPPED))) ? V_DRONE : e->p->vca; }
 
 static const float TGAIN[NUM_TYPES] = { 0.39f, 0.58f, 0.46f, 0.46f, 0.62f, 2.42f, 1.17f, 2.58f, 0.70f, 0.58f, 0.60f, 0.52f, 1.25f, 0.86f, 3.1f, 0.55f, 0.62f,
                                          1.29f, 1.93f, 0.66f, 0.82f, 0.55f, 0.59f,   /* (v1.2's six, measured: tools/render types) */
@@ -363,6 +363,7 @@ static void live_make(Engine *e, int jump)
     for (int i = 0; i < NSLOW; i++) was[i] = b[SLOW[i][0]];
     for (int s = 0; s < NSRC; s++) ty[s] = e->live.s[s].type;
     e->live = *e->base; if (e->locks) locks_over(&e->live, e->locks, e->clip & 15);
+    if (e->W.sig) for (int s = 0; s < NSRC; s++) if (e->W.ty[s]) e->live.s[s].type = (uint8_t)(e->W.ty[s] - 1);   /* (RIPPED's, swapped by itself) */
     if (jump) { for (int s = 0; s < NSRC; s++) e->S[s].ty_w = 0; return; }
     for (int i = 0; i < NSLOW; i++) { const int o = SLOW[i][0], m = SLOW[i][1], d = (int)b[o] - (int)was[i]; if (d > m) b[o] = (uint8_t)(was[i] + m); else if (d < -m) b[o] = (uint8_t)(was[i] - m); }
     int all = 0; for (int s = 0; s < NSRC; s++) all |= e->S[s].ty_g > 0.05f;
@@ -553,6 +554,7 @@ static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
 
 /* the patch waiting for the phrase's end, switched in at `at`: the sequencers from their first steps, the time unbroken.
  * REC's carry the macros and MOTION as they are then (they're yours) */
+static void web_block(Engine *e);
 static void patch_switch(Engine *e, uint32_t at)
 {
     Patch *p = e->base;                          /* (the settings themselves, no clip's locks) */
@@ -571,6 +573,7 @@ static void patch_switch(Engine *e, uint32_t at)
         uint32_t tps = RATE_TICKS[e->Q[q].pat.rate % NUM_RATES];
         e->Q[q].next_tick = (at + tps - 1u) / tps * tps; e->Q[q].pos = 0; e->Q[q].shift = 0;
     }
+    e->W.sig = 0; e->W.start = at;               /* (a web: from its modules at rest) */
     e->pend_on = 0; e->swaps++;
 }
 
@@ -629,7 +632,7 @@ void engine_block_begin(Engine *e, int nsub)
     if (e->sync_req) {
         e->sync_req = 0; e->tick = 0; e->frac = 0; e->clk_tick = 0; e->last_bar = 0;
         for (int q = 0; q < NSEQ; q++) { e->Q[q].next_tick = 0; e->Q[q].pos = 0; e->Q[q].count = 0; }
-        e->nq = 0;
+        e->nq = 0; e->W.sig = 0; e->W.start = 0;
     }
     if (e->pend_on && !e->playing) patch_switch(e, e->tick);   /* (stopped: at once) */
     /* the keys: every oscillator to the key's note (each at its own octave and ratio), the envelope opened and held
@@ -643,6 +646,8 @@ void engine_block_begin(Engine *e, int nsub)
     }
     levels_set(e);
     clip_step(e);                                /* CLIPS: the one playing, its patterns below */
+    web_block(e);
+    const int web = e->W.sig != 0;
     {   /* (v2.6) DRIFT's first heard, the one never fading below half: one that can be heard, no ALGORITHM's modulator, not one the
          * clip leaves out; and EVOLVE's faded ones back in, quickly, if a clip or ALGO changing left nothing else to hear */
         int f = -1; for (int s = NSRC - 1; s >= 0; s--) if (audible(e, s)) f = s;
@@ -701,13 +706,15 @@ void engine_block_begin(Engine *e, int nsub)
         while (e->last_bar * BAR + BAR <= end) { e->last_bar++; midi_note(e, 0, 36 + p->key, 90, (int)((float)TPB / (e->rate * (float)BLKN))); }
         /* a patch waiting for the phrase's end, the end in reach: the old dealt up to it, then the new */
         if (e->pend_on && (int32_t)(e->pend_at - (uint32_t)LOOK - end) <= 0) {
-            for (int q = 0; q < NSEQ; q++) {
+            if (!web) for (int q = 0; q < NSEQ; q++) {
                 SeqS *Q = &e->Q[q]; uint32_t tps = step_tps(e, q); int guard = 0;
                 while ((int32_t)(Q->next_tick - e->pend_at) < 0 && guard++ < 16) { deal_step(e, q, Q->next_tick, tps); Q->next_tick += tps; Q->pos++; }
             }
-            patch_switch(e, e->pend_at);
+            patch_switch(e, e->pend_at); web_block(e);
         }
-        for (int q = 0; q < NSEQ; q++) {
+        if (e->W.sig) for (int q = 0; q < NSEQ; q++) { e->Q[q].next_tick = e->tick; e->Q[q].count = 0; }   /* (no sequencers: the web, a step at a time in
+                                                  * engine_block_patch) */
+        else for (int q = 0; q < NSEQ; q++) {
             SeqS *Q = &e->Q[q];
             uint32_t tps = step_tps(e, q);
             if (tps != Q->eff_tps) {             /* (a new speed, and back: the next step onto its grid, so the sequencer comes
@@ -1004,6 +1011,7 @@ static void control_mods(Engine *e, float beat, float dts)
 {
     const Patch *p = e->p;
     for (int s = 0; s < NSRC; s++) { Src *S = &e->S[s]; S->l_semi = S->l_shp = S->l_pan = S->l_ent = S->l_rvs = S->l_ecs = 0; S->l_amp = S->l_lvl = 1; S->l_deg = 0; }
+    if (e->W.sig) for (int s = 0; s < NSRC; s++) { Src *S = &e->S[s]; S->l_semi = e->W.jsemi[s]; S->l_shp = e->W.jshp[s]; S->l_pan = e->W.jpan[s]; S->l_ecs = e->W.jes[s]; S->l_lvl = e->W.jlvl[s]; }   /* (the web's) */
     e->l_lp = e->l_hp = e->l_reso = 0; e->l_dec = e->l_fdec = e->l_att = e->l_fatt = 0;
     e->fx_add[0] = e->fxa[0]; e->fx_add[1] = e->fxa[1]; e->l_shift = e->fxa[2];   /* (the last block's, whole, to the FX core) */
     e->fx_add[2] = e->fxa[3]; e->fx_add[3] = e->fxa[4]; e->fx_add[4] = e->fxa[5]; for (int k = 0; k < 4; k++) e->fx_add[5 + k] = e->fxa[6 + k];
@@ -1262,7 +1270,7 @@ static void control_voice(Engine *e)
         for (int s = 0; s < NSRC; s++) if (e->lvl[s] && e->grp[s] == v) { key += e->S[s].note; nk++; }
         if (!nk) for (int s = 0; s < NSRC; s++) if (e->lvl[s]) { key += e->S[s].note; nk++; }
         key = nk ? key / (float)nk : 60.0f;
-        float fc = 60.0f * fm_exp2f(lp * 8.0f + (key - 60.0f) * kt * (1.0f / 12.0f) + (m - 0.5f) * 2.5f + e->l_lp + e->rnd_lp + e->pu_lp);
+        float fc = 60.0f * fm_exp2f(lp * 8.0f + (key - 60.0f) * kt * (1.0f / 12.0f) + (m - 0.5f) * 2.5f + e->l_lp + e->rnd_lp + e->pu_lp + (e->W.sig ? e->W.jlp[v] : 0.0f));
         float fo = clampf(2.0f * PI_F * fc / SR, 0.002f, 0.85f);
         V->lpf_d = (fo - V->lpf) * k; V->hpf_d = (ho - V->hpf) * k;
         /* SQUELCH: the filter envelope's depth, deeper for harder notes and, with KEY, for higher ones */
@@ -1277,6 +1285,8 @@ static inline float blep_(float t, float dt) { return blep(t, dt); }
 #define CK_CTL 13                        /* (v2.2: into an effect: its loudness only followed here) */
 #define CK_ENT 12                        /* (v1.7: ENTROPY, at audio rate) */
 
+/* how far FM may take a pitch: through nothing and back, four times it; in the web far further (v2.9) */
+static float fm_lo = -2.0f, fm_hi = 4.0f, fm_lb = 0.05f, fm_hb = 4.0f, fm_cap = 1e9f;
 /* one oscillator's next sample. fmv: its FM inputs' sum; po: its PM (in cycles); shp: SHAPE now */
 static inline __attribute__((always_inline)) float osc_tick(const int ty, Src *restrict S, const SrcP *restrict sp, float inc, float fmv, float po, float shp, float env, float exc)   /* (ty: its type, known as each one's
                                                   * loop is built) */
@@ -1289,7 +1299,7 @@ static inline __attribute__((always_inline)) float osc_tick(const int ty, Src *r
     }
     switch (ty) {
     case T_ANALOG: {                             /* a saw turning into a pulse, its width moving */
-        float ic = inc * clampf(1.0f + fmv, 0.05f, 4.0f);
+        float ic = fm_minf(inc * clampf(1.0f + fmv, fm_lb, fm_hb), fm_cap);
         S->ph += ic; if (S->ph >= 1.0f) S->ph -= 1.0f;
         float ph = S->ph + po; ph -= fm_floorf(ph);
         float saw = 2.0f * ph - 1.0f - blep_(ph, ic);
@@ -1300,7 +1310,7 @@ static inline __attribute__((always_inline)) float osc_tick(const int ty, Src *r
     }
     case T_REESE: {                              /* two saws, one a little sharp, one a little flat: beating, slowly at
                                                   * SHAPE's left (~0.1 %), tearing at its right (~2.5 %) */
-        float ic = inc * clampf(1.0f + fmv, 0.05f, 4.0f), d = 0.001f + shp * shp * 0.024f;
+        float ic = fm_minf(inc * clampf(1.0f + fmv, fm_lb, fm_hb), fm_cap), d = 0.001f + shp * shp * 0.024f;
         float i1 = ic * (1.0f + d), i2 = ic * (1.0f - d);
         S->ph += i1; if (S->ph >= 1.0f) S->ph -= 1.0f;
         S->ph2 += i2; if (S->ph2 >= 1.0f) S->ph2 -= 1.0f;
@@ -1310,23 +1320,23 @@ static inline __attribute__((always_inline)) float osc_tick(const int ty, Src *r
         break;
     }
     case T_SINE:
-        S->ph += inc * clampf(1.0f + fmv, -2.0f, 4.0f); S->ph -= fm_floorf(S->ph);
+        S->ph += inc * clampf(1.0f + fmv, fm_lo, fm_hi); S->ph -= fm_floorf(S->ph);
         x = sine_c(S->ph + po + S->fb * shp * 0.45f); S->fb = x;
         break;
     case T_FOLD:
-        S->ph += inc * clampf(1.0f + fmv, -2.0f, 4.0f); S->ph -= fm_floorf(S->ph);
+        S->ph += inc * clampf(1.0f + fmv, fm_lo, fm_hi); S->ph -= fm_floorf(S->ph);
         x = sine_c(sine_c(S->ph + po) * (1.0f + shp * 5.0f) * 0.25f);
         break;
     case T_FM: {                                 /* two operators: the index falling as the note does */
         static const float FR[8] = { 1.0f, 2.0f, 3.0f, 0.5f, 4.0f, 1.5f, 2.0f, 1.0f };   /* (its hidden ratio: whole numbers and a
                                                   * half, always in tune; the old 1.41 and 3.5 clanged, the owner's) */
-        S->ph += inc * clampf(1.0f + fmv, -2.0f, 4.0f); S->ph -= fm_floorf(S->ph);
+        S->ph += inc * clampf(1.0f + fmv, fm_lo, fm_hi); S->ph -= fm_floorf(S->ph);
         S->ph2 += inc * FR[sp->var & 7]; S->ph2 -= fm_floorf(S->ph2);
         x = sine_c(S->ph + shp * shp * 0.9f * (0.3f + 0.7f * env) * sine_c(S->ph2) + po);
         break;
     }
     case T_SYNC: {
-        float ic = inc * clampf(1.0f + fmv, 0.05f, 4.0f), ratio = 1.0f + shp * 6.0f;
+        float ic = fm_minf(inc * clampf(1.0f + fmv, fm_lb, fm_hb), fm_cap), ratio = 1.0f + shp * 6.0f;
         S->ph += ic;
         if (S->ph >= 1.0f) { S->ph -= 1.0f; S->ph2 = S->ph * ratio; }
         else { S->ph2 += ic * ratio; S->ph2 -= fm_floorf(S->ph2); }
@@ -1377,7 +1387,7 @@ static inline __attribute__((always_inline)) float osc_tick(const int ty, Src *r
         break;
     }
     case T_CZ: {                                 /* phase distortion, a CZ's: the sine's phase bent */
-        S->ph += inc * clampf(1.0f + fmv, 0.05f, 4.0f); if (S->ph >= 1.0f) S->ph -= 1.0f;
+        S->ph += fm_minf(inc * clampf(1.0f + fmv, fm_lb, fm_hb), fm_cap); if (S->ph >= 1.0f) S->ph -= 1.0f;
         float ph = S->ph + po; ph -= fm_floorf(ph);
         if (sp->var & 1u) {                      /* RESO: a sine at a higher, swept frequency, windowed each cycle (no
                                                   * step: the window back to nothing at the wrap), kept under the alias */
@@ -1394,7 +1404,7 @@ static inline __attribute__((always_inline)) float osc_tick(const int ty, Src *r
     }
     case T_WAVE: {                               /* the wavetable: two neighbouring waves blended by SHAPE, the table with
                                                   * as many harmonics as the note's pitch allows (no alias) */
-        S->ph += inc * clampf(1.0f + fmv, 0.05f, 4.0f); if (S->ph >= 1.0f) S->ph -= 1.0f;
+        S->ph += fm_minf(inc * clampf(1.0f + fmv, fm_lb, fm_hb), fm_cap); if (S->ph >= 1.0f) S->ph -= 1.0f;
         float ph = S->ph + po; ph -= fm_floorf(ph);
         float w = shp * 6.999f; int w0 = (int)w; float wf = w - (float)w0;
         int lv = inc < 0.45f / 64.0f ? 0 : inc < 0.45f / 32.0f ? 1 : inc < 0.45f / 16.0f ? 2 : inc < 0.45f / 8.0f ? 3 : 4;
@@ -1406,7 +1416,7 @@ static inline __attribute__((always_inline)) float osc_tick(const int ty, Src *r
     }
     case T_SCANNED: {                            /* SCANNED: the ring of masses read round as the wave (a block's movement
                                                   * glided across it), its edges softened higher up */
-        S->ph += inc * clampf(1.0f + fmv, 0.05f, 4.0f); if (S->ph >= 1.0f) S->ph -= 1.0f;
+        S->ph += fm_minf(inc * clampf(1.0f + fmv, fm_lb, fm_hb), fm_cap); if (S->ph >= 1.0f) S->ph -= 1.0f;
         S->sc_in += exc;
         float ph = S->ph + po; ph -= fm_floorf(ph);
         float fi = ph * 16.0f; int i0 = (int)fi; float t = fi - (float)i0; i0 &= 15; int i1 = (i0 + 1) & 15;
@@ -1439,7 +1449,7 @@ static inline __attribute__((always_inline)) float osc_tick(const int ty, Src *r
                                                   * bend breathing with the attractor (hold, the control rate's); the pitch
                                                   * steady, the tone gurgling */
         static const float CR[8] = { 1.0f, 2.0f, 1.0f, 0.5f, 3.0f, 1.5f, 2.0f, 1.0f };
-        S->ph += inc * clampf(1.0f + fmv, -2.0f, 4.0f); S->ph -= fm_floorf(S->ph);
+        S->ph += inc * clampf(1.0f + fmv, fm_lo, fm_hi); S->ph -= fm_floorf(S->ph);
         S->ph2 += inc * CR[sp->var & 7]; S->ph2 -= fm_floorf(S->ph2);
         float k = shp * (0.25f + 1.1f * S->hold);
         float x1 = sine_c(S->ph + po + k * S->fb);
@@ -1451,7 +1461,7 @@ static inline __attribute__((always_inline)) float osc_tick(const int ty, Src *r
     }
     case T_GRAINS: {                             /* GRAINS: four at a time, overlapping, each a short sine on a note of the
                                                   * scale near the played one, the next one's note picked as the last ends */
-        float ic = inc * clampf(1.0f + fmv, 0.05f, 4.0f), sum = 0.0f;
+        float ic = fm_minf(inc * clampf(1.0f + fmv, fm_lb, fm_hb), fm_cap), sum = 0.0f;
         const float iv = 1.0f - shp, wi = (1.0f / SR) / (0.012f + 0.16f * iv * iv);   /* (each 12 ms .. 170 ms) */
         for (int g = 0; g < 4; g++) {
             S->gw[g] += wi;
@@ -1465,7 +1475,7 @@ static inline __attribute__((always_inline)) float osc_tick(const int ty, Src *r
     case T_LOGIC: {                              /* LOGIC: two pulses, the second at a whole-number ratio (in tune), multiplied:
                                                   * an exclusive OR, a Buchla's or a CMOS circuit's; SHAPE their widths */
         static const float LR[8] = { 2.0f, 3.0f, 1.5f, 4.0f, 2.0f, 5.0f, 3.0f, 1.5f };
-        float ic = inc * clampf(1.0f + fmv, 0.05f, 4.0f), i2 = ic * LR[sp->var & 7];
+        float ic = fm_minf(inc * clampf(1.0f + fmv, fm_lb, fm_hb), fm_cap), i2 = ic * LR[sp->var & 7];
         S->ph += ic; if (S->ph >= 1.0f) S->ph -= 1.0f;
         S->ph2 += i2; if (S->ph2 >= 1.0f) S->ph2 -= 1.0f;
         float a = S->ph + po; a -= fm_floorf(a);
@@ -1593,7 +1603,7 @@ static inline __attribute__((always_inline)) float osc_tick(const int ty, Src *r
     case T_808: {                                /* an 808's bass: a sine dropping into its note from above at each note, then
                                                   * driven: SHAPE clean .. saturated */
         S->sw *= 0.9992f;                        /* (the drop: ~30 ms) */
-        float ic = inc * (1.0f + 2.5f * S->sw * S->sw) * clampf(1.0f + fmv, 0.05f, 4.0f);
+        float ic = fm_minf(inc * (1.0f + 2.5f * S->sw * S->sw) * clampf(1.0f + fmv, fm_lb, fm_hb), fm_cap);
         S->ph += ic; S->ph -= fm_floorf(S->ph);
         float y = sine_c(S->ph + po), g = 1.0f + shp * 7.0f;
         x = fm_tanhf(y * g) / fm_tanhf(g);
@@ -1606,7 +1616,7 @@ static inline __attribute__((always_inline)) float osc_tick(const int ty, Src *r
         if (S->exc > 0.0f) { S->hold = S->exc; S->exc = 0.0f; }
         S->fb += (S->hold - S->fb) * (S->hold > S->fb ? 0.006f : 0.0015f);   /* (the vactrol: ~4 ms open, a pluck, never a click) */
         S->hold *= 0.9996f;
-        float ic = inc * clampf(1.0f + fmv, 0.05f, 4.0f);
+        float ic = fm_minf(inc * clampf(1.0f + fmv, fm_lb, fm_hb), fm_cap);
         S->ph += ic; S->ph -= fm_floorf(S->ph); S->ph2 += ic * BR[sp->var & 3]; S->ph2 -= fm_floorf(S->ph2);
         float m = sine_c(S->ph2) * (0.1f + 0.9f * shp) * (0.4f + 0.6f * S->fb);
         float y = sine_c(S->ph + po + m * 0.6f);
@@ -1670,7 +1680,7 @@ static inline __attribute__((always_inline)) float osc_tick(const int ty, Src *r
                                                   * turning) round a folded surface, read as the wave: in tune, its colour
                                                   * always moving; SHAPE the folds */
         static const float TR[8] = { 1.0f, 2.0f, 3.0f, 1.0f, 2.0f, 4.0f, 1.0f, 3.0f };
-        S->ph += inc * clampf(1.0f + fmv, 0.05f, 4.0f); S->ph -= fm_floorf(S->ph);
+        S->ph += fm_minf(inc * clampf(1.0f + fmv, fm_lb, fm_hb), fm_cap); S->ph -= fm_floorf(S->ph);
         S->rot += (0.08f + 0.1f * (float)(sp->var & 1u)) * (1.0f / SR); if (S->rot >= 1.0f) S->rot -= 1.0f;
         float ph = S->ph + po, X = sine_c(ph), Y = sine_c(ph * TR[sp->var & 7] + S->rot);
         float z = sine_c(0.25f * X + (0.2f + 1.3f * shp) * X * Y);
@@ -1688,7 +1698,7 @@ static inline __attribute__((always_inline)) float osc_tick(const int ty, Src *r
         break;
     }
     case T_SUB: {
-        float ic = inc * clampf(1.0f + fmv, 0.05f, 4.0f);
+        float ic = fm_minf(inc * clampf(1.0f + fmv, fm_lb, fm_hb), fm_cap);
         S->ph += ic; if (S->ph >= 1.0f) S->ph -= 1.0f;
         float rp = S->ph + po; rp -= fm_floorf(rp);
         float q2 = rp - 0.5f; if (q2 < 0) q2 += 1.0f;
@@ -1697,7 +1707,7 @@ static inline __attribute__((always_inline)) float osc_tick(const int ty, Src *r
         break;
     }
     case T_BUBBLE:
-        S->ph += inc * clampf(1.0f + fmv, -2.0f, 4.0f); S->ph -= fm_floorf(S->ph);
+        S->ph += inc * clampf(1.0f + fmv, fm_lo, fm_hi); S->ph -= fm_floorf(S->ph);
         x = sine_c(S->ph + po);
         break;
     case T_VOICE: {                              /* a pulse through two formants, the vowel SHAPE's: a gurgle when it moves */
@@ -1716,7 +1726,7 @@ static inline __attribute__((always_inline)) float osc_tick(const int ty, Src *r
     case T_KEYS: {                               /* an electric piano's chord: four tones, each a sine pushed by itself (its
                                                   * bark, SHAPE's, brightest at the strike), struck and fading over seconds */
         static const float W[4] = { 1.0f, 0.85f, 0.75f, 0.65f };
-        float ic = inc * clampf(1.0f + fmv, -2.0f, 4.0f);
+        float ic = inc * clampf(1.0f + fmv, fm_lo, fm_hi);
         if (S->kstrike) { S->kenv += (S->kt - S->kenv) * 0.008f; if (fm_fabsf(S->kt - S->kenv) < 0.01f) S->kstrike = 0; }
         else S->kenv *= 0.99998f;                /* (~1.1 s to a third) */
         float idx = shp * shp * 0.55f * (0.25f + 0.75f * S->kenv), sum = 0.0f;
@@ -1728,7 +1738,7 @@ static inline __attribute__((always_inline)) float osc_tick(const int ty, Src *r
         break;
     }
     default: {                                   /* BITS: a square (a saw) at fewer samples and fewer bits */
-        float ic = inc * clampf(1.0f + fmv, 0.05f, 4.0f);
+        float ic = fm_minf(inc * clampf(1.0f + fmv, fm_lb, fm_hb), fm_cap);
         S->ph += ic; if (S->ph >= 1.0f) S->ph -= 1.0f;
         float rp = S->ph + po; rp -= fm_floorf(rp);
         float raw = sp->var & 1u ? 2.0f * rp - 1.0f : (rp < 0.5f ? 0.8f : -0.8f);
@@ -1779,6 +1789,7 @@ static inline float ent_after(Src *S, float x, float en)
 }
 
 #include "voice.h"
+#include "web.h"
 
 void engine_block_patch(Engine *e)
 {
@@ -1794,6 +1805,7 @@ void engine_block_patch(Engine *e)
         if (c->from >= NSRC) { e->cab_lvl[i] = c->on ? (float)c->amt * 0.01f : 0.0f; continue; }   /* (a sequencer's: above, at the
                                                   * control rate) */
         float want = c->on ? (float)c->amt * 0.01f * tg : 0.0f;
+        if (e->W.sig) want *= e->W.jcab[i];
         float Dh = clamp01(((float)p->drift * 0.01f - 0.5f) * 2.0f);
         if (c->on && (T > 0.0f || Dh > 0.0f)) {   /* TANGLE: each cable's depth wandering too, tangling and untangling by
                                                   * itself (more as TANGLE turns up, and DRIFT past halfway) */
@@ -1822,6 +1834,7 @@ void engine_block_patch(Engine *e)
         if (e->nv == 2 && p->q[0].to[0] != s && p->q[0].to[1] != s && (p->q[1].to[0] == s || p->q[1].to[1] == s)) g = 1;
         e->grp[s] = g;
     }
+    fm_lo = e->W.sig ? -24.0f : -2.0f; fm_hi = e->W.sig ? 24.0f : 4.0f; fm_lb = e->W.sig ? 0.02f : 0.05f; fm_hb = e->W.sig ? 12.0f : 4.0f; fm_cap = e->W.sig ? 0.9f : 1e9f;
     float beat = e->beat0, dbeat = e->rate * (float)BLK / (float)TPB, dts = (float)BLK / SR;
     const int al = p->algo < NUM_ALGOS ? p->algo : 0;
     /* (ALGORITHM's: each carrier's phase pushed by its modulators, a DX's, as PM cables whose depth is worked out each step) */
@@ -1843,6 +1856,7 @@ void engine_block_patch(Engine *e)
         const float own_k = fm_sqrtf(e->dec_k);  /* (its own fall twice the envelope's time: on its own note the two together
                                                   * barely shorter than the envelope alone) */
         e->tk_now = tk;
+        if (e->W.sig) web_step(e, tk, tnow - fm_floorf(tnow));
         control_mods(e, beat, dts);
         for (int s = 0; s < NSRC; s++) control_src(e, s);
         control_voice(e);
