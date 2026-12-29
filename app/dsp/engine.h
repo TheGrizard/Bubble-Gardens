@@ -195,7 +195,7 @@ struct Engine {
     float cmp_avg;                       /* (unused since v0.6: COMP's make-up is cm_*) */
     float cm_in, cm_out, cm_mk, cm_gr;   /* COMP's make-up: the stage's level in and out (mean squares, ~0.5 s), its gain;
                                           * the compressor's own gain, followed (the make-up's ceiling) */
-    float tl_m[4], tl_elo, tl_ehi, tl_db, tl_s[2];   /* the balance: the mix's 125-500 Hz and 1-4 kHz weighed, the mix tilted
+    float tl_m[4], tl_elo, tl_ehi, tl_db, tl_md, tl_s[2];   /* the balance: the mix's 125-500 Hz and 1-4 kHz weighed, the mix tilted
                                           * round 700 Hz toward a pink balance (see engine_block_mix) */
     Svf lc[4]; float lc_hz;              /* LOW CUT: the garden kept off the kick's floor (24 dB: two stages a side) */
     float top[2];                        /* the top's gentle slope */

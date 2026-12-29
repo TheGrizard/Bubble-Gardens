@@ -1298,6 +1298,10 @@ static void control_src(Engine *e, int s)
 
 /* the voice's: the envelope's rates (ATTACK, DECAY, MOOD stretching or tightening them), the filter's cutoffs
  * (LOW-PASS following the notes a little, MOOD and the LFOs moving it) and its resonance */
+#ifndef MOOD_FL
+#define MOOD_FL 4.0f
+#define MOOD_FR 4.0f
+#endif
 static void control_voice(Engine *e)
 {
     const Patch *p = e->p;
@@ -1328,6 +1332,7 @@ static void control_voice(Engine *e)
         e->lk = 3.6f * rz * fm_sqrtf(rz) * (0.75f + 0.25f * rz); e->lcomp = 1.0f + 0.5f * e->lk;   /* (gentler low and middle: a
                                                   * resonance that sings only when asked, never a whistle over the top) */
     }
+    const float mdo = (m - 0.5f) * (m < 0.5f ? MOOD_FL : MOOD_FR);   /* (MOOD on the low-pass, in octaves: v2.9, further than before (2.5)) */
     const float k = 1.0f / (float)BLK;
     float ho = clampf(2.0f * PI_F * hc / SR, 0.0005f, 0.85f);
     for (int v = 0; v < e->nv; v++) {            /* each voice's cutoff following its own oscillators' notes */
@@ -1336,7 +1341,7 @@ static void control_voice(Engine *e)
         for (int s = 0; s < NSRC; s++) if (e->lvl[s] && e->grp[s] == v) { key += e->S[s].note; nk++; }
         if (!nk) for (int s = 0; s < NSRC; s++) if (e->lvl[s]) { key += e->S[s].note; nk++; }
         key = nk ? key / (float)nk : 60.0f;
-        float fc = 60.0f * fm_exp2f(lp * 8.0f + (key - 60.0f) * kt * (1.0f / 12.0f) + (m - 0.5f) * 2.5f + e->l_lp + e->rnd_lp + e->pu_lp + (e->W.sig ? e->W.jlp[v] : 0.0f));
+        float fc = 60.0f * fm_exp2f(lp * 8.0f + (key - 60.0f) * kt * (1.0f / 12.0f) + mdo + e->l_lp + e->rnd_lp + e->pu_lp + (e->W.sig ? e->W.jlp[v] : 0.0f));
         float fo = clampf(2.0f * PI_F * fc / SR, 0.002f, 0.85f);
         V->lpf_d = (fo - V->lpf) * k; V->hpf_d = (ho - V->hpf) * k;
         /* SQUELCH: the filter envelope's depth, deeper for harder notes and, with KEY, for higher ones */

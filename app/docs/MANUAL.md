@@ -926,7 +926,9 @@ The same four as After Images and Expectation Reality:
 **MOOD.** At **12 o'clock** the patch is exactly as set. Turned either way the notes lengthen (up to about twelve
 times as long at either end: softer attacks, longer
 DECAY, and the filter envelope's too), so they blur together; to the left the sound gets darker (the low-pass
-lower), to the right brighter (the low-pass higher, SQUELCH deeper).
+lower, about two octaves at the end), to the right brighter (the low-pass higher, SQUELCH deeper). Since v2.9 the whole sound tilts
+with it too, and the automatic balance (section 19) goes where MOOD points: before that it quietly put back most of what
+you turned.
 
 **EVOLVE.** Turned up, each sequence rewrites itself at its loop's end, now and then (more often as you turn it up),
 a note at a time: moved a step or two, a note growing from a ghost or fading into one, a roll added or taken away,

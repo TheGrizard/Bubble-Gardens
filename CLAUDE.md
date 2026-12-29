@@ -384,3 +384,7 @@ effects) shared by all four oscillators: one voice.
   FX's pages now REVERB (AMOUNT, TYPE, DECAY, TONE), ECHO (AMOUNT, TYPE, TIME, FEEDBACK); page 28 (REVERB + ECHO, "confusing") gone, its
   number kept (PG_FREE); both VELOCITYs, still one setting for all four, on EDIT's SENDS beside each send. MOTION is never rolled
   (he asked: kept static, like the macros).
+  MOOD ("doesn't seem to do much now"): since v2.1 the automatic balance (fx.c, the tilt) aimed the same wherever MOOD was, and lifted
+  or calmed most of it away within ~3 s (FIZZ's 1.5-8 kHz moved 1 dB end to end; 3 to 10 in v1.8). Its aim follows MOOD now
+  (MOOD_TL/TR), the tilt itself leans with it at once (`tl_md`, ~60 ms), the low-pass moves two octaves either way (1.25). At 12
+  o'clock bit for bit as before. `render mood` in run_tests.sh fails if it's ever hardly heard again.  He heard it and said yes (29 December 2026).
