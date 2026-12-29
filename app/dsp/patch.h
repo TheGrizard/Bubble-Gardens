@@ -180,7 +180,8 @@ extern const int8_t PROG_DEG[NUM_PROGS][4];   /* each chord's root, in the scale
 #define NUM_ARR 5                        /* ARRANGE: OFF, 16, 32, 64 BARS; RANDOM (v2.9, the owner's) */
 #define ARR_RANDOM 4
 #define ARR_BARS(p) ((p)->arr >= ARR_RANDOM ? 2 : (p)->arr)   /* (where only a length will do: RANDOM as 32) */
-#define NUM_CR 4                         /* TAKE TURNS: OFF, 1/2 BAR, 1 BAR, 2 BARS */
+#define NUM_CR 5                         /* TAKE TURNS: OFF, 1/2 BAR, 1 BAR, 2 BARS; RANDOM (v2.9, the owner's) */
+#define CR_RANDOM 4
 extern const char *const ARR_NAME[NUM_ARR];
 extern const char *const CR_NAME[NUM_CR];
 #define NUM_TEMPERS 3
@@ -221,6 +222,7 @@ extern const float ETIME_VAL[NUM_ETIMES];  /* beats, or (below 0) seconds */
 /* the web's kinds: DIMENSIONS' six (in key), ENTITY's four (no scale) */
 enum { WEB_DIV, WEB_CROSS, WEB_KRELL, WEB_BURSTS, WEB_CHANCE, WEB_LOOP, WEB_SHORT, WEB_MELT, WEB_RIPPED, WEB_RIOT, NUM_WEBS };
 extern const char *const WEB_NAME[NUM_WEBS];
+#define SX_CR 64u                        /* (the same for TAKE TURNS: its 1 BAR is RANDOM) */
 #define SX_ARR 128u                      /* (s[3].sflags, as kept only: ARRANGE's 32 BARS is RANDOM: older versions know no such ARRANGE) */
 #define SX_HOLD 1u                       /* (VOICES EACH: its voice held open, a drone, the others still playing notes: FIZZ's bed) */
 #define SX_AIR 2u                        /* (the first oscillator's only, for the patch: the top left open to ~12 kHz, FIZZ's air) */

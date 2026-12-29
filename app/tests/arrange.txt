@@ -39,8 +39,20 @@ expect arr 4
 tap REC
 wait 6000
 expect arr 4
+# TAKE TURNS' RANDOM too
+expect page 31
+turn K3 9
+expect cr 4
+shot turns_random.png
+wait 20000
+expect played 1
+tap REC
+wait 6000
+expect cr 4
+expect arr 4
 tap SAVE
 wait 1500
 reboot
 wait 3000
 expect arr 4
+expect cr 4

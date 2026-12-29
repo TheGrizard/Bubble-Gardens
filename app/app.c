@@ -941,6 +941,7 @@ static void patch_queue(const Patch *np_in, const Locks *nl, int kind, int slot)
     {   const Patch *was = eng.pend_on ? &eng.pend : &set.cur;   /* (v2.5, the owner's: ARRANGE sticks through a REC, a personality, the
                                                   * history; a saved patch brings the one it was saved with. Before v2.1 REC dealt it: not kept from those) */
         if (kind != PEND_SLOT && (keep.ext[0] & EXT_CLIPS)) keep.arr = was->ext[0] & EXT_CLIPS ? was->arr : 0;
+        if (kind != PEND_SLOT && was->cr == CR_RANDOM) keep.cr = CR_RANDOM;   /* (v2.9: TAKE TURNS' RANDOM too, as ARRANGE's) */
         if (kind != PEND_SLOT) { keep.algo = was->algo; keep.brk = was->brk; } }   /* (v2.6, the owner's: ALGO and BREAKS stick too, as the knobs show) */
     static Locks nk; nk = *nl;                   /* (a CHAIN sticks as ARRANGE does; a saved patch brings its own) */
     if (kind != PEND_SLOT) { const Locks *was = eng.pend_on ? &eng.pend_lk : &lk; for (int i = 0; i < NCHAIN; i++) nk.chain[i] = was->chain[i]; nk.nchain = was->nchain; }
@@ -1505,6 +1506,7 @@ static void input(void)
         else if (btn >> B_ENV & 1u) { roll(ROLL_ENV); ui.rec_t = 0; }   /* (ENV held: the envelopes and filter only) */
         else if (btn >> B_LFO & 1u) { roll(ROLL_LFOS); ui.rec_t = 0; }   /* (LFO held: the LFOs only) */
         else if (btn >> B_EDIT & 1u) { roll(ROLL_TIMBRES); ui.rec_t = 0; }   /* (EDIT held: the oscillators' sounds moved) */
+        else if (btn >> B_SEQ & 1u) { roll(ROLL_SEQS); ui.rec_t = 0; }   /* (v2.9, the owner's: SEQ held: new sequencers, as REC held) */
         else { ui.rec_t = plat_ms(); ui.rec_used = 0; }
     }
     if (ui.rec_t && (btn >> B_REC & 1u) && !ui.rec_used && plat_ms() - ui.rec_t >= 900u) { roll(ROLL_SEQS); ui.rec_used = 1; }

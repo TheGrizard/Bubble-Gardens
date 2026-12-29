@@ -379,4 +379,5 @@ effects) shared by all four oscillators: one voice.
   Then (the owner's, the same evening): ARRANGE RANDOM (`ARR_RANDOM` 4, `rn_plan`: 2, 4, 8 or 16 bars trimmed to land on the transport's
   four-bar line, `rn_clip`'s odds, a FILL at a phrase's end four in ten); kept as 32 BARS + SX_ARR (s[3].sflags; `pers_pack`): an older
   patch_ok refuses arr over 3. CHAINS: a clip tapped again comes out (so no repeats), a lit key held changes the chain playing, all lit
-  and the one playing flashing (`klit`; tests: keylitN, keyflashN).
+  and the one playing flashing (`klit`; tests: keylitN, keyflashN). TAKE TURNS RANDOM (`turns_rnd`: nine four-bar conversations picked
+  by the time and the seed; kept as 1 BAR + SX_CR; sticks through REC, the other settings the roll's). SEQ held + REC = REC held.

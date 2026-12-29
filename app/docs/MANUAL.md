@@ -45,7 +45,7 @@ under the kick and answers the snare, and the drums play in the garden's key.
 | HOME tapped at home | the FM-1's health: CPU, drops, cores, saving |
 | HOME on any other page | back home |
 | REC | a new patch: everything new, at the next two-bar line |
-| REC held (about a second) | new sequencers on the same instrument |
+| SEQ held + REC (since v2.9), or REC held about a second | new sequencers on the same instrument |
 | SEL held + REC | a new instrument playing the same sequences |
 | HOME held + REC | the cables and LFOs rewired |
 | FX held + REC | new effects, everything else kept |
@@ -368,7 +368,7 @@ Under the page's name it says which clip is playing **NOW** and which comes **NE
 |---|---|---|
 | K1 | **CLIP**: picks the next clip, as pressing its white key does; it starts when the playing one ends | INTRO, MAIN, MAIN 2 ... OUTRO |
 | K2 | **ARRANGE**: plays through the clips by itself (CHAIN: one of your own is playing, section 15) | OFF, 16 BARS, 32 BARS, 64 BARS (4, 8 or 16 bars a clip), RANDOM |
-| K3 | **TAKE TURNS**: the two sequencers answering each other (call and response) | OFF, 1/2 BAR, 1 BAR, 2 BARS |
+| K3 | **TAKE TURNS**: the two sequencers answering each other (call and response) | OFF, 1/2 BAR, 1 BAR, 2 BARS, RANDOM |
 
 **ARRANGE** turns the patch into a track, playing through the sixteen clips: INTRO, MAIN, MAIN 2, BUILD, PEAK, BREAK, B,
 B 2, a FILL, PEAK, MAIN 3, GROOVE, SOLO, HALF, B 3, FILL 2, round again from MAIN, OUTRO; a fill lasts a quarter of a
@@ -388,7 +388,10 @@ with the knob at OFF; the page says LATCHED), and a white key alone, or K2, lets
 
 **TAKE TURNS** is call and response: the first sequencer plays for a half bar, bar or two bars, then rests while the
 second answers, and so on. REC deals it on some of SWAMP's and TEMPLE's rolls, now and then on FIZZ and BLOOM. While a clip leaves only one of them
-to hear (INTRO, GROOVE, SOLO, BREAK), it plays on alone (since v2.6).
+to hear (INTRO, GROOVE, SOLO, BREAK), it plays on alone (since v2.6). **RANDOM** (new in v2.9) makes each four bars a different
+conversation: quick half-bar answers, long turns, one talking over most of it, both together for a bar; never the same twice
+running. Set to RANDOM it stays through REC; the other settings are the roll's. On DIMENSIONS and ENTITY, the two higher
+sounds take turns with the low one.
 
 On a **patch saved before v2.1** there are no clips to play through: ARRANGE moves in its old sections instead, round and
 round, over 16, 32 or 64 bars counted from the first beat (Expectation Reality's bar):
@@ -1134,7 +1137,7 @@ stopped, at once. The popup shows its name, key and scale, and its **temperament
 | Press | What's new | What's kept |
 |---|---|---|
 | **REC** | everything: the oscillators, the envelope and filter, the cables, the LFOs, the sequencers, the effects, the swing, the key and scale (round the circle of fifths: below), the palette | the macros, MOTION, the tempo, ARRANGE, ALGO, BREAKS |
-| **REC held** (about a second) | the sequencers: their types, lengths, rates, densities, which oscillators they play, their voicings, ranges, roots and lanes; the swing | the instrument, the key and scale, the effects |
+| **SEQ held + REC** (since v2.9), or **REC held** (about a second) | the sequencers: their types, lengths, rates, densities, which oscillators they play, their voicings, ranges, roots and lanes; the swing | the instrument, the key and scale, the effects |
 | **SEL held + REC** | the instrument: the oscillators' types, shapes, ratios, octaves, drives, levels and pans, the envelope and filter, the cables and LFOs | the sequencers, the key and scale, the effects |
 | **HOME held + REC** | the cables (how many, from where to where, how deep) and where the LFOs go and how deep | everything else, the LFOs' shapes and rates too |
 | **FX held + REC** | the effects: the CHORUS and its kind, LO-FI and its kind, COMP and its mode, PANNING (dealt as the personality's rolls would) | everything else: the sounds, the sequences, the swing, WIDTH and LOW CUT |

@@ -44,7 +44,7 @@ const int8_t PROG_DEG[NUM_PROGS][4] = {
     { 0, 0, 0, 0 }, { 0, -2, 2, -1 }, { 0, 3, -2, -3 }, { 0, -1, -2, -1 }, { 0, 0, -2, -1 }, { 0, 2, -1, 3 },
     { 0, -2, 0, -2 }, { 0, 3, 0, 3 }, { 0, -1, 0, -1 } };
 const char *const ARR_NAME[NUM_ARR] = { "OFF", "16 BARS", "32 BARS", "64 BARS", "RANDOM" };
-const char *const CR_NAME[NUM_CR] = { "OFF", "1/2 BAR", "1 BAR", "2 BARS" };
+const char *const CR_NAME[NUM_CR] = { "OFF", "1/2 BAR", "1 BAR", "2 BARS", "RANDOM" };
 
 int prog_off(const Patch *p, uint32_t tick)
 {
@@ -1548,12 +1548,14 @@ const char *const WEB_NAME[NUM_WEBS] = { "DIVIDERS", "CROSSTALK", "KRELL", "BURS
 void pers_pack(Patch *p)
 {
     if (p->arr == ARR_RANDOM) { p->arr = 2; p->s[3].sflags |= SX_ARR; } else p->s[3].sflags &= (uint8_t)~SX_ARR;
+    if (p->cr == CR_RANDOM) { p->cr = 2; p->s[3].sflags |= SX_CR; } else p->s[3].sflags &= (uint8_t)~SX_CR;
     if (PERS_WEB(p)) { p->pers = p->pers == PERS_DIM ? PERS_BLOOM : PERS_FIZZ; p->ext[0] |= EXT_PERS; } else p->ext[0] &= (uint8_t)~EXT_PERS;
 }
 void pers_unpack(Patch *p)
 {
     if ((p->s[3].sflags & SX_ARR) && p->arr == 2) p->arr = ARR_RANDOM;
-    p->s[3].sflags &= (uint8_t)~SX_ARR;
+    if ((p->s[3].sflags & SX_CR) && p->cr == 2) p->cr = CR_RANDOM;
+    p->s[3].sflags &= (uint8_t)~(SX_ARR | SX_CR);
     if ((p->ext[0] & EXT_PERS) && p->pers <= PERS_BLOOM) p->pers = p->pers == PERS_BLOOM ? PERS_DIM : PERS_ENTITY;
     p->ext[0] &= (uint8_t)~EXT_PERS;
 }
