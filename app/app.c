@@ -57,6 +57,9 @@ static settings_t set;
 static Patch *cur_ = &set.cur;
 #define CUR (*cur_)
 static Locks lk;                         /* the clips' locks, the patch playing's */
+#ifdef PLAT_HOST
+static uint32_t klit_now, klit_flash;    /* (the keys lit, the white ones flashing: for the tests) */
+#endif
 static uint8_t ch_k[NCHAIN]; static int ch_n; static uint32_t wk_t;   /* (a CHAIN being picked) */
 static int wk_clip = -1, wk_key, wk_used;    /* the white key held: its clip; used for a lock (so letting go doesn't pick it) */
 #define PENDING (eng.pend_on && wk_clip < 0)   /* (a knob turned in the waiting patch too, but never a lock) */
@@ -1362,6 +1365,9 @@ static void keys_input(uint32_t keys, int home, int sel)
             if (ch_n > 1) {                      /* (others tapped as it was held: the CHAIN begins) */
                 char t[24]; chain_text(t); engine_chain(&eng, ch_k, ch_n); changed(); key_events++; ch_n = 0;
                 pop("CHAIN, LOOPING", t, C_TXT); ui.pop_until = plat_ms() + 1200u;
+            } else if (ch_n) {                   /* (every other taken out again: no chain) */
+                ch_n = 0; if (lk.nchain) { engine_chain(&eng, 0, 0); changed(); }
+                pop("NO CHAIN", "", C_TXT); ui.pop_until = plat_ms() + 900u;
             } else if (!wk_used) {
                 int was = eng.arr_latch, ch = lk.nchain; if (ch) { engine_chain(&eng, 0, 0); changed(); }
                 engine_clip_arrange(&eng, c, 0); key_events++;
@@ -1386,8 +1392,13 @@ static void keys_input(uint32_t keys, int home, int sel)
             int lat = ui.oct_held[1]; if (lat) ui.oct_used[1] = 1;
             char t[16]; clip_label(t, i);
             if (wk_clip >= 0 && !lat && plat_ms() - wk_t >= 200u) {   /* (CHAIN, the owner's: another held a moment already: this one after it) */
-                if (!ch_n) ch_k[ch_n++] = (uint8_t)wk_clip;
-                if (ch_n < NCHAIN) ch_k[ch_n++] = (uint8_t)i;
+                if (!ch_n) {                     /* (v2.9: held one of the chain's own, lit: that chain changed; else a new one from it) */
+                    int in = 0; if (engine_chained(&eng)) for (int j = 0; j < lk.nchain; j++) in |= (lk.chain[j] & 15) == wk_clip;
+                    if (in) for (int j = 0; j < lk.nchain; j++) ch_k[ch_n++] = lk.chain[j] & 15; else ch_k[ch_n++] = (uint8_t)wk_clip;
+                }
+                int out = 0; for (int j = 0; j < ch_n; ) if (ch_k[j] == i) { out = 1; ch_n--; for (int m = j; m < ch_n; m++) ch_k[m] = ch_k[m + 1]; } else j++;   /* (the
+                                                  * owner's: tapped again, taken out) */
+                if (!out && ch_n < NCHAIN) ch_k[ch_n++] = (uint8_t)i;
                 wk_used = 1; char c[24]; chain_text(c); pop("CHAIN", c, C_TXT); text_cat(ui.pop_3, "LET GO: THEY LOOP"); ui.pop_until = plat_ms() + 2500u;
                 continue;
             }
@@ -1545,11 +1556,20 @@ static void input(void)
             if (btn >> B_SEL & 1u) { for (int s = 0; s < NSRC; s++) klit = eng.mute[s] ? klit & ~(1u << WKM[s]) : klit | 1u << WKM[s]; }   /* (SEL held: the mutes) */
             else if (!home && WKM[eng.clip & 15] < NKEYS) {   /* (the clip playing lit; the one picked blinking) */
                 klit |= 1u << WKM[eng.clip & 15];
-                if (engine_chained(&eng) && eng.clip_next < 0 && (plat_ms() / 500u & 1u)) { int nx = engine_clip_after(&eng); if (WKM[nx & 15] < NKEYS) klit |= 1u << WKM[nx & 15]; }   /* (a CHAIN's next, slower) */
-                for (int i = 0; i < ch_n && wk_clip >= 0; i++) if (WKM[ch_k[i]] < NKEYS) klit |= 1u << WKM[ch_k[i]];
+                const int pick = wk_clip >= 0 && ch_n; if (pick || engine_chained(&eng)) {   /* (v2.9, the owner's: a CHAIN's all lit, the one playing flashing) */
+                    const uint8_t *cl = pick ? ch_k : lk.chain; const int cn = pick ? ch_n : lk.nchain;
+                    for (int i = 0; i < cn && i < NCHAIN; i++) if (WKM[cl[i] & 15] < NKEYS) klit |= 1u << WKM[cl[i] & 15];
+                    if (plat_ms() / 250u & 1u) klit &= ~(1u << WKM[eng.clip & 15]);
+                }
                 if (eng.clip_next >= 0 && (plat_ms() / 250u & 1u) && WKM[eng.clip_next & 15] < NKEYS) klit |= 1u << WKM[eng.clip_next & 15];
             }
         }
+#ifdef PLAT_HOST
+        klit_now = klit;
+        {   static const uint8_t WKM[16] = PLAT_WHITE_KEYS; static uint32_t was, at[16];   /* (the tests': which are flashing) */
+            for (int i = 0; i < 16; i++) { const uint32_t b = 1u << WKM[i]; if ((klit ^ was) & b & ~keys) { if (plat_ms() - at[i] < 300u) klit_flash |= 1u << i; at[i] = plat_ms(); } else if (plat_ms() - at[i] > 600u) klit_flash &= ~(1u << i); }
+            was = klit; }
+#endif
         plat_lights(lit, klit, used | LED_PLAY_GREEN, 0x7FFFFFFu, 1);
     }
 }
@@ -2355,6 +2375,7 @@ static void draw_panel_rows(int y0)
         const char *h = pg == PG_BT ? bt_hint() : HINT[pg]; char ch[40];
         if (pg == PG_CLIPS) {                    /* (what's playing, and what comes after it) */
             const int nx = engine_clip_after(&eng); ch[0] = 0; text_cat(ch, "NOW "); text_cat(ch, CLIP_NAME[eng.clip & 15]); text_cat(ch, "   NEXT "); text_cat(ch, CLIP_NAME[nx & 15]); h = ch;
+            const int in = engine_clip_left(&eng); if (in) { char n[4]; int_text(in, n); text_cat(ch, " IN "); text_cat(ch, n); }   /* (RANDOM: in how many bars) */
         }
         if (wk >= 0) h = locks_count(&lk, wk) ? "TURN A KNOB: LOCKED. SEL: LET GO" : "TURN A KNOB: LOCKED TO THIS CLIP";
         cv_text(6, y0 + 26, &FONT_XS, h, wk >= 0 ? C_LOCK : dim(C_SUB, 0.8f));
@@ -2584,6 +2605,9 @@ int app_expect(const char *what, int *got)
     }
     if (!strncmp(what, "live.", 5)) {            /* (v2.8: a setting as it plays, the clip's locks over it: live.lp) */
         static Patch kept; kept = set.cur; set.cur = eng.live; const int r = app_expect(what + 5, got); set.cur = kept; return r; }
+    if (!strncmp(what, "keylit", 6)) { static const uint8_t WKM[16] = PLAT_WHITE_KEYS; *got = klit_now >> WKM[(atoi(what + 6) - 1) & 15] & 1; return 1; }   /* (white key N, from 1) */
+    if (!strncmp(what, "keyflash", 8)) { *got = (klit_flash >> ((atoi(what + 8) - 1) & 15) & 1); return 1; }   /* (white key N going on and off this last second) */
+    if (!strcmp(what, "clipleft")) { *got = engine_clip_left(&eng); return 1; }
     if (!strcmp(what, "chain")) *got = lk.nchain;
     else if (!strcmp(what, "locks")) *got = locks_count(&lk, -1);
     else if (!strncmp(what, "locksof", 7)) *got = locks_count(&lk, atoi(what + 7) - 1);
@@ -2666,7 +2690,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "keysdown")) *got = eng.keys_down;
     else if (!strcmp(what, "clip")) *got = eng.clip + 1;
     else if (!strcmp(what, "arrlatch")) *got = eng.arr_latch;
-    else if (!strcmp(what, "clipmoved")) *got = eng.clip_ord > 3;
+    else if (!strcmp(what, "clipmoved")) *got = eng.clip_ord > 3 || (set.cur.arr == ARR_RANDOM && eng.clip_t0 >= (uint32_t)(32 * TPB));   /* (RANDOM: eight bars in or more) */
     else if (!strncmp(what, "clipvar", 7)) *got = (set.cur.ext[1 + (atoi(what + 7) & 15) / 2] >> ((atoi(what + 7) & 1) * 4)) & 15;
     else if (!strcmp(what, "arr")) *got = set.cur.arr;
     else if (!strcmp(what, "clipafter")) *got = engine_clip_after(&eng) + 1;

@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: MPL-2.0
+# ARRANGE RANDOM (v2.9, the owner's): any clip, for a number of bars of its own; at the knob's end; kept as 32 BARS and a mark, so an
+# older version can read it
+wait 3000
+tap SEQ
+wait 200
+expect page 31
+turn K2 9
+wait 200
+expect arr 4
+shot arr_random.png
+expect clipmoved 0
+wait 58000
+expect clipmoved 1
+expect chain 0
+expect played 1
+# one picked by hand: at the next four-bar line at the latest (four bars at 100 BPM: 9.6 s)
+key w1 down 100
+wait 80
+key w1 up
+wait 100
+expect arr 4
+expect clipnext 2
+wait 9800
+expect clipnext 0
+# a chain has its own way; let go, RANDOM again
+key w1 down 100
+wait 300
+key w5 down 100
+wait 60
+key w5 up
+wait 60
+key w1 up
+wait 100
+expect chain 2
+expect clipleft 0
+expect arr 4
+# it sticks through REC, and is kept
+tap REC
+wait 6000
+expect arr 4
+tap SAVE
+wait 1500
+reboot
+wait 3000
+expect arr 4

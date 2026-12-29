@@ -63,7 +63,7 @@ under the kick and answers the snare, and the drums play in the garden's key.
 | OCT+ held + a white key | ARRANGE latched on from that clip (a white key alone: let go) |
 | a white key held + a knob | that setting **locked** to that clip, its own while it plays (since v2.8) |
 | a white key held + SEL | that clip's locks let go |
-| a white key held + others tapped | a **chain**: they play in that order, looping (since v2.8) |
+| a white key held + others tapped | a **chain**: they play in that order, looping; tapped again, taken out (since v2.8) |
 | a white key held + REC | that clip alone re-rolled |
 | HOME held + white keys | play the voice in the scale |
 | black keys | performance effects, held (HOME held: randomisers) |
@@ -367,12 +367,18 @@ Under the page's name it says which clip is playing **NOW** and which comes **NE
 | Knob | Setting | Range |
 |---|---|---|
 | K1 | **CLIP**: picks the next clip, as pressing its white key does; it starts when the playing one ends | INTRO, MAIN, MAIN 2 ... OUTRO |
-| K2 | **ARRANGE**: plays through the clips by itself (CHAIN: one of your own is playing, section 15) | OFF, 16 BARS, 32 BARS, 64 BARS (4, 8 or 16 bars a clip) |
+| K2 | **ARRANGE**: plays through the clips by itself (CHAIN: one of your own is playing, section 15) | OFF, 16 BARS, 32 BARS, 64 BARS (4, 8 or 16 bars a clip), RANDOM |
 | K3 | **TAKE TURNS**: the two sequencers answering each other (call and response) | OFF, 1/2 BAR, 1 BAR, 2 BARS |
 
 **ARRANGE** turns the patch into a track, playing through the sixteen clips: INTRO, MAIN, MAIN 2, BUILD, PEAK, BREAK, B,
 B 2, a FILL, PEAK, MAIN 3, GROOVE, SOLO, HALF, B 3, FILL 2, round again from MAIN, OUTRO; a fill lasts a quarter of a
 clip. Pick a clip (K1 or its white key) and ARRANGE carries on from there.
+
+**RANDOM** (new in v2.9, at the end of the knob) jumps to any clip, for a length of its own each time: 2, 4, 8 or 16 bars. It keeps to
+the music: it always comes back round to the four-bar line, never plays the same clip twice running, never two of the bare ones in a
+row (INTRO, BREAK, SOLO, GROOVE, OUTRO), mostly takes a BUILD to the PEAK, and now and then gives the last bar or two of a
+phrase to a FILL. The page says what's next and in how many bars. Pick a clip yourself and it comes in at the next four-bar line, then
+RANDOM carries on.
 
 **It stays as you set it** (since v2.5): through REC, a new personality and the history. It starts OFF; a saved patch
 brings back the ARRANGE it was saved with.
@@ -1202,9 +1208,11 @@ re-rolling only a part (the sequencers, cables, effects, envelopes or LFOs) keep
 
 ### Chains (new in v2.8)
 
-**Hold one white key, tap others, let go**: those clips play in that order, round and round, each its usual length. Tap one
-twice for twice as long; up to sixteen. Begun on the clip that's playing, the chain carries straight on from it. The keys of
-the chain light as you pick them, and the next one blinks slowly as it plays.
+**Hold one white key, tap others, let go**: those clips play in that order, round and round, each its usual length; up to sixteen.
+**Tap one again to take it out** (since v2.9). If the clip that's playing is one of them, the chain carries straight on from it.
+
+While a chain plays, **all its keys are lit and the one playing flashes** (since v2.9). To change it, hold any one of the lit keys
+and tap others: a lit one comes out, an unlit one goes on the end.
 
 A white key tapped alone lets the chain go and picks that clip; so does turning ARRANGE (which reads CHAIN meanwhile), or
 OCT+ held + a white key. It stays through REC, as ARRANGE does, and is kept with the patch by SAVE. Each clip keeps its

@@ -236,7 +236,9 @@ struct Engine {
     /* CLIPS (v2.1, the owner's): sixteen parts of one track on the white keys, each the patterns anew (the same settings, a
      * seed of its own, busier or sparser, now and then a fourth up, twice or half as fast) and which oscillators play;
      * a clip picked starts when the playing one ends; ARRANGE (a v2.1 patch's) plays through them by itself */
-    int clip, clip_next, clip_ord; uint32_t clip_t0, clip_seed; uint8_t cmute[NSRC];
+    int clip, clip_next, clip_ord; uint32_t clip_t0, clip_seed, rn_r; uint8_t rn_on, rn_cut, rn_len, rn_fill; int8_t rn_next, rn_prev;   /* (rn_: ARRANGE
+                                                  * RANDOM's: how many bars this one lasts, the one after it, a fill's own bars) */
+    uint8_t cmute[NSRC];
     volatile int chain_at;               /* CHAIN: which of its clips is playing (-1: about to begin) */
     int8_t clip_root, clip_rate, rate_was; float clip_act; uint8_t clip_algo, clip_alone, lvl[NSRC]; int pu_was, first;   /* (lvl: each LEVEL as it plays) */
     uint8_t arr_latch, clip_var;                   /* (v2.1, the owner's: ARRANGE latched on from the keys, OCT+ held + a white key) */
@@ -274,6 +276,7 @@ void engine_clip(Engine *e, int k);             /* a white key: clip k (0..15) n
 void engine_clip_arrange(Engine *e, int k, int on);   /* OCT+ held + a white key: ARRANGE latched on from clip k; a key alone: off */
 extern const char *const CLIP_NAME[16];
 int engine_clip_after(const Engine *e);
+int engine_clip_left(const Engine *e);       /* (ARRANGE RANDOM: the bars this one has left, this bar too; 0 otherwise) */
 int engine_audible(const Engine *e);
 void engine_chain(Engine *e, const uint8_t *k, int n);   /* clips to play in order, looping (n under 2: let go) */
 int engine_chained(const Engine *e);

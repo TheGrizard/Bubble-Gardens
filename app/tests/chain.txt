@@ -53,24 +53,77 @@ expect chain 0
 expect clipnext 3
 wait 10500
 expect clip 3
-# begun on the clip playing: on from it, one twice
+# begun on the clip playing: on from it; one tapped again is taken out (v2.9, the owner's)
 key w2 down 100
 wait 300
 key w5 down 100
 wait 60
 key w5 up
 wait 60
+key w8 down 100
+wait 60
+key w8 up
+wait 60
+key w5 down 100
+wait 60
+key w5 up
+wait 60
+key w5 down 100
+wait 60
+key w5 up
+wait 60
+key w8 down 100
+wait 60
+key w8 up
+wait 60
+key w2 up
+wait 100
+expect chain 2
+expect clipafter 6
+# all of it lit, the one playing flashing
+wait 900
+expect keylit6 1
+expect keylit9 0
+expect keyflash3 1
+expect keyflash6 0
+expect keylit6 1
+wait 10500
+expect clip 6
+expect clipafter 3
+expect keylit3 1
+expect keyflash6 1
+expect keyflash3 0
+# a clip of the chain held: that chain changed, on from the one playing
+key w2 down 100
+wait 300
+key w9 down 100
+wait 60
+key w9 up
+wait 60
+key w2 up
+wait 100
+expect chain 3
+expect clip 6
+expect clipafter 10
+key w2 down 100
+wait 300
+key w9 down 100
+wait 60
+key w9 up
+wait 60
+key w2 up
+wait 100
+expect chain 2
+# every other one taken out: no chain
+key w2 down 100
+wait 300
 key w5 down 100
 wait 60
 key w5 up
 wait 60
 key w2 up
 wait 100
-expect chain 3
-expect clipafter 6
-wait 10500
-expect clip 6
-expect clipafter 6
+expect chain 0
 # two keys overlapped in a hurry: the second picked, no chain
 key w3 down 100
 wait 60

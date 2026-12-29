@@ -43,7 +43,7 @@ const char *const PROG_NAME[NUM_PROGS] = { "OFF", "I VI III VII", "I IV VI V", "
 const int8_t PROG_DEG[NUM_PROGS][4] = {
     { 0, 0, 0, 0 }, { 0, -2, 2, -1 }, { 0, 3, -2, -3 }, { 0, -1, -2, -1 }, { 0, 0, -2, -1 }, { 0, 2, -1, 3 },
     { 0, -2, 0, -2 }, { 0, 3, 0, 3 }, { 0, -1, 0, -1 } };
-const char *const ARR_NAME[NUM_ARR] = { "OFF", "16 BARS", "32 BARS", "64 BARS" };
+const char *const ARR_NAME[NUM_ARR] = { "OFF", "16 BARS", "32 BARS", "64 BARS", "RANDOM" };
 const char *const CR_NAME[NUM_CR] = { "OFF", "1/2 BAR", "1 BAR", "2 BARS" };
 
 int prog_off(const Patch *p, uint32_t tick)
@@ -1545,8 +1545,18 @@ static void cab(Patch *p, int i, int from, int to, int amt);
  * instrument and its cables, 2 the web, 4 the LFOs, 8 the effects */
 int patch_web_force = -1;
 const char *const WEB_NAME[NUM_WEBS] = { "DIVIDERS", "CROSSTALK", "KRELL", "BURSTS", "CHANCE", "LOOP", "SHORT CIRCUIT", "MELTDOWN", "RIPPED CABLES", "RIOT" };
-void pers_pack(Patch *p) { if (PERS_WEB(p)) { p->pers = p->pers == PERS_DIM ? PERS_BLOOM : PERS_FIZZ; p->ext[0] |= EXT_PERS; } else p->ext[0] &= (uint8_t)~EXT_PERS; }
-void pers_unpack(Patch *p) { if ((p->ext[0] & EXT_PERS) && p->pers <= PERS_BLOOM) p->pers = p->pers == PERS_BLOOM ? PERS_DIM : PERS_ENTITY; p->ext[0] &= (uint8_t)~EXT_PERS; }
+void pers_pack(Patch *p)
+{
+    if (p->arr == ARR_RANDOM) { p->arr = 2; p->s[3].sflags |= SX_ARR; } else p->s[3].sflags &= (uint8_t)~SX_ARR;
+    if (PERS_WEB(p)) { p->pers = p->pers == PERS_DIM ? PERS_BLOOM : PERS_FIZZ; p->ext[0] |= EXT_PERS; } else p->ext[0] &= (uint8_t)~EXT_PERS;
+}
+void pers_unpack(Patch *p)
+{
+    if ((p->s[3].sflags & SX_ARR) && p->arr == 2) p->arr = ARR_RANDOM;
+    p->s[3].sflags &= (uint8_t)~SX_ARR;
+    if ((p->ext[0] & EXT_PERS) && p->pers <= PERS_BLOOM) p->pers = p->pers == PERS_BLOOM ? PERS_DIM : PERS_ENTITY;
+    p->ext[0] &= (uint8_t)~EXT_PERS;
+}
 
 static void web_osc(Patch *p, Rng *z, int s, const uint8_t *t, int n, int sl, int sh, int oct, int lv)
 {

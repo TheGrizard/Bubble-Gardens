@@ -376,3 +376,7 @@ effects) shared by all four oscillators: one voice.
   Checked against the mock-ups by numbers (notes a second, brightness, silences: /tmp feat.py), 200 rolls. render WEB=0..9.
   The owner said yes to them on 29 December 2026. Memory now all but full (device build): the pool 335,432 of the 335,872 it may use, RAM
   95,368 of 98,304, RAM code 29,756 of 32,768: anything new that needs memory has to free some first.
+  Then (the owner's, the same evening): ARRANGE RANDOM (`ARR_RANDOM` 4, `rn_plan`: 2, 4, 8 or 16 bars trimmed to land on the transport's
+  four-bar line, `rn_clip`'s odds, a FILL at a phrase's end four in ten); kept as 32 BARS + SX_ARR (s[3].sflags; `pers_pack`): an older
+  patch_ok refuses arr over 3. CHAINS: a clip tapped again comes out (so no repeats), a lit key held changes the chain playing, all lit
+  and the one playing flashing (`klit`; tests: keylitN, keyflashN).

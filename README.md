@@ -56,7 +56,7 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   snare, sends the key's root for its FOLLOW, shares its tempos and personalities (FIZZ, BLOOM, TEMPLE, SWAMP with
   BRAINDANCE, FLOORS, CLOUDS, IMPLODE), and locks to its clock over USB, TRS or Bluetooth.
 - **Played and steered by hand.** The white keys are sixteen clips, the parts of one track (intro, main, build, peak,
-  B part, break, fills, outro; ARRANGE, on SEQ's CLIPS page, plays through them by itself; hold one and turn a knob to lock a setting to that
+  B part, break, fills, outro; ARRANGE, on SEQ's CLIPS page, plays through them by itself, in order or at RANDOM; hold one and turn a knob to lock a setting to that
   clip, or hold one and tap others to chain them), HOME held they play the voice in the scale; the
   black keys are performance effects
   while held (half and double time, reverse, freeze, stutter, ratchet, scatter, slide, octaves, a low-pass), with HOME

@@ -295,7 +295,7 @@ static uint32_t step_tps(const Engine *e, int q)
  * climbing into the next cycle). The bass: the sequencer on a BASSLINE, else the one on the lower oscillators */
 static int arr_part(const Patch *p, uint32_t t, float *frac)
 {
-    uint32_t cyc = (uint32_t)(4 * TPB) * (16u << (p->arr - 1)), at = t % cyc;
+    uint32_t cyc = (uint32_t)(4 * TPB) * (16u << (ARR_BARS(p) - 1)), at = t % cyc;
     uint32_t part = at * 8u / cyc;
     if (frac) *frac = (float)(at - part * (cyc / 8u)) / (float)(cyc / 8u);
     return (int)part;
@@ -374,9 +374,12 @@ static void live_make(Engine *e, int jump)
     }
 }
 static int clip_arr_on(const Engine *e) { const Patch *p = e->p; return (p->ext[0] & EXT_CLIPS) && ((p->arr && p->arr < NUM_ARR) || e->arr_latch); }
-static uint32_t clip_len(const Patch *p, int k)   /* (ticks: ARRANGE's 16, 32, 64 bars: 4, 8, 16 a clip; OFF 4; a FILL a quarter) */
+static int clip_rnd(const Engine *e);
+static uint32_t clip_len(const Engine *e, int k)   /* (ticks: ARRANGE's 16, 32, 64 bars: 4, 8, 16 a clip; OFF 4; a FILL a quarter; RANDOM its own) */
 {
-    uint32_t bars = p->arr && p->arr < NUM_ARR ? 2u << p->arr : 4u;
+    const Patch *p = e->p;
+    if (clip_rnd(e)) return (uint32_t)(e->rn_len ? e->rn_len : 4) * (uint32_t)(4 * TPB);
+    uint32_t bars = p->arr && p->arr < ARR_RANDOM ? 2u << p->arr : 4u;
     if (CLIP[k].fill) bars = bars / 4u ? bars / 4u : 1u;
     return bars * (uint32_t)(4 * TPB);
 }
@@ -425,14 +428,56 @@ void engine_chain(Engine *e, const uint8_t *k, int n)
     if (n < 2) return;
     if (n > NCHAIN) n = NCHAIN;
     for (int i = 0; i < n; i++) e->locks->chain[i] = k[i] & 15;
-    e->chain_at = (k[0] & 15) == e->clip ? 0 : -1; e->clip_next = -1; e->arr_latch = 0;
+    int at = e->chain_at; if (at < 0 || at >= n || (k[at] & 15) != e->clip) { at = -1; for (int i = n; i--; ) if ((k[i] & 15) == e->clip) at = i; }   /* (the clip playing, if it's one of them: on from it) */
+    e->chain_at = at; e->clip_next = -1; e->arr_latch = 0;
     __asm__ volatile("" ::: "memory"); e->locks->nchain = (uint8_t)n;
 }
 int engine_clip_after(const Engine *e)       /* (the clip after this one: the one picked, else ARRANGE's next, else the same again) */
 {
     if (e->clip_next >= 0) return e->clip_next;
     if (engine_chained(e)) return e->locks->chain[chain_next(e)] & 15;
+    if (clip_rnd(e)) return e->rn_on ? e->rn_next : e->clip;
     return clip_arr_on(e) ? CLIP_ORD[e->clip_ord + 1 >= NORD ? 1 : e->clip_ord + 1] : e->clip;
+}
+int engine_clip_left(const Engine *e)
+{
+    if (!clip_rnd(e) || !e->rn_on) return 0;
+    const int l = (int)e->rn_len - (int)((e->tick - e->clip_t0) / (uint32_t)(4 * TPB)); return l > 0 ? l : 0;
+}
+/* ARRANGE RANDOM (v2.9, the owner's: "jump to random clips and also randomise the number of bars it plays so it's musical"): any
+ * clip, for 2, 4, 8 or 16 bars, always landing back on the transport's four-bar line; never the same one, nor the one before it;
+ * never two bare ones running; a BUILD mostly goes to the PEAK, a BREAK often; four times in ten the last bar or two of a
+ * phrase given to a FILL */
+static int clip_rnd(const Engine *e) { return e->p->arr == ARR_RANDOM && (e->p->ext[0] & EXT_CLIPS) && !engine_chained(e); }
+static int rn_dice(Engine *e, int n) { e->rn_r = e->rn_r * 1664525u + 1013904223u; return (int)((e->rn_r >> 16) % (uint32_t)n); }
+static int rn_clip(Engine *e, int cur)
+{
+    static const uint8_t W[NCLIP] = { 2, 10, 10, 10, 8, 10, 9, 9, 7, 0, 6, 6, 7, 8, 0, 2 };   /* (INTRO ... OUTRO, as CLIP_NAME) */
+    const unsigned bare = 1u << 0 | 1u << 8 | 1u << 11 | 1u << 12 | 1u << 15;
+    if (cur == 4 && rn_dice(e, 10) < 6) return 5;
+    if (cur == 8 && rn_dice(e, 10) < 4) return 5;
+    int w[NCLIP], sum = 0;
+    for (int k = 0; k < NCLIP; k++) { w[k] = k == cur || k == e->rn_prev || (bare >> cur & bare >> k & 1u) ? 0 : W[k]; sum += w[k]; }
+    int d = rn_dice(e, sum); for (int k = 0; k < NCLIP; k++) if ((d -= w[k]) < 0) return k;
+    return 1;
+}
+/* the clip just begun at clip_t0: how long it lasts, and what's after it */
+static void rn_plan(Engine *e)
+{
+    const int cur = e->clip, pos = (int)(e->clip_t0 / (uint32_t)(4 * TPB) & 3u); int l;
+    e->rn_r ^= e->clip_seed + e->ntrig; e->rn_on = 1; e->rn_cut = 0;
+    if (CLIP[cur].fill) { l = e->rn_fill ? e->rn_fill : 1; e->rn_fill = 0; e->rn_next = (int8_t)rn_clip(e, e->rn_prev >= 0 ? e->rn_prev : cur); }
+    else {
+        const int d = rn_dice(e, 100); l = d < 12 ? 2 : d < 54 ? 4 : d < 86 ? 8 : 16;
+        if (l == 16 && (cur == 0 || cur == 4 || cur == 8 || cur == 11 || cur == 12 || cur == 15)) l = 8;   /* (a bare one, or a BUILD, never so long) */
+        l = l > pos ? l - pos : 4 - pos;         /* (back on the four-bar line) */
+        const int f = l > 4 && rn_dice(e, 2) ? 2 : 1;
+        if (((pos + l) & 3) == 0 && l - f >= 2 && rn_dice(e, 10) < 4) { l -= f; e->rn_fill = (uint8_t)f; e->rn_next = rn_dice(e, 2) ? 9 : 14; }
+        else { e->rn_fill = 0; e->rn_next = (int8_t)rn_clip(e, cur); }
+        e->rn_prev = (int8_t)cur;
+    }
+    while (e->tick - e->clip_t0 >= (uint32_t)l * (uint32_t)(4 * TPB)) l += 4;   /* (turned on part way through one) */
+    e->rn_len = (uint8_t)l;
 }
 /* each block: a new patch starts its clips over; a clip's end: the one picked, else ARRANGE's next, else the same again */
 static void clip_step(Engine *e)
@@ -442,20 +487,28 @@ static void clip_step(Engine *e)
         e->clip_seed = p->seed; e->clip_next = -1; e->clip_ord = 0;
         e->clip_t0 = e->tick / (uint32_t)(4 * TPB) * (uint32_t)(4 * TPB);
         e->chain_at = 0;
-        clip_apply(e, engine_chained(e) ? e->locks->chain[0] & 15 : clip_arr_on(e) ? CLIP_ORD[0] : 1);
+        clip_apply(e, engine_chained(e) ? e->locks->chain[0] & 15 : clip_arr_on(e) && !clip_rnd(e) ? CLIP_ORD[0] : 1);
+        e->rn_prev = -1; e->rn_on = 0; e->rn_fill = 0;
         return;
+    }
+    if (!clip_rnd(e)) e->rn_on = 0;
+    else if (!e->rn_on) { e->rn_fill = 0; rn_plan(e); }
+    else if (e->clip_next >= 0 && !e->rn_cut) {   /* (one picked by hand: it needn't wait sixteen bars: at the next four-bar line) */
+        const uint32_t bar = e->tick / (uint32_t)(4 * TPB), l = (bar / 4u + 1u) * 4u - e->clip_t0 / (uint32_t)(4 * TPB); e->rn_cut = 1; if (l < e->rn_len) e->rn_len = (uint8_t)l;
     }
     if (p->algo != e->clip_algo) clip_apply(e, e->clip);   /* (ALGO turned: which ones play worked out again) */
     if (clip_var_of(p, e->clip) != e->clip_var) clip_apply(e, e->clip);   /* (the playing one re-rolled: its new patterns at once) */
-    if (e->tick - e->clip_t0 < clip_len(p, e->clip)) return;
-    e->clip_t0 += clip_len(p, e->clip);
+    if (e->tick - e->clip_t0 < clip_len(e, e->clip)) return;
+    e->clip_t0 += clip_len(e, e->clip);
     int k = e->clip;
     if (e->clip_next >= 0) {
-        k = e->clip_next; e->clip_next = -1;
+        k = e->clip_next; e->clip_next = -1; e->rn_fill = 0;
         for (int i = 0; i < NORD; i++) if (CLIP_ORD[i] == k) { e->clip_ord = i; break; }   /* (ARRANGE carries on from it) */
     } else if (engine_chained(e)) { e->chain_at = chain_next(e); k = e->locks->chain[e->chain_at] & 15; }
+    else if (clip_rnd(e)) k = e->rn_next;
     else if (clip_arr_on(e)) { e->clip_ord = e->clip_ord + 1 >= NORD ? 1 : e->clip_ord + 1; k = CLIP_ORD[e->clip_ord]; }
     clip_apply(e, k);
+    if (clip_rnd(e)) rn_plan(e);
 }
 
 static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
