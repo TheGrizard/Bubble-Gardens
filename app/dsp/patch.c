@@ -59,7 +59,7 @@ const char *const FROM_NAME[NFROM] = { "A", "B", "C", "D", "SEQ 1", "SEQ 2", "VE
 const uint8_t FXTO[NFXTO] = { DST_CHORUS, DST_LOFI, DST_LTYPE, DST_COMP, DST_SHIFT, DST_SHMIX, DST_WIDTH };
 const char *const REVERB_NAME[NUM_REVERBS] = { "ROOM", "SPRING", "AMBIENT", "REVERSE", "GRAINS" };
 const char *const ECHO_NAME[NUM_ECHOS] = { "CLEAN", "PING PONG", "TAPE" };
-const char *const ETIME_NAME[NUM_ETIMES] = { "15 MS", "40 MS", "90 MS", "1/32", "1/16T", "1/16", "1/8T", "1/16D", "1/8", "1/4T", "1/8D", "1/4", "5/16", "1/2T", "1/4D", "1/2" };
+const char *const ETIME_NAME[NUM_ETIMES] = { "15 MS", "40 MS", "90 MS", "1/32", "1/16T", "1/16", "1/8T", "3/32", "1/8", "1/4T", "3/16", "1/4", "5/16", "1/2T", "3/8", "1/2" };
 const float ETIME_VAL[NUM_ETIMES] = { -0.015f, -0.040f, -0.090f, 0.125f, 1.0f / 6.0f, 0.25f, 1.0f / 3.0f, 0.375f, 0.5f, 2.0f / 3.0f, 0.75f, 1.0f, 1.25f, 4.0f / 3.0f, 1.5f, 2.0f };
 /* (each one's byte, its lowest bit, its bits, and what 0 stands for) */
 static const struct { uint8_t at, sh, bits, def; } SPCF[NUM_SPC] = { { 0, 1, 3, 0 }, { 9, 0, 4, 6 }, { 9, 4, 4, 9 }, { 11, 0, 4, 0 }, { 0, 4, 2, 0 }, { 10, 0, 4, 10 }, { 10, 4, 4, 6 }, { 11, 4, 4, 0 } };
@@ -127,7 +127,7 @@ void dst_text(int dst, char *out)
     else if (dst == DST_RDEC) b = "REV DECAY";
     else if (dst == DST_RTONE) b = "REV TONE";
     else if (dst == DST_ETIME) b = "ECHO TIME";
-    else if (dst == DST_EREP) b = "REPEATS";
+    else if (dst == DST_EREP) b = "FEEDBACK";
     else if (dst >= DST_ENT && dst < DST_RVS) { a = SRC_NAME[dst - DST_ENT]; b = "ENTROPY"; }
     else if (dst == DST_VECX) b = "VECTOR X";
     else if (dst == DST_VECY) b = "VECTOR Y";

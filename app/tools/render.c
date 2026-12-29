@@ -120,7 +120,7 @@ static void describe(const Patch *p)
         fprintf(stderr, "  %s %-6s shape %3d ent %3d oct %+d %s lvl %d%s\n", SRC_NAME[s], TYPE_NAME[q->type], q->shape, q->ent, q->octave, RATIO_NAME[q->ratio], q->level, q->level ? "" : " (hidden)");
     }
     fprintf(stderr, "  voice: %s %s a%d d%d squelch %d  low-pass %d reso %d high-pass %d  out: CHORUS %d LO-FI %d TYPE %d COMP %d DYN %d\n", VCA_NAME[p->vca], p->vmode == VM_EACH ? "EACH" : p->vmode == VM_PAIRS ? "PAIRS" : "ONE", p->attack, p->decay, p->squelch, p->lp, p->reso, p->hp, p->drive, p->lofi, p->lofitype, p->comp, p->dyn);
-    fprintf(stderr, "  REVERB %s decay %d tone %d vel %d sends %d %d %d %d  ECHO %s %s repeats %d vel %d sends %d %d %d %d\n", REVERB_NAME[spc_get(p, SPC_RTYPE)], spc_get(p, SPC_RDEC), spc_get(p, SPC_RTONE), spc_get(p, SPC_RVEL),
+    fprintf(stderr, "  REVERB %s decay %d tone %d vel %d sends %d %d %d %d  ECHO %s %s feedback %d vel %d sends %d %d %d %d\n", REVERB_NAME[spc_get(p, SPC_RTYPE)], spc_get(p, SPC_RDEC), spc_get(p, SPC_RTONE), spc_get(p, SPC_RVEL),
             p->s[0].rsend, p->s[1].rsend, p->s[2].rsend, p->s[3].rsend, ECHO_NAME[spc_get(p, SPC_ETYPE)], ETIME_NAME[spc_get(p, SPC_ETIME)], spc_get(p, SPC_EREP), spc_get(p, SPC_EVEL), p->s[0].esend, p->s[1].esend, p->s[2].esend, p->s[3].esend);
     for (int i = 0; i < NCAB; i++) if (pcab_c(p, i)->on) { char d[16]; dst_text(pcab_c(p, i)->to, d); fprintf(stderr, "  cable %s -> %s %d\n", FROM_NAME[pcab_c(p, i)->from % NFROM], d, pcab_c(p, i)->amt); }
     for (int i = 0; i < NLFO; i++) { char d[16]; dst_text(p->l[i].to, d); fprintf(stderr, "  LFO %d %s %s -> %s %d\n", i + 1, LSHAPE_NAME[p->l[i].shape], LRATE_NAME[p->l[i].rate], d, p->l[i].depth); }

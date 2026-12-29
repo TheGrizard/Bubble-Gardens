@@ -381,3 +381,6 @@ effects) shared by all four oscillators: one voice.
   patch_ok refuses arr over 3. CHAINS: a clip tapped again comes out (so no repeats), a lit key held changes the chain playing, all lit
   and the one playing flashing (`klit`; tests: keylitN, keyflashN). TAKE TURNS RANDOM (`turns_rnd`: nine four-bar conversations picked
   by the time and the seed; kept as 1 BAR + SX_CR; sticks through REC, the other settings the roll's). SEQ held + REC = REC held.
+  FX's pages now REVERB (AMOUNT, TYPE, DECAY, TONE), ECHO (AMOUNT, TYPE, TIME, FEEDBACK); page 28 (REVERB + ECHO, "confusing") gone, its
+  number kept (PG_FREE); both VELOCITYs, still one setting for all four, on EDIT's SENDS beside each send. MOTION is never rolled
+  (he asked: kept static, like the macros).

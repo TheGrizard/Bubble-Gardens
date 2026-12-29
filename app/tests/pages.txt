@@ -4,7 +4,6 @@ tap FX
 tap FX
 tap FX
 tap FX
-tap FX
 wait 200
 expect page 13
 turn K1 -60
@@ -102,7 +101,6 @@ turn K4 -60
 expect root0 0
 turn K4 2
 expect root0 2
-tap FX
 tap FX
 tap FX
 tap FX

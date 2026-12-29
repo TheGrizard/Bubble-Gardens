@@ -440,22 +440,23 @@ static const char *const NOTE_NAME[12] = { "C", "C#", "D", "D#", "E", "F", "F#",
 /* ------------------------------------------------------------------ the pages */
 enum { PG_HOME, PG_OSC, PG_TUNE, PG_SEQ1, PG_PLAY1, PG_SEQ2, PG_PLAY2, PG_LANES, PG_ACCENT, PG_ENV, PG_FILTER, PG_FENV, PG_FX, PG_FX2, PG_FX3, PG_MATRIX,
        PG_LFOS, PG_MOTION, PG_MACROS, PG_PERS, PG_VISUALS, PG_SCALE, PG_CHORDS, PG_MIDI, PG_CHAN, PG_USB, PG_BT,
-       PG_RV, PG_RVS, PG_EC, PG_ECS, PG_CLIPS, PG_WEB, PG_WEB2, NPAGES };   /* (v2.2: the REVERB's and the ECHO's; v2.7: PG_RVS both their amounts, FX's
-                                                  * first, PG_ECS each oscillator's own sends, EDIT's last) */
+       PG_RV, PG_FREE, PG_EC, PG_ECS, PG_CLIPS, PG_WEB, PG_WEB2, NPAGES };   /* (v2.2: the REVERB's and the ECHO's, FX's first two; v2.7: PG_ECS each
+                                                  * oscillator's own sends, EDIT's last; PG_FREE no page, its number kept) */
 static const char *const PAGE_NAME[NPAGES] = { "HOME", "OSCILLATOR", "TUNING", "SEQUENCER 1", "SEQ 1 PLAYS", "SEQUENCER 2",
     "SEQ 2 PLAYS", "LANES", "ACCENTS", "ENVELOPE", "FILTER", "FILTER ENV", "EFFECTS", "EFFECTS 2", "EFFECTS 3", "MATRIX", "LFOS", "MOTION", "MACROS", "PERSONALITY", "VISUALS",
-    "SCALE", "CHORDS", "MIDI", "CHANNELS", "USB AUDIO", "BLUETOOTH", "REVERB", "REVERB + ECHO", "ECHO", "SENDS", "CLIPS", "THE WEB", "WEB 2" };   /* (v2.9: THE WEB in the sequencers' place, where a patch has one) */
+    "SCALE", "CHORDS", "MIDI", "CHANNELS", "USB AUDIO", "BLUETOOTH", "REVERB", "", "ECHO", "SENDS", "CLIPS", "THE WEB", "WEB 2" };   /* (v2.9: THE WEB in the sequencers' place, where a patch has one) */
 static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_ENV, B_ENV, B_ENV, B_FX, B_FX, B_FX, B_LFO,
     B_LFO, B_LFO, B_GLO, B_GLO, B_GLO, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_ARP, B_FX, B_FX, B_FX, B_EDIT, B_SEQ, B_SEQ, B_SEQ };
 /* the order a button's pages come in (v2.4, the owner's: FX's begin with the REVERB's and the ECHO's, how much first; v2.5: SEQ's with CLIPS):
  * the pages' own numbers stay as they were */
-static const uint8_t PAGE_ORD[NPAGES] = { PG_HOME, PG_RVS, PG_RV, PG_EC, PG_CLIPS, PG_WEB, PG_WEB2, PG_OSC, PG_OSC + 1, PG_ECS, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26 };
+static const uint8_t PAGE_ORD[NPAGES] = { PG_HOME, PG_FREE, PG_RV, PG_EC, PG_CLIPS, PG_WEB, PG_WEB2, PG_OSC, PG_OSC + 1, PG_ECS, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26 };
 _Static_assert(PG_OSC == 1 && PG_FX == 12 && PG_BT == 26, "PAGE_ORD goes by the pages' numbers");
 /* (v2.9: a patch with a web shows its pages in the sequencers' place; the tests look at them all) */
 static int pages_all;
 static int page_on(int pg)
 {
     const int web = (CUR.ext[0] & EXT_WEB) != 0;
+    if (pg == PG_FREE) return 0;
     return pages_all || (pg == PG_WEB || pg == PG_WEB2 ? web : pg == PG_ACCENT || (pg >= PG_SEQ1 && pg <= PG_PLAY2) ? !web : 1);
 }
 /* button b's pages: how many, and pg's place among them */
@@ -507,10 +508,11 @@ static const Knob PAGES[NPAGES][4] = {
     { { "OUTPUT", K_ROUTE, 2, SO(usb_full) }, { "", K_NONE, 2, 0 }, { "CONTROL", K_REC, 2, SO(usb_full) }, { "GAIN", K_ULVL, 2, SO(usb_lvl) } },
     { { "BT MIDI", K_BT, 2, SO(bt_on) }, { "DEVICE", K_BTDEV, 2, 0 }, { "", K_NONE, 2, 0 }, { "CONNECT", K_BTLINK, 2, 0 } },
     /* (K_SPC: off the setting, SPC_*, kept in the patch's spare bits; K_SEND: how much of all four, off 0 the REVERB, 1 the ECHO) */
-    { { "TYPE", K_SPC, 5, SPC_RTYPE }, { "DECAY", K_SPC, 5, SPC_RDEC }, { "TONE", K_SPC, 5, SPC_RTONE }, { "AMOUNT", K_SEND, 5, 0 } },
-    { { "REVERB", K_SEND, 5, 0 }, { "VELOCITY", K_SPC, 5, SPC_RVEL }, { "ECHO", K_SEND, 5, 1 }, { "VELOCITY", K_SPC, 5, SPC_EVEL } },   /* (v2.7, the owner's) */
-    { { "TYPE", K_SPC, 5, SPC_ETYPE }, { "TIME", K_SPC, 5, SPC_ETIME }, { "REPEATS", K_SPC, 5, SPC_EREP }, { "AMOUNT", K_SEND, 5, 1 } },
-    { { "REVERB", K_PCT, 1, SO_(rsend) }, { "ECHO", K_PCT, 1, SO_(esend) }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 } },
+    { { "AMOUNT", K_SEND, 5, 0 }, { "TYPE", K_SPC, 5, SPC_RTYPE }, { "DECAY", K_SPC, 5, SPC_RDEC }, { "TONE", K_SPC, 5, SPC_RTONE } },
+    { { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 } },   /* (28, free: v2.7's REVERB + ECHO, until v2.9, the owner's: "confusing";
+                                                  * each amount on its own page now, the VELOCITYs on SENDS) */
+    { { "AMOUNT", K_SEND, 5, 1 }, { "TYPE", K_SPC, 5, SPC_ETYPE }, { "TIME", K_SPC, 5, SPC_ETIME }, { "FEEDBACK", K_SPC, 5, SPC_EREP } },
+    { { "REVERB", K_PCT, 1, SO_(rsend) }, { "VELOCITY", K_SPC, 5, SPC_RVEL }, { "ECHO", K_PCT, 1, SO_(esend) }, { "VELOCITY", K_SPC, 5, SPC_EVEL } },
     { { "CLIP", K_CLIP, 5, 0 }, { "ARRANGE", K_ARR, 0, PO(arr) }, { "TAKE TURNS", K_CR, 0, PO(cr) }, { "", K_NONE, 0, 0 } },   /* (v2.5, the owner's: from CHORDS) */
     { { "PATCHED", K_WEB, 3, QO(gen) }, { "CLOCK", K_RATE, 3, QO(rate) }, { "CHANCE", K_PCT, 3, QO(density) }, { "RANGE", K_RANGE, 3, QO(range) } },   /* (v2.9) */
     { { "SWEEP", K_PCT, 3, QO(accent) }, { "LENGTHS", K_PCT, 3, QO(slide) }, { "BURSTS", K_PCT, 4, QO(accent) }, { "FORGET", K_PCT, 4, QO(slide) } },
@@ -2372,7 +2374,7 @@ static void draw_panel_rows(int y0)
             "THE ONE FILTER FOR ALL FOUR", "EACH NOTE OPENS THE LOW PASS", "THE OUTPUT'S EFFECTS", "EACH EFFECT'S CHARACTER, PANNING", "THE FREQUENCY SHIFTER", "CABLES, LFOS, LANES: SELECT TOO", "THE LFOS' SHAPES AND RATES",
             "TANGLE: HOW HARD THE CABLES BITE", "WHERE IT GOES", "WHAT REC DEALS", "THE SCREEN", "THE NOTES, THE TEMPO",
             "THE CHORDS IT MOVES THROUGH", "SYNC, AND EXPECTATION REALITY HEARD", "HEARD ON ONE, OUT ON THREE", "THE RECORDING'S LEVEL", "",
-            "THE REVERB'S CHARACTER", "HOW MUCH; LOUD OR QUIET NOTES MORE", "THE ECHO'S CHARACTER", "HOW MUCH OF THIS ONE GOES IN", "", "CLOCKS, GATES, CHANCE: NO SEQUENCER", "HOW FAR IT REACHES, WHAT IT KEEPS" };
+            "HOW MUCH OF ALL FOUR, AND ITS SOUND", "", "HOW MUCH OF ALL FOUR, AND ITS SOUND", "THIS SOUND'S OWN; VELOCITY: ALL FOUR'S", "", "CLOCKS, GATES, CHANCE: NO SEQUENCER", "HOW FAR IT REACHES, WHAT IT KEEPS" };
         _Static_assert(PG_CHORDS == 22 && PG_RV == 27 && PG_CLIPS == 31 && PG_WEB2 == 33 && NPAGES == 34, "a hint for every page (v1.8: CHORDS had none, the rest a page late)");
         const char *h = pg == PG_BT ? bt_hint() : HINT[pg]; char ch[40];
         if (pg == PG_CLIPS) {                    /* (what's playing, and what comes after it) */

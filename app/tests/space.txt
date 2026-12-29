@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
-# SPACE (v2.2): the REVERB's and the ECHO's pages, FX's first three (v2.7, the owner's: how much of each on one page, then their
-# settings; each oscillator's own sends on EDIT's last): each knob sets what it says, the amounts move all four together with
-# their balance kept, and all of it is saved
+# SPACE (v2.2): the REVERB's and the ECHO's pages, FX's first two (v2.9, the owner's: how much, then its sound; each oscillator's own
+# sends and the two VELOCITYs on EDIT's last): each knob sets what it says, the amounts move all four together with their balance
+# kept, and all of it is saved
 wait 2000
 tap EDIT
 tap EDIT
@@ -12,8 +12,8 @@ expect sel 0
 turn K1 -60
 turn K1 20
 expect rsend0 40
-turn K2 -60
-turn K2 30
+turn K3 -60
+turn K3 30
 expect esend0 60
 tap SEL
 wait 100
@@ -21,21 +21,28 @@ expect sel 1
 turn K1 -60
 turn K1 10
 expect rsend1 20
-turn K2 -60
-shot sends
+turn K3 -60
+turn K2 -20
+expect spc3 -7
+turn K2 12
+expect spc3 5
+turn K4 -20
+turn K4 3
+expect spc7 -4
+shot sends.png
 tap SEL
 wait 100
 turn K1 -60
-turn K2 -60
+turn K3 -60
 tap SEL
 wait 100
 turn K1 -60
-turn K2 -60
-turn K2 15
+turn K3 -60
+turn K3 15
 expect esend3 30
 tap FX
 wait 200
-expect page 28
+expect page 27
 expect ramount 40
 expect eamount 60
 # down to nothing and up again: the same balance, twice as much
@@ -47,56 +54,42 @@ turn K1 40
 expect rsend0 80
 expect rsend1 40
 expect rsend2 0
-turn K1 -20
-expect rsend0 40
-expect rsend1 20
-turn K3 -15
-expect esend0 30
-expect esend3 15
-expect esend1 0
-turn K3 60
-expect eamount 100
-expect esend3 50
-turn K2 -20
-expect spc3 -7
-turn K2 12
-expect spc3 5
-turn K4 -20
-turn K4 3
-expect spc7 -4
-shot reverbecho
-tap FX
-wait 200
-expect page 27
-turn K1 -10
-turn K1 3
-expect spc0 3
-turn K2 -20
-turn K2 9
-expect spc1 9
-turn K3 -20
-turn K3 12
-expect spc2 12
-turn K4 5
+turn K1 -15
 expect ramount 50
 expect rsend1 25
-shot reverb
+turn K2 -10
+turn K2 3
+expect spc0 3
+turn K3 -20
+turn K3 9
+expect spc1 9
+turn K4 -20
+turn K4 12
+expect spc2 12
+shot reverb.png
 tap FX
 wait 200
 expect page 29
+turn K1 -15
+expect esend0 30
+expect esend3 15
+expect esend1 0
+turn K1 60
+expect eamount 100
+expect esend3 50
 turn K1 -10
-turn K1 2
-turn K2 -20
-turn K2 10
-turn K3 -20
-turn K3 7
-turn K4 -10
 expect eamount 80
+turn K2 -10
+turn K2 2
+turn K3 -20
+turn K3 10
+turn K4 -20
+turn K4 7
 expect spc4 2
 expect spc5 10
 expect spc6 7
 expect spc7 -4
-shot echo
+shot echo.png
 expect spc0 3
 expect spc3 5
 # all dry, saved and off: turned up again after a power-on, the clean balance, something always sent
@@ -120,7 +113,7 @@ tap HOME
 wait 500
 tap FX
 wait 200
-expect page 28
+expect page 27
 turn K1 -60
 expect ramount 0
 tap REC
@@ -130,11 +123,10 @@ turn K1 25
 expect ramount 50
 tap FX
 tap FX
-tap FX
 wait 200
 expect page 12
 tap FX
 tap FX
 tap FX
 wait 200
-expect page 28
+expect page 27

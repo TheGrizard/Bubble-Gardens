@@ -115,7 +115,7 @@ extern const char *const KIND_NAME[NKINDS];
  * a lane's; to an LFO or a lane its place comes after the 55 (ldst_pos, ldst_of) */
 #define DST_ENT (DST_FOL + NSRC)
 /* (v2.2) SPACE's, after them all again: each oscillator's sends to the REVERB and the ECHO, then the REVERB's DECAY and
- * TONE, the ECHO's TIME and REPEATS */
+ * TONE, the ECHO's TIME and FEEDBACK */
 #define DST_RVS (DST_ENT + NSRC)
 #define DST_ECS (DST_RVS + NSRC)
 #define DST_RDEC (DST_ECS + NSRC)
@@ -206,7 +206,7 @@ typedef struct {
 } SrcP;
 /* SPACE (v2.2) in the patch's last spare bits, each kept as its difference from a sensible start, so a patch from before
  * (all zero) opens on them, silent till something's sent: ext[9] the REVERB's DECAY and TONE, ext[10] the ECHO's TIME and
- * REPEATS, ext[11] how velocity moves each send (-7..7), ext[0] bits 1-3 the REVERB's TYPE, 4-5 the ECHO's */
+ * FEEDBACK, ext[11] how velocity moves each send (-7..7), ext[0] bits 1-3 the REVERB's TYPE, 4-5 the ECHO's */
 enum { RV_ROOM, RV_SPRING, RV_AMBIENT, RV_REVERSE, RV_GRAINS, NUM_REVERBS };
 enum { EC_CLEAN, EC_PING, EC_TAPE, NUM_ECHOS };
 enum { SPC_RTYPE, SPC_RDEC, SPC_RTONE, SPC_RVEL, SPC_ETYPE, SPC_ETIME, SPC_EREP, SPC_EVEL, NUM_SPC };
