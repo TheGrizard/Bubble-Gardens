@@ -380,3 +380,7 @@ effects) shared by all four oscillators: one voice.
   four-bar line, `rn_clip`'s odds, a FILL at a phrase's end four in ten); kept as 32 BARS + SX_ARR (s[3].sflags; `pers_pack`): an older
   patch_ok refuses arr over 3. CHAINS: a clip tapped again comes out (so no repeats), a lit key held changes the chain playing, all lit
   and the one playing flashing (`klit`; tests: keylitN, keyflashN).
+  MOOD ("doesn't seem to do much now"): since v2.1 the automatic balance (fx.c, the tilt) aimed the same wherever MOOD was, and lifted
+  or calmed most of it away within ~3 s (FIZZ's 1.5-8 kHz moved 1 dB end to end; 3 to 10 in v1.8). Its aim follows MOOD now
+  (MOOD_TL/TR), the tilt itself leans with it at once (`tl_md`, ~60 ms), the low-pass moves two octaves either way (1.25). At 12
+  o'clock bit for bit as before. `render mood` in run_tests.sh fails if it's ever hardly heard again.

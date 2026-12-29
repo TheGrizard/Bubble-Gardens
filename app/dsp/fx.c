@@ -8,6 +8,12 @@
 #define TILT_T (-7.0f)                   /* the balance's aim: 1-4 kHz this many dB against 125-500 Hz (pink noise ~0, the rolls'
                                           * middle ~-4.5: measured over eighty rolls): darker than pink, the owner's ear */
 #define TILT_MAX 9.0f                    /* (a harsh roll calmed by up to this) */
+#ifndef MOOD_TL
+#define MOOD_TL 12.0f                    /* (MOOD: how far it moves the aim, dB from end to end: darker, brighter) */
+#define MOOD_TR 14.0f
+#define MOOD_DL 9.0f                     /* (and the tilt itself, at once) */
+#define MOOD_DR 14.0f
+#endif
 #define TILT_LIFT 3.0f                   /* (a dull one lifted by no more than this) */
 #define LEV_RMS 0.085f                   /* the leveller's loudness: a little under Expectation Reality's 0.1, the drums on top */
 
@@ -368,7 +374,8 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
             {
                 float m0 = e->tl_m[0], m1 = e->tl_m[1], m2 = e->tl_m[2], m3 = e->tl_m[3], elo = e->tl_elo, ehi = e->tl_ehi;
                 float s0 = e->tl_s[0], s1 = e->tl_s[1];
-                const float gl = fm_exp2f(-e->tl_db * (0.5f / 6.0206f)), gh = 1.0f / gl;   /* (half the tilt each side) */
+                {   const float md = (float)e->p->mood * 0.01f - 0.5f; e->tl_md += (md * (md < 0.0f ? MOOD_DL : MOOD_DR) - e->tl_md) * 0.012f; }   /* (MOOD's own, over ~60 ms) */
+                const float gl = fm_exp2f(-(e->tl_db + e->tl_md) * (0.5f / 6.0206f)), gh = 1.0f / gl;   /* (half the tilt each side) */
                 for (int j = 0; j < BLK; j++) {
                     float x = 0.5f * (bl[j] + br[j]);
                     m0 += 0.0177f * (x - m0); m1 += 0.0688f * (x - m1); m2 += 0.1328f * (x - m2); m3 += 0.4350f * (x - m3);
@@ -381,7 +388,10 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
                 e->tl_s[0] = s0; e->tl_s[1] = s1;
                 if (elo > 1e-9f && ehi > 1e-10f) {   /* (silence: left as it is) */
                     const int air = (e->p->s[0].sflags & SX_AIR) != 0;   /* (AIR: aimed brighter, as the owner's references sit) */
-                    float meas = 4.3429f * fm_logf(ehi / elo), want = clampf((air ? -3.0f : TILT_T) - meas, -TILT_MAX, air ? 6.0f : TILT_LIFT);
+                    float meas = 4.3429f * fm_logf(ehi / elo); const float md = (float)e->p->mood * 0.01f - 0.5f;   /* (v2.9, the owner's: "the mood macro doesn't
+                                                  * seem to do much now": the aim goes where MOOD points, or the balance undoes it) */
+                    const float aim = (air ? -3.0f : TILT_T) + md * (md < 0.0f ? MOOD_TL : MOOD_TR);
+                    float want = clampf(aim - meas, -TILT_MAX, md < 0.0f ? (air ? 6.0f : TILT_LIFT) * (1.0f + 2.0f * md) : air ? 6.0f : TILT_LIFT + 6.0f * md);
                     if (engine_raw) want = 0.0f;
                     e->tl_db += (want - e->tl_db) * 0.00025f;   /* (~3 s, a control step at a time) */
                 }

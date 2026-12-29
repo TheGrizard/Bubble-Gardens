@@ -182,6 +182,31 @@ static void note_log(int s, uint32_t tick, int note, float vel, int tie, int fla
     fprintf(stderr, "N %u %d %d %.2f %d %d\n", (unsigned)tick, s, note, (double)vel, tie, flags);
 }
 
+/* render mood: MOOD heard on every personality (v2.9: it faded unnoticed at v2.1): the share of 1.5-8 kHz with it at 0, 12
+ * o'clock and 100, (the mean of four rolls: at least 1.8 dB down to the left and up to the right, through a gentle
+ * filter: v2.1 to v2.8 gave 0.3 to 1.3) */
+static int mood_check(void)
+{
+    static float L[BLKN], R[BLKN]; int bad = 0;
+    for (int ps = 0; ps < NUM_PERS; ps++) {
+        double sh[3] = { 0, 0, 0 };
+        for (int k = 0; k < 12; k++) {
+            static const uint32_t SD[4] = { 22, 31, 47, 58 }; const int m = k % 3;
+            patch_default(&pt); pt.pers = (uint8_t)ps; patch_roll(&pt, SD[k / 3], 1); pt.activity = 50; pt.mood = (uint8_t)(50 * m);
+            engine_init(&eng, &pt); eng.playing = 1; eng.sync_req = 1; eng.midi = 0;
+            float lo = 0, hi = 0; double eh = 0, ea = 0;
+            for (long b = 0; b < 20L * 44100 / BLKN; b++) {
+                engine_block_begin(&eng, ENGINE_SUB); engine_block_patch(&eng); engine_block_mix(&eng, L, R); engine_block_end(&eng);
+                for (int i = 0; i < BLKN; i++) { const float x = 0.5f * (L[i] + R[i]); lo += 0.193f * (x - lo); hi += 0.68f * (x - hi); const float h = hi - lo; if (b > 700) { eh += (double)(h * h); ea += (double)(x * x); } }
+            }
+            sh[m] += 10.0 * log10((eh + 1e-12) / (ea + 1e-12)) / 4.0;
+        }
+        const double l = sh[0] - sh[1], r = sh[2] - sh[1]; const int no = l > -1.8 || r < 1.8; bad |= no;
+        printf("%s MOOD on %s: left %+.1f dB, right %+.1f dB of its top\n", no ? "FAIL" : "  ok", PERS_NAME[ps], l, r);
+    }
+    return bad;
+}
+
 int main(int argc, char **argv)
 {
     if (getenv("NOTELOG")) engine_note_hook = note_log;
@@ -193,6 +218,7 @@ int main(int argc, char **argv)
     if (argc < 2) { fprintf(stderr, "render SEED|default|types|bench ...\n"); return 1; }
     if (getenv("KICKS")) load_kicks(getenv("KICKS"));
     Wav w;
+    if (!strcmp(argv[1], "mood")) return mood_check();
     if (!strcmp(argv[1], "types")) {             /* each type alone: A only, a simple pattern, every other source silent */
         if (argc < 3 || !wav_open(&w, argv[2])) return 1;
         extern int engine_raw; engine_raw = 1;
