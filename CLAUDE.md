@@ -395,3 +395,20 @@ effects) shared by all four oscillators: one voice.
   lane patched lends the low-pass and SHAPE; in a web LFOS drives the filters and SHAPEs from the web's own, SEQ MODS its SWEEP, SCATTER with no
   scale throws its voltages. Calm TEMPLE rolls answer CABLES least. Also fixed: STUTTER did nothing at 1/16 in a web. BREAKS' own list unchanged
   (HALF, DOUBLE, STUTTER still in it). Momentary for now; he may want a press that fades out, "like on Wavers": `pu_x`'s release is the place.
+- v2.11 (the owner's, 30 December 2026: "Entity and dimension are hitting 89% and 182 drops recorded"; "if I turn reverb up it can't even build the
+  reverb": the guard fading it out). Two causes no instruction count shows. (1) The instruction cache: control_mods, control_src, control_voice and
+  web_step had all been built into engine_block_patch (31.7 KB on the device), so with the oscillators each control step overran the 32 KB. Now `SMALL`
+  (noinline, minsize) on the control code (13 KB on the device), and the web worked out a block at a time before the voices (`web_ahead`, `W->st[]`,
+  its notes through `e->q`; `web_plug` each step). `tools/icache.sh PERS:SEED` measures it (clang + valgrind): lines missed a step, DIMENSIONS and
+  ENTITY 187-383 -> 104-177, the others 131-195 -> 84-94. RUN IT whenever the control step grows. (2) Denormals: levels, sends and filters dying away
+  for ever; 26 rolls of 36 had more than one block in a hundred full of them, a block on the effects' core up to 5 times as slow. The WHISPER (+-1e-10,
+  fx.c, 1e-9 in the ladder), snaps to 0 (jlvl, jcab, own, gl/gr, tp_amt), `rest2`. `tools/denorm` (in run_tests.sh) fails if they're back. The four with
+  sequencers sound as v2.10's (differences -36 dB and under); a web's chaos goes its own way, the same in level and balance. NOT yet read on the
+  device: ask for HOME's reading on DIMENSIONS and ENTITY.
+  TRAILS ("the reverb has no trails"; "when I release the reverb punch in it instantly drops down"): `trl[]` holds DECAY / FEEDBACK to a long tail
+  while REVERB / ECHO is held and 3.5 s after (space_prep: TRL seconds a type), what goes in turned down to match so the notes after aren't wetter.
+  HELD (`lh`): the leveller and the balance kept as they were at the press and put back at the release, every key: they were up to 7 dB down for 3-5 s.
+  FREEZE ("a full freeze whatever is playing into additive drone"): PU_DRONE, dsp/drone.h: a 4096-point transform of the voices' last 0.37 s (a piece a
+  block, ~70 ms), forty sines at half the rate, the voices not worked out meanwhile. PU_FREEZE (the step repeated) is BREAKS' only. FZ_N 55296 (was
+  65536) to make its room. Latching either order (`oct_tap`), OCT- to the bar's end (it was two bars), a latched FREEZE under other keys (`frz_lat`).
+  The clip playing flashes, what's next is lit (`engine_clip_after`).

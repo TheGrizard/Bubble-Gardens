@@ -175,7 +175,7 @@ wait 300
 expect pu 0
 key b8 down 100
 wait 200
-expect pu 4
+expect pu 19
 key b8 up
 wait 300
 expect pu 0
@@ -353,3 +353,80 @@ key b9 up
 wait 50
 expect scatters 1
 expect pu 0
+# v2.11 (the owner's): latched the other way round too, as Expectation Reality's: the key held, OCT+ (for good) or OCT- (till the bar's
+# end) tapped; the keys' octave not moved
+key b0 down 100
+wait 150
+press OCT+
+wait 60
+release OCT+
+wait 60
+expect pu 1
+key b0 up
+wait 200
+expect pu 1
+expect keyoct 0
+wait 4000
+expect pu 1
+key b0 down 100
+wait 60
+key b0 up
+wait 100
+expect pu 0
+key b4 down 100
+wait 150
+press OCT-
+wait 60
+release OCT-
+wait 60
+key b4 up
+wait 100
+expect pu 10
+expect keyoct 0
+wait 2700
+expect pu 0
+# FREEZE: whatever's sounding held as a drone, let go with the key; latched, it holds on under another key
+expect drone 0
+key b8 down 100
+wait 400
+expect pu 19
+expect drone 100
+expect partials 1
+key b8 up
+wait 500
+expect drone 0
+press OCT+
+key b8 down 100
+wait 100
+key b8 up
+release OCT+
+wait 400
+expect drone 100
+key b1 down 100
+wait 300
+expect pu 2
+expect drone 100
+key b1 up
+wait 100
+expect pu 19
+expect drone 100
+tap OCT+
+wait 500
+expect pu 0
+expect drone 0
+expect keyoct 0
+# REVERB and ECHO let go: a trail, for seconds, then the patch's own again
+wait 8000
+expect trail 0
+key b1 down 100
+wait 600
+key b1 up
+wait 1500
+expect trail 100
+wait 8000
+expect trail 0
+key b2 down 100
+wait 600
+key b2 up
+wait 1500
+expect trailecho 100

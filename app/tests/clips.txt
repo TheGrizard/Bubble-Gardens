@@ -121,3 +121,27 @@ expect arr 0
 tap REC
 wait 6000
 expect arr 0
+# the lights (v2.11, the owner's): the clip playing flashes, the one picked is lit till it comes in; stopped, the one it's at is just lit
+wait 1000
+expect clip 2
+expect clipnext 0
+expect keyflash2 1
+expect keylit7 0
+key w6 down 100
+wait 100
+key w6 up
+wait 1000
+expect clipnext 7
+expect keyflash2 1
+expect keyflash7 0
+expect keylit7 1
+wait 8000
+expect clip 7
+expect keyflash7 1
+expect keyflash2 0
+expect keylit2 0
+tap PLAY
+wait 1500
+expect playing 0
+expect keylit7 1
+expect keyflash7 0

@@ -148,7 +148,7 @@ static ALWAYS void cab_one(Engine *e, CabS *c, int j)
 enum { H_FM = 1, H_PM = 2, H_SH = 4, H_EX = 8, H_EN = 16, H_AM = 32, H_SY = 64 };
 typedef struct { CabS c[NCAB + NSRC * NSRC]; int nc; uint8_t feed[NSRC], has[NSRC], g[NSRC]; int ng; } Order;   /* (feed: who's into
                                                   * each; has: the inputs it uses; g: the groups, a bit an oscillator) */
-static NOINL void order_set(Order *O)
+static SMALL void order_set(Order *O)
 {
     for (int s = 0; s < NSRC; s++) O->feed[s] = O->has[s] = 0;
     for (int i = 0; i < O->nc; i++) {
@@ -215,6 +215,7 @@ static NOINL void osc_loop(Engine *e, const Order *O, unsigned G, const int *m, 
 static const unsigned long long RESTS = TB(T_ANALOG) | TB(T_SINE) | TB(T_FOLD) | TB(T_FM) | TB(T_SYNC) | TB(T_SUB) | TB(T_BITS) | TB(T_REESE) | TB(T_CZ) | TB(T_WAVE) | TB(T_GRAINS) | TB(T_LOGIC)
     | TB(T_TERRAIN) | TB(T_HISS) | TB(T_RUMBLE) | TB(T_DIGINOISE) | TB(T_METAL) | TB(T_BREATH) | TB(T_NOISE);
 /* the four oscillators for a step, running all the time (their cables live whatever the envelope) */
+static NOINL void rest2(float *a, float *b) { if (fm_fabsf(*a) < 1e-12f) *a = 0.0f; if (fm_fabsf(*b) < 1e-12f) *b = 0.0f; }
 static void oscs_step(Engine *e, Order *O, int nglide, const int *live, int sb)
 {
     inputs_clear(O);
@@ -245,11 +246,14 @@ static void oscs_step(Engine *e, Order *O, int nglide, const int *live, int sb)
         else osc_loop(e, O, G, m, nm, in);
     }
     for (int i = 0; i < O->nc; i++) { CabS *c = &O->c[i]; if (c->kind == CK_CUT || c->kind == CK_CTL) cab_step(e, c); if (i < nglide) c->a += c->d * (float)BLK; }
+    for (int i = 0; i < NCAB; i++) if (e->cfol[i] < 1e-9f) e->cfol[i] = 0.0f;
     for (int s = 0; s < NSRC; s++) {
         Src *S = &e->S[s]; const float *x = &bx[s][2]; const float g2 = S->gl + S->gr; float mx = 0.0f;
         S->last2 = x[BLK - 2]; S->last = x[BLK - 1];
         for (int j = 0; j < BLK; j += 4) { float a = fm_fabsf(x[j]); if (a > mx) mx = a; }   /* (the screen's) */
         if (mx * g2 > S->meter) S->meter = mx * g2;
+        /* (what rang, long gone: never on into the denormals) */
+        rest2(&S->r1lp, &S->r1bp); rest2(&S->r2lp, &S->r2bp); for (int k = 0; k < 4; k++) rest2(&S->md_lp[k], &S->md_bp[k]);
     }
 }
 
@@ -308,6 +312,6 @@ static NOINL void own_life(Src *restrict S, float *restrict at, int hold, float 
         if (up) { o += (1.02f - o) * 0.03f; if (o >= 1.0f) { o = 1.0f; up = 0; } } else if (!hold) o *= k;
         if ((j & 7) == 7) at[j >> 3] = o;
     }
-    S->own = o; S->own_att = up;
+    S->own = o < 1e-7f ? 0.0f : o; S->own_att = up;
 }
 #endif

@@ -587,6 +587,7 @@ static struct {
     uint32_t list_until;
     uint32_t rec_t; int rec_used, sel_used, home_used;
     int oct_used[2], oct_held[2];          /* (OCT- / OCT+: held as a black key is pressed, a latch: the octave not moved) */
+    uint8_t oct_tap;                       /* (OCT- 1, OCT+ 2 pressed just now: with a black key held already, it latches it) */
     int8_t lat1; uint32_t lat_until;       /* the latched performance effect (its key + 1; 0 none), till the tick (0 for good) */
     uint32_t panel_until; int panel_kind;
     int zooming; uint32_t zoom_until;       /* (HOME held + SELECT: zooming; its size shown till then) */
@@ -1356,6 +1357,13 @@ static float key_depth(uint32_t kk)
     return d;
 }
 
+/* a black key's effect latched: k 1 for good (OCT+), 0 till the bar's end, at least a beat away (OCT-) */
+static void latch(int j, int k, const char *name)
+{
+    const uint32_t t = eng.tick, end = (t / (uint32_t)BAR + 1u) * (uint32_t)BAR;
+    ui.lat1 = (int8_t)(j + 1); ui.lat_until = k ? 0 : end - t < (uint32_t)TPB ? end + (uint32_t)BAR : end;
+    pop(k ? "LATCHED" : "TILL THE BAR'S END", name, C_TXT);
+}
 static void keys_input(uint32_t keys, int home, int sel)
 {
     static const uint8_t WK[16] = PLAT_WHITE_KEYS, BK[11] = PLAT_BLACK_KEYS;
@@ -1414,7 +1422,7 @@ static void keys_input(uint32_t keys, int home, int sel)
     /* the black keys: PERFORMANCE EFFECTS while held (the last pressed wins), as Expectation Reality's; with HOME held,
      * the randomisers (a new value at each note) */
     /* (v2.10, the owner's order, left to right; SCATTER, one press in five, stutters too) */
-    static uint8_t PK[11] = { PU_HPF, PU_REVERB, PU_ECHO, PU_OCTDN, PU_OCTUP, PU_CABLES, PU_LFOS, PU_LANES, PU_FREEZE, PU_SCATTER, PU_LPF };
+    static uint8_t PK[11] = { PU_HPF, PU_REVERB, PU_ECHO, PU_OCTDN, PU_OCTUP, PU_CABLES, PU_LFOS, PU_LANES, PU_DRONE, PU_SCATTER, PU_LPF };
     static int8_t pu_key = -1;
     if (pu_key >= 0 && !(keys >> BK[pu_key] & 1u)) {   /* (let go: another still held takes over, or none) */
         pu_key = -1;
@@ -1426,14 +1434,14 @@ static void keys_input(uint32_t keys, int home, int sel)
         if (kk >= NKEYS) continue;
         int held = keys >> kk & 1u, pressed = held && !(ui.keys >> kk & 1u);
         if (pressed && !home) {                  /* (a performance effect: held; or LATCHED, as Expectation Reality's: OCT- held
-                                                  * as it's pressed, till the next two-bar line; OCT+ held, for good; pressed
-                                                  * again, or OCT+ alone, let go) */
+                                                  * as it's pressed, till the bar's end; OCT+ held, for good; pressed again, or
+                                                  * OCT+ alone, let go) */
             key_events++;
             if (j == 9 && ui.lat1 != 10) { static uint32_t r = 0x6B8Du; r = (r ^ plat_ms()) * 1664525u + 1013904223u; PK[9] = (r >> 16) % 5u ? PU_SCATTER : PU_SCATST; scat_n[PK[9] == PU_SCATST]++; }
             if (ui.oct_held[0] || ui.oct_held[1]) {
                 int k = ui.oct_held[1] ? 1 : 0; ui.oct_used[k] = 1;
                 if (ui.lat1 == j + 1) { ui.lat1 = 0; pop("PERFORM", "LET GO", C_TXT); }
-                else { ui.lat1 = (int8_t)(j + 1); ui.lat_until = k ? 0 : next_switch(); pop(k ? "LATCHED" : "LATCHED, TWO BARS", PU_NAME[PK[j]], C_TXT); }
+                else latch(j, k, PU_NAME[PK[j]]);
                 ui.pop_until = plat_ms() + 900u;
                 continue;
             }
@@ -1453,9 +1461,14 @@ static void keys_input(uint32_t keys, int home, int sel)
         for (int s = 0; s < NSRC; s++) if (RND_KEY[j].src < 0 || RND_KEY[j].src == s) { bits[s] |= RND_KEY[j].bits; if (d > dep[s]) dep[s] = d; }
     }
     for (int s = 0; s < NSRC; s++) { eng.rnd_depth[s] = dep[s]; eng.rnd_bits[s] = bits[s]; }
-    if (ui.lat1 && ui.lat_until && set.playing && (int32_t)(eng.tick - ui.lat_until) >= 0) ui.lat1 = 0;   /* (OCT-'s:
-                                                  * the two bars are up) */
+    if (ui.oct_tap) {                            /* (or the other way round, v2.11, as Expectation Reality's: a key held, OCT- or OCT+ tapped) */
+        const int k = ui.oct_tap - 1; if (pu_key >= 0) { ui.oct_used[k] = 1; latch(pu_key, k, PU_NAME[PK[pu_key]]); ui.pop_until = plat_ms() + 900u; } ui.oct_tap = 0;
+    }
+    if (ui.lat1 && ui.lat_until) {               /* (OCT-'s: the bar's up. Stopped, it waits: the first bar once it plays) */
+        if (!set.playing) ui.lat_until = (uint32_t)BAR; else if ((int32_t)(eng.tick - ui.lat_until) >= 0) ui.lat1 = 0;
+    }
     eng.pu = pu_key >= 0 ? PK[pu_key] : ui.lat1 ? PK[ui.lat1 - 1] : PU_NONE;   /* (a key held over the latched one, while held) */
+    eng.frz_lat = ui.lat1 && PK[ui.lat1 - 1] == PU_DRONE;   /* (FREEZE latched: its drone holds on under the others) */
 }
 
 /* ------------------------------------------------------------------ input */
@@ -1520,7 +1533,7 @@ static void input(void)
     for (int k = 0; k < 2; k++) {                /* OCT- / OCT+: the keys' octave; HOME held: back and forward through history */
         int bt = k ? B_OCTUP : B_OCTDN;
         ui.oct_held[k] = btn >> bt & 1u;
-        if (down >> bt & 1u) { ui.oct_used[k] = 0; if (home) { hist_step(k ? 1 : -1); ui.home_used = 1; ui.oct_used[k] = 1; } }
+        if (down >> bt & 1u) { ui.oct_used[k] = 0; if (!home) ui.oct_tap = (uint8_t)(k + 1); if (home) { hist_step(k ? 1 : -1); ui.home_used = 1; ui.oct_used[k] = 1; } }
         if ((up >> bt & 1u) && !ui.oct_used[k]) {   /* (let go, not used to latch: the keys' octave, on the release; OCT+ alone
                                                   * with an effect latched lets it go, as Expectation Reality's) */
             if (k == 1 && ui.lat1) { ui.lat1 = 0; pop("PERFORM", "LET GO", C_TXT); ui.pop_until = plat_ms() + 700u; }
@@ -1560,14 +1573,15 @@ static void input(void)
                                                   * latched effect's key stays lit, as on Expectation Reality) */
         {   static const uint8_t WKM[16] = PLAT_WHITE_KEYS;
             if (btn >> B_SEL & 1u) { for (int s = 0; s < NSRC; s++) klit = eng.mute[s] ? klit & ~(1u << WKM[s]) : klit | 1u << WKM[s]; }   /* (SEL held: the mutes) */
-            else if (!home && WKM[eng.clip & 15] < NKEYS) {   /* (the clip playing lit; the one picked blinking) */
-                klit |= 1u << WKM[eng.clip & 15];
-                const int pick = wk_clip >= 0 && ch_n; if (pick || engine_chained(&eng)) {   /* (v2.9, the owner's: a CHAIN's all lit, the one playing flashing) */
+            else if (!home) {                    /* (v2.11, the owner's: the clip playing flashes (stopped: lit); what's coming is lit: the one
+                                                  * picked, else ARRANGE's or a CHAIN's next, and all of a CHAIN's, playing or being picked) */
+                const int now = eng.clip & 15, next = engine_clip_after(&eng) & 15, pick = wk_clip >= 0 && ch_n;
+                if (pick || engine_chained(&eng)) {
                     const uint8_t *cl = pick ? ch_k : lk.chain; const int cn = pick ? ch_n : lk.nchain;
                     for (int i = 0; i < cn && i < NCHAIN; i++) if (WKM[cl[i] & 15] < NKEYS) klit |= 1u << WKM[cl[i] & 15];
-                    if (plat_ms() / 250u & 1u) klit &= ~(1u << WKM[eng.clip & 15]);
                 }
-                if (eng.clip_next >= 0 && (plat_ms() / 250u & 1u) && WKM[eng.clip_next & 15] < NKEYS) klit |= 1u << WKM[eng.clip_next & 15];
+                if (WKM[next] < NKEYS) klit |= 1u << WKM[next];
+                if (WKM[now] < NKEYS) { if ((set.playing || next != now) && (plat_ms() / 250u & 1u)) klit &= ~(1u << WKM[now]); else klit |= 1u << WKM[now]; }
             }
         }
 #ifdef PLAT_HOST
@@ -2738,6 +2752,10 @@ int app_expect(const char *what, int *got)
     else if (!strncmp(what, "mute", 4)) *got = eng.mute[atoi(what + 4) & 3];
     else if (!strncmp(what, "rnd", 3)) *got = eng.rnd_bits[atoi(what + 3) & 3];
     else if (!strcmp(what, "pu")) *got = eng.pu;
+    else if (!strcmp(what, "drone")) *got = (int)(dr.wet * 100.0f + 0.5f);   /* (FREEZE: how far its drone has come in; its partials) */
+    else if (!strcmp(what, "partials")) *got = dr.on ? dr.n >= 8 : 0;
+    else if (!strcmp(what, "trail")) *got = (int)(eng.trl[0] * 100.0f + 0.5f);
+    else if (!strcmp(what, "trailecho")) *got = (int)(eng.trl[1] * 100.0f + 0.5f);
     else if (!strncmp(what, "pux", 3) && what[3]) *got = (int)(eng.pu_x[(what[3] - '0') % NPX] * 100.0f + 0.5f);   /* (how far a black key's "full" has come) */
     else if (!strcmp(what, "scatters")) *got = scat_n[0] > 0 && scat_n[1] > 0 && scat_n[0] > scat_n[1];   /* (both kinds met, the plain one more) */
     else if (!strcmp(what, "keyoct")) *got = ui.oct;

@@ -17,6 +17,9 @@ if ! make -s -C app/tools WERROR=-Werror > "$out/dsp.log" 2>&1; then cat "$out/d
 if ! make -s -C app/tools fuzz > "$out/fuzz_build.log" 2>&1; then cat "$out/fuzz_build.log"; echo "FAIL: the bug sweep didn't build"; fail=1
 elif ! app/tools/fuzz 45 4 77; then echo "FAIL: the bug sweep"; fail=1; fi
 if ! app/tools/render mood; then echo "FAIL: MOOD hardly heard"; fail=1; fi
+# no silence full of the tiny numbers the FM-1 is several times slower with (v2.10's DIMENSIONS and ENTITY dropped out in them)
+if ! make -s -C app/tools WERROR=-Werror denorm > "$out/denorm_build.log" 2>&1; then cat "$out/denorm_build.log"; echo "FAIL: denorm didn't build"; fail=1
+elif ! app/tools/denorm 6 10; then echo "FAIL: tiny numbers"; fail=1; fi
 # the device's compiler is freestanding: no size_t, no memmove, no stdio. Caught here (v0.3's build failed on one)
 if grep -nE "\b(abs|labs) *\(|\bsize_t\b|\bmemmove *\(|\b(printf|fprintf|sprintf|snprintf) *\(|#include <(stdio|stdlib)\.h>" app/app.c app/dsp/*.c app/dsp/*.h; then
     echo "FAIL: the app uses something the FM-1's compiler doesn't have"; fail=1

@@ -21,9 +21,23 @@ extern int engine_raw;
 #define SP_FN FX_RAM __attribute__((noinline))
 #include "space.h"
 #include "vmix.h"
+#include "drone.h"
 static Space spc PLAT_POOL;
-void engine_fx_init(void) { space_init(&spc); vm = (__typeof__(vm)){ .ow = 0.0f }; }
-void engine_fx_begin(Engine *e, int nsub) { space_prep(&spc, e->spk.rdec, e->spk.rtone, e->spk.etype, e->spk.rep, nsub); }
+void engine_fx_init(void) { space_init(&spc); vm = (__typeof__(vm)){ .ow = 0.0f }; memset(&dr, 0, sizeof dr); memset(dr_ring, 0, sizeof dr_ring); dr.dry = 1.0f; dr.rnd = 0x7E57u; }
+void engine_fx_begin(Engine *e, int nsub)
+{
+    space_prep(&spc, e->spk.rdec, e->spk.rtone, e->spk.etype, e->spk.rep, e->spk.trl, e->spk.ect, e->spk.held, e->spk.time_s, nsub);
+    const int on = e->pu != PU_NONE;             /* (HELD: engine.h) */
+    if (on && !e->lh.on) {
+        if (e->lh.back <= 0.0f) { e->lh.ss = e->lev_ss; e->lh.pk = e->lev_pk; e->lh.g = e->lev_g; e->lh.db = e->tl_db; e->lh.elo = e->tl_elo; e->lh.ehi = e->tl_ehi; e->lh.seed = e->p->seed; }
+        e->lh.back = 0.0f;
+    } else if (!on && e->lh.on) e->lh.back = e->lh.seed == e->p->seed ? 2.0f : 0.0f;
+    e->lh.on = (uint8_t)on;
+    if (e->lh.back > 0.0f) {                     /* (for two seconds: the tail and all still sounding never counted) */
+        e->lh.back -= (float)(nsub * BLK) / SR;
+        e->lev_ss = e->lh.ss; e->lev_pk = e->lh.pk; e->tl_elo = e->lh.elo; e->tl_ehi = e->lh.ehi; e->tl_db += (e->lh.db - e->tl_db) * 0.02f;
+    }
+}
 
 /* ------------------------------------------------------------------ the mix and the output's effects: DRIVE (tape-
  * like, uneven: warmth to fuzz), LO-FI (fewer samples, fewer bits),
@@ -125,7 +139,7 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
         const float u3 = e->lty_v * 3.0f;
         float tape_t = e->lofi_v * clamp01(2.0f - 2.0f * u3), digk = clamp01(fm_minf(2.0f * u3, 4.0f - 2.0f * u3));
         const float distk = clamp01(fm_minf(2.0f * u3 - 2.0f, 6.0f - 2.0f * u3)), foldk = clamp01(2.0f * u3 - 4.0f);
-        float tp0 = e->tp_amt; e->tp_amt += (tape_t - e->tp_amt) * 0.03f;
+        float tp0 = e->tp_amt; e->tp_amt += (tape_t - e->tp_amt) * 0.03f; if (e->tp_amt < 1e-9f) e->tp_amt = 0.0f;
         /* its line's length this control step and the next (wow and flutter are slow beside 32 samples: ramped between) */
         float td0 = e->tp_d, td1 = 0.0f;
         if (e->tp_amt > 0.0005f) {
@@ -155,13 +169,17 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
         /* each stage a pass of its own over the control step's 32 samples (its state in locals: short loops, kept in
          * registers) */
         float bl[BLK], br[BLK];
-        float dl[BLK], dr[BLK], rs[BLK], es[BLK];
-        voices_mix(e, e->dcur ^ 1, sb, dl, dr, rs, es);
+        float dl[BLK], dr_[BLK], rs[BLK], es[BLK]; const float dry = dr.dry; const int frozen = dr.on;
+        if (dry <= 0.0f && frozen) for (int j = 0; j < BLK; j++) dl[j] = dr_[j] = rs[j] = es[j] = 0.0f;   /* (all the drone's: the voices not worked out) */
+        else voices_mix(e, e->dcur ^ 1, sb, dl, dr_, rs, es);
+        drone_mix(&vsteps[e->dcur ^ 1][sb], dl, dr_, rs, es);
         {   /* the DC blocker (~10 Hz): what the oscillators' drives and the tangles leave, out whatever LOW CUT says */
-            float cg = e->clean_g, x0 = e->dc_x[0], x1 = e->dc_x[1], y0 = e->dc_y[0], y1 = e->dc_y[1];
+            /* (WHISPER, v2.11: a sample up, a sample down, 200 dB under: in the gaps this once died away through the denormals for a
+             * quarter of a second, and everything after it with it, each four or five times as slow to work out) */
+            float cg = e->clean_g, x0 = e->dc_x[0], x1 = e->dc_x[1], y0 = e->dc_y[0], y1 = e->dc_y[1], wh = 1e-10f;
             for (int j = 0; j < BLK; j++) {
                 cg += (clean_t - cg) * 0.002f;
-                float l = dl[j], r = dr[j];
+                float l = dl[j] + wh, r = dr_[j] + wh; wh = -wh;
                 float yl = l - x0 + 0.9986f * y0, yr = r - x1 + 0.9986f * y1;
                 x0 = l; x1 = r; y0 = yl; y1 = yr;
                 bl[j] = yl; br[j] = yr;
@@ -241,8 +259,8 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
                     float fa = fa0 + fdd * (float)j;
                     if (fa > 0.0005f) {          /* (worked at twice the rate, the half-sample between guessed: fewer aliases) */
                         float w = clamp01(fa * 12.0f), lm = 0.5f * (l + xpl), rm = 0.5f * (r + xpr);
-                        float yl = 0.5f * (fold(lm * inv * fg) + fold(l * inv * fg)) * fnk * ne;
-                        float yr = 0.5f * (fold(rm * inv * fg) + fold(r * inv * fg)) * fnk * ne;
+                        float yl = 0.5f * (fold(lm * inv * fg + 1e-12f) + fold(l * inv * fg + 1e-12f)) * fnk * ne;
+                        float yr = 0.5f * (fold(rm * inv * fg + 1e-12f) + fold(r * inv * fg + 1e-12f)) * fnk * ne;
                         fl += fc * (yl - fl); fr2 += fc * (yr - fr2);
                         xpl = l; xpr = r;
                         l += (fl - l) * w; r += (fr2 - r) * w;
@@ -322,9 +340,9 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
             float ce = e->cmp_env, t0 = e->top[0], t1 = e->top[1], dg_ = e->duck_g, du = e->duck, ss = e->lev_ss, pk = e->lev_pk;
             const int con = cmp0 > 0.005f || e->cmp_v > 0.005f;
             float *oL = outL + sb * BLK, *oR = outR + sb * BLK;
-            float cmi = 0.0f, bm = 0.0f;
+            float cmi = 0.0f, bm = 0.0f, wh = 1e-10f;
             for (int j = 0; j < BLK; j++) {
-                float l = bl[j], r = br[j];
+                float l = bl[j] + wh, r = br[j] + wh; wh = -wh;   /* (the WHISPER again: LO-FI's DIGITAL rounds it off to nothing) */
                 cmi += l * l + r * r;
                 float a = fm_maxf(fm_fabsf(l), fm_fabsf(r));
                 ce += (a - ce) * (a > ce ? c_att : c_rel);
@@ -428,9 +446,9 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
         }
     }
     float rms = fm_sqrtf(e->lev_ss + 1e-9f), want = clampf(LEV_RMS / (rms + 1e-4f), 0.3f, 3.0f);
-    if (rms < 0.004f) want = e->lev_g;            /* (silence: left as it is) */
+    if (rms < 0.004f) want = e->lh.back > 0.0f ? e->lh.g : e->lev_g;   /* (silence: left as it is) */
     want = fm_minf(want, 0.7f / (e->lev_pk + 1e-4f));   /* (a sparse patch's quiet stretches never pull its notes up past -3 dB) */
     if (engine_raw) want = e->lev_g = 1.0f;
-    e->lev_g += (want - e->lev_g) * (want < e->lev_g ? 0.05f : 0.004f);   /* (down quicker than up: up over ~1.5 s) */
+    e->lev_g += (want - e->lev_g) * (want < e->lev_g ? 0.05f : e->lh.back > 0.0f ? 0.03f : 0.004f);   /* (down quicker than up: up over ~1.5 s) */
     if (e->clock) e->cost_fx = (float)(e->clock() - c0);
 }

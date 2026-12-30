@@ -19,7 +19,7 @@
 
 /* the white keys' punch-ins, bottom to top */
 enum { PU_NONE, PU_HPF, PU_REVERB, PU_CABLES, PU_FREEZE, PU_STUTTER, PU_RATCHET, PU_HALF, PU_DOUBLE, PU_OCTDN,
-       PU_OCTUP, PU_SCATTER, PU_REVERSE, PU_LFOS, PU_LANES, PU_ECHO, PU_LPF, PU_SLIDE, PU_SCATST, NUM_PU };   /* (v2.10, the owner's: REVERB, ECHO,
+       PU_OCTUP, PU_SCATTER, PU_REVERSE, PU_LFOS, PU_LANES, PU_ECHO, PU_LPF, PU_SLIDE, PU_SCATST, PU_DRONE, NUM_PU };   /* (v2.10, the owner's: REVERB, ECHO,
                                                   * CABLES, LFOS and LANES: everything of that kind at full while held (pu_x); SCATST a
                                                   * SCATTER that stutters) */
 enum { PX_REVERB, PX_ECHO, PX_CABLES, PX_LFOS, PX_LANES, NPX };
@@ -111,7 +111,7 @@ typedef struct {
 #endif
 /* what the second core needs of a control step to filter and mix the voices (v2.5; vmix.h): each value at the step's end
  * (gt, ev, own: at each eighth sample), glided to from the last */
-#define FZ_N 65536                       /* (FREEZE's memory of what's sounding: 3 s at half the rate) */
+#define FZ_N 55296                       /* (FREEZE's memory of what's sounding: 2.5 s at half the rate) */
 typedef struct {
     float gt[NSRC][2 * (BLK / 8)];       /* a voice's LOW PASS */
     float ev[NSRC][BLK / 8], own[NSRC][BLK / 8];   /* a voice's envelope and velocity; an oscillator's own life (VOICES ONE) */
@@ -124,6 +124,18 @@ extern VStep vsteps[2][ENGINE_SUB];
 extern float vcuth[2][BLKN];
 extern int16_t fz_buf[FZ_N];
 extern volatile int fz_w;
+/* THE FREEZE (v2.11; drone.h): what's sounding held by forty sines */
+#define DR_P 40
+#define DR_N 8192                        /* (what it listens to: 0.37 s at half the rate; twice the transform's int16s: its floats' room) */
+#define DR_FFT 4096
+#define DR_LOG 11
+#define DR_READY 14
+typedef struct {
+    float c[DR_P], s[DR_P], kc[DR_P], ks[DR_P], al[DR_P], ar[DR_P], dl[DR_P], dr[DR_P];   /* (the sines: where each is, its step, its level each side) */
+    float a[DR_P], f[DR_P], ph[DR_P], hz[DR_P]; int16_t k[DR_P];   /* (each partial's level and pitch, its slow swell) */
+    float wet, dry, sr, se, o[2], rms; int n, nn; volatile int st, w; uint32_t rnd; uint8_t key, want, on, quick, idle;
+} Drone;
+extern Drone dr; extern int16_t dr_ring[DR_N];
 /* THE WEB (v2.9; web.h): what's patched (made from the seed), and its modules' state */
 enum { CV_NONE, CV_L0, CV_L1, CV_L2, CV_L3, CV_DA, CV_DB, CV_MEM, CV_M3, CV_M5, CV_ST, CV_OSC, CV_B2, CV_SLOW, CV_R0, CV_R1, CV_R2, CV_R3, CV_CQ, NWV };   /* voltages, 0..1: the
                                                   * LFOs, the register's two readings, the loop's step (and three and five on), the
@@ -142,12 +154,14 @@ typedef struct {
 typedef struct { uint8_t cv, lo, sp, env, gate, storm; } WCable;   /* (depth: fiftieths) */
 typedef struct { float hz, xd; uint8_t xm, sine; } WLfo;
 typedef struct { int8_t left, deg, st; float wait, gap, k, vel, dec; } WBurst;
+typedef struct { float semi[NSRC], lp[NSRC], shp[NSRC], pan[NSRC], es[NSRC], lvl[NSRC], hot; } WStep;   /* (a step of what comes out of it) */
 typedef struct {
     WVoice v[NSRC]; WCable c[NCAB]; WLfo l[4]; float slow_hz, ohz[2]; uint8_t st_w[5], tap[2][3], loop, regdiv, ratch; uint32_t muts, sig;
     uint32_t start, n, h, ck, was, sec, r, reg; uint16_t t2; uint8_t at, coin, nk, last, mode, gap, lg[NSRC], ty[NSRC]; int8_t left, ldeg[NSRC];
     float lph[4], sph, oph[2], fx, to, hold, hot, wild, wild2, range, quiet, mem[8], r_[NSRC], rq[NCAB], cv[NWV], cs[NWV], bl[NSRC], pg[NSRC], wait[NSRC], fake[NSRC], lvel[NSRC], ldec[NSRC];
     WBurst b[3];
     float jsemi[NSRC], jlp[NSRC], jshp[NSRC], jpan[NSRC], jes[NSRC], jlvl[NSRC], jdec[NSRC], jcab[NCAB];   /* what comes out of it */
+    float at_fr; WStep st[ENGINE_SUB];   /* (v2.11: a block's steps, worked out together: web_ahead) */
 } Web;
 typedef struct Engine Engine;
 struct Engine {
@@ -173,7 +187,7 @@ struct Engine {
                                                   * counted, each LFO's rise and fall */
     float lph[NLFO], lval[NLFO], lrnd[NLFO], lrnd_t[NLFO], beat0;   /* (beat0: the block's first beat, for the tied ones) */
     /* this block's sound: the dry mix, the sends (written now), the effects' returns (from the last block's sends) */
-    struct { int rtype, etype; float rdec, rtone, time_s, rep; } spk;   /* (SPACE's settings, worked out before its core starts) */
+    struct { int rtype, etype; float rdec, rtone, time_s, rep, trl, ect; int held; } spk;   /* (SPACE's settings, worked out before its core starts) */
     float raw[2][NSRC][BLKN + 2]; int dcur;   /* the four oscillators' own samples (v2.5), two blocks', the patch writing one
                                           * (the first core) while the filters, the mix and the effects take the other (the
                                           * second), a block behind; [0], [1] the two samples before the block */
@@ -234,6 +248,13 @@ struct Engine {
     volatile int pu_want; volatile float pu_press; int pu; float pu_mix, pu_lp, pu_hp, pu_x[NPX], pu_xc;   /* (pu: the black key held: a
                                                   * performance effect; pu_lp its LOW-PASS, glided) */
     volatile float pu_hpw, pu_lpw;
+    volatile uint8_t frz_lat;            /* FREEZE latched: it holds on under any other key held over it */
+    /* TRAILS (v2.11, the owner's: "the reverb has no trails"): let go of REVERB or ECHO and what's in it rings on for seconds, however
+     * short the patch's own DECAY or FEEDBACK, and fills up more while it's held ([0] the reverb, [1] the echo: 0..1, how much longer; how long still to hold it there) */
+    float trl[2], trl_h[2]; uint8_t trl_on[2];
+    /* HELD (v2.11): the leveller and the balance as they were when a black key went down, put back when it comes up: they'd have
+     * followed what the key did, and left everything up to 7 dB down (or up) for seconds after it */
+    struct { float ss, pk, g, db, elo, ehi, back; uint32_t seed; uint8_t on; } lh;
     volatile uint8_t rnd_bits[NSRC]; volatile float rnd_depth[NSRC];
     uint8_t mute[NSRC];
     /* CLIPS (v2.1, the owner's): sixteen parts of one track on the white keys, each the patterns anew (the same settings, a

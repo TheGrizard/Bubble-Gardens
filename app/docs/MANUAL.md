@@ -67,6 +67,7 @@ under the kick and answers the snare, and the drums play in the garden's key.
 | a white key held + REC | that clip alone re-rolled |
 | HOME held + white keys | play the voice in the scale |
 | black keys | performance effects, held (HOME held: randomisers) |
+| a black key + OCT+ / OCT- | that effect **latched**: for good / to the end of the bar (either pressed first; OCT+ alone lets go) |
 | SEL held + the bottom four white keys | mute and unmute A, B, C, D (HOME held before v2.1) |
 
 The pages, one button each, pressed again for the next:
@@ -308,7 +309,7 @@ DRIVE here: it comes in with ENTROPY at 0 (the old drive gone, the owner's choic
 | **808** (v2.1) | an 808's bass: a sine dropping into its note from above at each note, then driven | clean .. saturated | basslines |
 | **BONGO** (v2.1) | west-coast: a sine bent by its own modulator (the ratio its variant's) and folded, through its own low-pass gate struck by each note: bubbly, plonking | the fold and the bend | details, plucks |
 | **SPECTRAL** (v2.1) | a spectral resonator: six resonances on the note's scale (root, octave, fifth, two octaves, its third and fifth), breathed on by noise and struck by each note, each partial shimmering | few and dark .. many, narrow and bright | drones, glints |
-| **FREEZE** (v2.1) | granular freeze: three grains of the garden's own sound of the last three seconds (the other oscillators', never its own), round a moment held at each note, an octave up or down now and then: silent if nothing else sounds | grains short and scattered .. long and smeared | TEMPLE's drones, beds |
+| **FREEZE** (v2.1) | granular freeze: three grains of the garden's own sound of the last two and a half seconds (the other oscillators', never its own), round a moment held at each note, an octave up or down now and then: silent if nothing else sounds | grains short and scattered .. long and smeared | TEMPLE's drones, beds |
 
 Cables can move any of them: an FM cable bends their pitch, PM pushes their phase, a SHAPE cable sweeps the SHAPE
 above at audio rate (a VOICE's vowel gurgling, a FOLD's folds shimmering), and a SYNC cable restarts them (PING,
@@ -676,6 +677,9 @@ The reverb and the echo first: how much of each on one page (since v2.7), then t
 | K2 | **TYPE** | the five below |
 | K3 | **DECAY**: how long it rings (REVERSE: how long a stretch it turns round, too) | short to long |
 | K4 | **TONE** | dark to bright |
+
+AMOUNT is a send: it's how much goes into the reverb, not how loud the reverb is, so what's already ringing carries on when you turn
+it down. How long for is DECAY's.
 
 AMOUNT is one knob for the whole patch, and it stays **clean**: the balance between the four oscillators is kept underneath, the
 bass left dry (or nearly, in TEMPLE) and the beds held back, so turning it up never washes out the low end. REC deals the
@@ -1158,7 +1162,7 @@ line.
 
 **The white keys are the CLIPS** (since v2.1): sixteen parts of one track, the instrument the same in all of them. Press
 one, let go, and it's next: it starts when the playing one ends (four bars, or ARRANGE's length, a fill a quarter of it), its key
-blinking till then; the playing one's key lit. Each is the patterns written anew from the sequencers' own settings (a
+lit till then, while the playing one's key flashes (since v2.11; with ARRANGE on, the clip it's going to next is lit). Each is the patterns written anew from the sequencers' own settings (a
 seed of its own) and a choice of which oscillators play; nothing is stored, so a clip is always the same when you come
 back to it, and your sequencer settings carry through all of them:
 
@@ -1237,25 +1241,29 @@ Low to high:
 | Key | Effect |
 |---|---|
 | 1 | **HIGH-PASS**: the low end thinning away (up about five octaves) |
-| 2 | **REVERB, FULL**: all four sounds sent to the reverb at 100, the bass too; let go and the tail rings on |
-| 3 | **ECHO, FULL**: the same into the echo; let go and it repeats on its own |
+| 2 | **REVERB, FULL**: all four sounds thrown into the reverb at 100, the bass too; let go and it **rings on for seconds**, however short the patch's own DECAY (since v2.11), while the notes carry on dry over it |
+| 3 | **ECHO, FULL**: the same into the echo; let go and it goes on repeating for seconds, whatever FEEDBACK says |
 | 4 | **OCTAVE DOWN**: the notes an octave lower |
 | 5 | **OCTAVE UP**: an octave higher |
 | 6 | **CABLES, FULL**: every cable of the patch at 100. (A patch whose cables only bend SHAPEs gets some PM between its loudest sounds as well) |
 | 7 | **LFOS, FULL**: every LFO's amount at 100 |
 | 8 | **SEQ MODS, FULL**: everything the sequencers move at 100: their LANES, their cables and the LFOs that follow them. (Lanes that go nowhere are lent the low-pass and SHAPE meanwhile; DIMENSIONS and ENTITY, with no sequencers, their SWEEP at full) |
-| 9 | **FREEZE**: the step playing now, over and over (on a rest, the last note played) |
+| 9 | **FREEZE** (new in v2.11): everything stops and **whatever was sounding becomes a drone**: its forty strongest partials held by forty sines, each slowly swelling and crossing the stereo by itself. The sequencers carry on silently, so letting go drops you back in time. The effects still work on it. Latch it (below) and play the other black keys over the drone |
 | 10 | **SCATTER**: notes from anywhere in the scale. **One press in five stutters too**: each note doubled, the rests filled |
 | 11 | **LOW-PASS**: the filter closing about three octaves |
 
 (This is the order since v2.10. HALF and DOUBLE TIME, STUTTER, RATCHET and SLIDE left the keys then; BREAKS still throws in the
-first three.) How a patch takes CABLES, LFOS and SEQ MODS depends on what's wired up, so each roll answers them its own way.
+first three. Until v2.11 FREEZE repeated one step; BREAKS still has that one.) How a patch takes CABLES, LFOS and SEQ MODS depends on what's wired up, so each roll answers them its own way.
 
-**Latching**, as on Expectation Reality: hold **OCT-** as you press a black key and its effect stays on until the
-next two-bar line; hold **OCT+** and it stays on for good. Press the key again to let it go, or press OCT+ on its own
-to let go of whatever is latched. The latched effect's key stays lit. One effect plays at a time: a key you hold plays over the latched one while you
-hold it, and latching a new one replaces the old. (Used like this, OCT- and OCT+ don't move the keys' octave; on
-their own they do, when you let go of them.)
+**Letting go leaves nothing behind but the trail** (since v2.11): the level and the tone balance come straight back to where they
+were when you pressed. (They used to follow what the key did, and could leave everything quieter for several seconds.)
+
+**Latching**, as on Expectation Reality: hold **OCT+** as you press a black key and its effect stays on for good; hold **OCT-** and it
+stays on to the end of the bar (at least a beat). Or the other way round (since v2.11): hold the black key and tap OCT+ or OCT-, then let
+go. Press the key again to let it go, or press OCT+ on its own to let go of whatever is latched. The latched effect's key stays lit. One
+effect plays at a time, but for a latched FREEZE, which holds on underneath: a key you hold plays over the latched one while you hold it,
+and latching a new one replaces the old. (Used like this, OCT- and OCT+ don't move the keys' octave; on their own they do, when you let go
+of them.)
 
 **HOME + the black keys are randomisers.** While you hold HOME and one of them, each note of its oscillator takes a
 new random value (sample and hold); press harder for wilder values. In the black keys' groups, low to high:

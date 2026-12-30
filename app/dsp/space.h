@@ -16,7 +16,7 @@
 #define SP_HR (SR * 0.5f)
 #define SP_N 32768                       /* 1.49 s at half the rate */
 #define SPR_AP 24                        /* the springs' allpasses */
-enum { C_G, C_DA = 8, C_HPK, C_WIN, C_SG, C_SDA = C_SG + 2, C_FB, C_TK, C_EHK, NCOEF };   /* what space_prep works out (the REVERB's before C_FB) */
+enum { C_G, C_DA = 8, C_HPK, C_WIN, C_SG, C_SDA = C_SG + 2, C_IN, C_FB, C_TK, C_EHK, C_EIN, NCOEF };   /* what space_prep works out (the REVERB's before C_FB) */
 typedef struct {
     float c[NCOEF], cd[NCOEF]; int ready;   /* (as they are now, and a step's change) */
     /* the reverb */
@@ -78,7 +78,7 @@ static SP_FN void sp_net(Space *restrict s, const float *restrict in, const floa
 {
     static const uint8_t AL[4] = { 71, 53, 189, 139 };
     float x[HB], h[8][HB];
-    for (int j = 0; j < HB; j++) x[j] = in[j];
+    for (int j = 0; j < HB; j++) x[j] = in[j] + 1e-12f;   /* (its allpasses never dying into the denormals) */
     for (int a = 0; a < 4; a++) {
         float *restrict ap = s->ap[a]; int p = s->appos[a]; const int L = AL[a];
         for (int j = 0; j < HB; j++) { float d = ap[p], y = d - 0.6f * x[j]; ap[p] = x[j] + 0.6f * y; x[j] = y; if (++p >= L) p = 0; }
@@ -238,18 +238,25 @@ static SP_FN void sp_echo_tape(Space *restrict s, const float *restrict y, const
  * rep its REPEATS 0..1 */
 /* the REVERB's and the ECHO's sums, once a block on the first core while the second's idle (v2.5: exponentials, a lot of code
  * for its RAM), glided to over the block's nsub steps */
-static void space_prep(Space *s, float dec, float tone, int etype, float rep, int nsub)
+/* trl, ect: the TRAILS (0..1): how far each is held to a long tail, whatever its DECAY or FEEDBACK. A longer tail builds up louder, so
+ * what goes in is turned down to match: only the ring's length changes, never how wet the notes after it are (held: a bit for each key
+ * still down, half as much: it fills up, a throw's) */
+static void space_prep(Space *s, float dec, float tone, int etype, float rep, float trl, float ect, int held, float time_s, int nsub)
 {
     s->dec += (dec - s->dec) * 0.337f; s->tone_a += (tone - s->tone_a) * 0.337f; s->efb += (rep - s->efb) * 0.337f;   /* (~18 ms) */
     const int ty = s->type; const float d = s->dec, ik = 1.0f / (float)nsub; float c[NCOEF];
-    const float rt = ty == RV_ROOM ? 0.18f * fm_exp2f(d * 3.6f) : ty == RV_AMBIENT ? 2.0f * fm_exp2f(d * 3.7f) : ty == RV_REVERSE ? 0.5f + 1.2f * d : 1.0f * fm_exp2f(d * 3.5f);
+    static const float TRL[5] = { 3.0f, 3.5f, 7.0f, 3.5f, 5.0f };   /* (ROOM, SPRING, AMBIENT, REVERSE, GRAINS: seconds) */
+    const float rt0 = ty == RV_ROOM ? 0.18f * fm_exp2f(d * 3.6f) : ty == RV_AMBIENT ? 2.0f * fm_exp2f(d * 3.7f) : ty == RV_REVERSE ? 0.5f + 1.2f * d : 1.0f * fm_exp2f(d * 3.5f);
+    const float rs0 = ty == RV_SPRING ? 0.7f * fm_exp2f(d * 2.8f) : rt0, rt = rs0 + fm_maxf(0.0f, TRL[ty % 5] - rs0) * trl;
+    c[C_IN] = trl > 0.0f && rt > rs0 ? fm_sqrtf(rs0 / rt) : 1.0f; if (held & 1) c[C_IN] = fm_sqrtf(c[C_IN]);
     for (int k = 0; k < 8; k++) c[C_G + k] = fm_exp2f(-9.9658f * (s->clearing ? (float)SP_B[k] * sp_size(ty) : (float)s->len[k]) / (rt * SP_HR));
     c[C_DA] = 1.0f - fm_expf(-TWO_PI_F * (900.0f * fm_exp2f(s->tone_a * 3.5f)) / SP_HR);
     c[C_HPK] = 1.0f - fm_expf(-TWO_PI_F * (ty == RV_SPRING ? 260.0f : 170.0f) / SP_HR);
     c[C_WIN] = SP_HR * (0.16f + 0.40f * d);      /* (REVERSE's window: DECAY 0.16 to 0.56 s) */
-    for (int k = 0; k < 2; k++) c[C_SG + k] = -fm_exp2f(-9.9658f * (float)(SP_SL[k] + 40) / (0.7f * fm_exp2f(d * 2.8f) * SP_HR));
+    for (int k = 0; k < 2; k++) c[C_SG + k] = -fm_exp2f(-9.9658f * (float)(SP_SL[k] + 40) / ((ty == RV_SPRING ? rt : 1.0f) * SP_HR));
     c[C_SDA] = 1.0f - fm_expf(-TWO_PI_F * (1500.0f * fm_exp2f(s->tone_a * 1.7f)) / SP_HR);
-    c[C_FB] = s->efb * 0.95f;
+    {   const float f0 = s->efb * 0.95f, ft = clampf(fm_exp2f(-9.9658f * time_s * (etype == EC_PING ? 2.0f : 1.0f) * (1.0f / 5.0f)), 0.6f, 0.85f), f = f0 + fm_maxf(0.0f, ft - f0) * ect;   /* (~5 s, too) */
+        c[C_FB] = f; c[C_EIN] = ect > 0.0f && f > f0 ? fm_sqrtf((1.0f - f * f) / (1.0f - f0 * f0)) : 1.0f; if (held & 2) c[C_EIN] = fm_sqrtf(c[C_EIN]); }
     c[C_TK] = 1.0f - fm_expf(-TWO_PI_F * (etype == EC_TAPE ? 2600.0f : 8000.0f) / SP_HR);
     c[C_EHK] = 1.0f - fm_expf(-TWO_PI_F * (etype == EC_TAPE ? 160.0f : 90.0f) / SP_HR);
     /* (while a kind's line is being wiped, or before anything's rung: there at once, nothing heard) */
@@ -298,9 +305,9 @@ static SP_FN void space_run(Space *s, const float *rs, const float *es, float *l
     float pk = 0.0f, epk = 0.0f, a[HB], b[HB], oL[HB], oR[HB];
     for (int j = 0; j < HB; j++) oL[j] = oR[j] = 0.0f;
     if (rv_on) {
-        float x[HB], hp = s->hp, f = rf;
+        float x[HB], hp = s->hp, f = rf; const float ig = 0.5f * s->c[C_IN];
         for (int j = 0; j < HB; j++) {
-            f += rfd; float v = 0.5f * (rs[2 * j] + rs[2 * j + 1]) * f;   /* (faded into it too: a line just wiped never starts on a jump) */
+            f += rfd; float v = ig * (rs[2 * j] + rs[2 * j + 1]) * f;   /* (faded into it too: a line just wiped never starts on a jump) */
             hp += hpk * (v + 1e-15f - hp); x[j] = v - hp;   /* (the lows left to the dry, and to the kick) */
         }
         s->hp = hp;
@@ -320,7 +327,7 @@ static SP_FN void space_run(Space *s, const float *rs, const float *es, float *l
     }
     s->mph += 0.11f * (float)HB / SP_HR;
     if (ec_on) {
-        float y[HB]; EchoK K; for (int j = 0; j < HB; j++) y[j] = 0.5f * (es[2 * j] + es[2 * j + 1]);
+        float y[HB]; EchoK K; const float ig = 0.5f * s->c[C_EIN]; for (int j = 0; j < HB; j++) y[j] = ig * (es[2 * j] + es[2 * j + 1]);
         K.t = t; K.fb = fb; K.tk = tk; K.ehk = ehk; K.wa = wa; K.wad = wad; K.wb = wb; K.wbd = wbd; K.ef = ef; K.efd = efd;
         if (s->etype == EC_TAPE) sp_echo_tape(s, y, &K, a, b); else if (s->etype == EC_PING) sp_echo_ping(s, y, &K, a, b); else sp_echo_clean(s, y, &K, a, b);
         for (int j = 0; j < HB; j++) {

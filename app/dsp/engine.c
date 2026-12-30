@@ -3,11 +3,11 @@
  * control value slides a sample at a time across its control step, a note starts its envelope from wherever the last
  * one left it (never from a jump to zero), a muted source fades, the punch-ins cross over in a few milliseconds. */
 #include "engine.h"
-#include "plat.h"                       /* (PLAT_POOL: FREEZE's 128 KB in the pool, not the 96 KB of RAM) */
+#include "plat.h"                       /* (PLAT_POOL: FREEZE's 108 KB in the pool, not the 96 KB of RAM) */
 
 const char *const PU_NAME[NUM_PU] = { "", "HIGH-PASS", "REVERB, FULL", "CABLES, FULL", "FREEZE", "STUTTER", "RATCHET", "HALF TIME",
     "DOUBLE TIME", "OCTAVE DOWN", "OCTAVE UP", "SCATTER", "REVERSE", "LFOS, FULL", "SEQ MODS, FULL", "ECHO, FULL", "LOW-PASS", "SLIDE",
-    "SCATTER + STUTTER" };
+    "SCATTER + STUTTER", "FREEZE" };
 
 /* the pool: the engine and the screen's canvas must fit the FM-1's RAM, with room for fm1-base's own */
 typedef char engine_fits_the_pool[sizeof(Engine) <= 200u * 1024u ? 1 : -1];
@@ -33,7 +33,18 @@ static inline float noise_bi(uint32_t *s) { return (float)(int32_t)xs(s) * (1.0f
 
 /* FREEZE's (v2.1): the garden's own sound of the last ~3 seconds (the oscillators that aren't FREEZE, through their
  * envelopes), at half the rate, 16-bit: 128 KB, in the pool on the device */
+/* SMALL (v2.11): the control step's code kept small and by itself. The first core's code all goes through the FM-1's 32 KB
+ * instruction cache each 0.7 ms; what doesn't fit is fetched again from the flash every time, at a cost no instruction count
+ * shows (DIMENSIONS and ENTITY: 89 % and drops on the device, 73 M instructions here). See tools/icache.sh */
+#ifdef __clang__
+#define SMALL __attribute__((noinline, minsize))
+#else
+#define SMALL __attribute__((noinline))
+#endif
 #define FZ_RATE (SR * 0.5f)
+#define NOINL_SMALL SMALL
+#define DR_CTL
+#include "drone.h"
 
 /* the garden's register: the key's root between C3 and B3 (131-247 Hz), the first pair's notes from there and the
  * second's a third to a fifth above: low mids, layered, under the 2 kHz where Expectation Reality's hats live and
@@ -368,7 +379,7 @@ static const uint8_t CLIP_ORD[] = { 0, 1, 2, 4, 5, 8, 6, 7, 9, 5, 3, 12, 11, 10,
 /* (jump: a new patch's, all at once. Else what would click if it leapt, a clip's lock coming or going: some settings move as a
  * knob spun quickly does, a few at most a block (all the way in about 70 ms, COMP 200); an oscillator's TYPE, or the ALGO, waits
  * a block while what it changes is faded out, and then back in: a dip of ~10 ms) */
-static void live_make(Engine *e, int jump)
+static SMALL void live_make(Engine *e, int jump)
 {
 #define SL_(f, n) { (uint8_t)__builtin_offsetof(Patch, f), n }
     static const uint8_t SLOW[][2] = { SL_(reso, 8), SL_(lp, 8), SL_(squelch, 8), SL_(comp, 3), SL_(lofi, 8), SL_(lofitype, 8) };
@@ -670,7 +681,7 @@ static void guard_step(Engine *e, float dt)
         if ((e->g_hold -= dt) <= 0.0f) { e->eased = e->eased_fx = 0; e->g_wait = 0.4f; }
     }
 }
-void engine_block_begin(Engine *e, int nsub)
+SMALL void engine_block_begin(Engine *e, int nsub)
 {
     live_make(e, 0);
     if (e->guard && e->bpm > 0.0f) guard_step(e, (float)(nsub * BLK) / SR);
@@ -681,6 +692,14 @@ void engine_block_begin(Engine *e, int nsub)
         while (ts > mx) ts *= 0.5f;              /* (a slow tempo's long ones: halved, still in time) */
         e->spk.time_s = ts; e->spk.rdec = clamp01((float)spc_get(q, SPC_RDEC) * (1.0f / 15.0f) + e->fx_add[5]);
         e->spk.rtone = clamp01((float)spc_get(q, SPC_RTONE) * (1.0f / 15.0f) + e->fx_add[6]); e->spk.rep = clamp01((float)spc_get(q, SPC_EREP) * (1.0f / 15.0f) + e->fx_add[8]);
+        for (int i = 0; i < 2; i++) {            /* (TRAILS) */
+            const float t = (float)(nsub * BLK) / SR;
+            if (e->pu == (i ? PU_ECHO : PU_REVERB)) { e->trl_on[i] = 1; e->trl[i] = fm_minf(1.0f, e->trl[i] + t * 4.0f); }
+            else if (e->trl_on[i]) { e->trl_on[i] = 0; e->trl[i] = 1.0f; e->trl_h[i] = 3.5f; }
+            else if (e->trl_h[i] > 0.0f) e->trl_h[i] -= t;
+            else e->trl[i] = fm_maxf(0.0f, e->trl[i] - t * 0.4f);
+        }
+        e->spk.trl = e->trl[0]; e->spk.ect = e->trl[1]; e->spk.held = e->trl_on[0] | e->trl_on[1] << 1;
         engine_fx_begin(e, nsub);
     }
     Patch *p = e->p;
@@ -758,6 +777,7 @@ void engine_block_begin(Engine *e, int nsub)
         }
         if (!p->brk || !e->playing) e->pu_auto = 0;
         e->pu_eff = e->pu ? e->pu : e->pu_auto;
+        drone_step(e->pu == PU_DRONE || e->frz_lat, nsub);
     }
     if (e->pu_eff != PU_FREEZE) {                /* (FREEZE: the step playing as it was pressed, again and again; v2.6: where
                                                   * neither sequencer's is a note, the last note each played, never a silence) */
@@ -811,7 +831,7 @@ void engine_block_begin(Engine *e, int nsub)
 
 /* ------------------------------------------------------------------ a note begins: its oscillator's pitch; the one
  * envelope opened (from wherever it is: no click); the struck types struck */
-static float src_freq(const Patch *p, int s, float note)
+static SMALL float src_freq(const Patch *p, int s, float note)
 {
     const SrcP *sp = &p->s[s];
     float f = mtof(note + 12.0f * (float)sp->octave) * RATIO_MUL[sp->ratio % NUM_RATIOS];
@@ -828,7 +848,7 @@ static float src_freq(const Patch *p, int s, float note)
                         * harder, so as bright as before where it counts) */
 void (*engine_note_hook)(int s, uint32_t tick, int note, float vel, int tie, int flags);   /* (the renderer's note log; none on the
                                                   * device) */
-static void start_note(Engine *e, const Ev *v)
+static SMALL void start_note(Engine *e, const Ev *v)
 {
     Patch *p = e->p; int s = v->src; Src *S = &e->S[s]; const SrcP *sp = &p->s[s];
     const Scale *sc = &SCALES[p->scale % NUM_SCALES];
@@ -1021,7 +1041,7 @@ static float lfo_value(Engine *e, int i, float beat, float dts)
 }
 
 /* one modulation (an LFO's or a lane's) added to its destination's sum for this control step */
-static void mod_to(Engine *e, int to, float v, float d, int stepped, float hz)
+static SMALL void mod_to(Engine *e, int to, float v, float d, int stepped, float hz)
 {
     if (to < DST_LP) {
         Src *S = &e->S[to / NKINDS];
@@ -1077,7 +1097,7 @@ static inline float att_oct(int a) { return a <= 70 ? (float)a * 0.1f : 7.0f + (
 /* (what a sequencer already moves: a lane, one of its cables, an LFO with a sequencer's shape) */
 static int lfo_seq(int sh) { return sh == LS_SEQ1 || sh == LS_SEQ2 || sh == LS_FUNC1 || sh == LS_FUNC2 || sh == LS_SLEW1 || sh == LS_SLEW2 || sh == LS_VEL1 || sh == LS_VEL2; }
 static int lanes_any(const Patch *p) { return p->q[0].lane_amt || p->q[1].lane_amt; }
-static void control_mods(Engine *e, float beat, float dts)
+static SMALL void control_mods(Engine *e, float beat, float dts)
 {
     const Patch *p = e->p;
     {   /* the black keys' sends, cables and modulation, up to full in ~25 ms while held, and back (v2.10) */
@@ -1198,7 +1218,7 @@ static void control_mods(Engine *e, float beat, float dts)
 }
 
 /* each oscillator's control values for the next control step (BLK samples): the targets, and each sample's step there */
-static void control_src(Engine *e, int s)
+static SMALL void control_src(Engine *e, int s)
 {
     const Patch *p = e->p; const SrcP *sp = &p->s[s]; Src *S = &e->S[s];
     const Scale *sc = &SCALES[p->scale % NUM_SCALES];
@@ -1317,7 +1337,7 @@ static void control_src(Engine *e, int s)
 #define MOOD_FL 4.0f
 #define MOOD_FR 4.0f
 #endif
-static void control_voice(Engine *e)
+static SMALL void control_voice(Engine *e)
 {
     const Patch *p = e->p;
     /* MOOD: 12 o'clock the patch as set; to the left darker, to the right brighter (the low-pass, SQUELCH), and either way
@@ -1583,7 +1603,7 @@ static inline __attribute__((always_inline)) float osc_tick(const int ty, Src *r
             S->hold = a * (0.25f + 0.75f * b * b * b); S->hcnt = 1.0f;
         }
         S->fb += (S->hold * S->hcnt - S->fb) * 0.6f;   /* (each pop rising over a sample or two: crisp, not a digital edge) */
-        float pop = S->fb; S->hcnt *= 0.55f;
+        float pop = S->fb; S->hcnt = S->hcnt * 0.55f + 1e-12f;
         S->r1lp += 0.25f * (pop - S->r1lp);      /* (the pop's thump taken out: a click, not a knock) */
         S->r2lp += 0.3f * (noise_bi(&S->noise) - S->r2lp);
         x = (pop - S->r1lp) * 2.2f + S->r2lp * 0.035f + exc * 0.3f;
@@ -1688,7 +1708,7 @@ static inline __attribute__((always_inline)) float osc_tick(const int ty, Src *r
     /* v2.1's engines (the owner's) */
     case T_808: {                                /* an 808's bass: a sine dropping into its note from above at each note, then
                                                   * driven: SHAPE clean .. saturated */
-        S->sw *= 0.9992f;                        /* (the drop: ~30 ms) */
+        S->sw = S->sw * 0.9992f + 1e-12f;        /* (the drop: ~30 ms) */
         float ic = fm_minf(inc * (1.0f + 2.5f * S->sw * S->sw) * clampf(1.0f + fmv, fm_lb, fm_hb), fm_cap);
         S->ph += ic; S->ph -= fm_floorf(S->ph);
         float y = sine_c(S->ph + po), g = 1.0f + shp * 7.0f;
@@ -1701,7 +1721,7 @@ static inline __attribute__((always_inline)) float osc_tick(const int ty, Src *r
         static const float BR[4] = { 1.0f, 1.5f, 2.0f, 3.5f };
         if (S->exc > 0.0f) { S->hold = S->exc; S->exc = 0.0f; }
         S->fb += (S->hold - S->fb) * (S->hold > S->fb ? 0.006f : 0.0015f);   /* (the vactrol: ~4 ms open, a pluck, never a click) */
-        S->hold *= 0.9996f;
+        S->hold = S->hold * 0.9996f + 1e-12f;
         float ic = fm_minf(inc * clampf(1.0f + fmv, fm_lb, fm_hb), fm_cap);
         S->ph += ic; S->ph -= fm_floorf(S->ph); S->ph2 += ic * BR[sp->var & 3]; S->ph2 -= fm_floorf(S->ph2);
         float m = sine_c(S->ph2) * (0.1f + 0.9f * shp) * (0.4f + 0.6f * S->fb);
@@ -1877,11 +1897,12 @@ static inline float ent_after(Src *S, float x, float en)
 #include "voice.h"
 #include "web.h"
 
-void engine_block_patch(Engine *e)
+SMALL void engine_block_patch(Engine *e)
 {
     Patch *p = e->p;
     int n = e->nblk, nsub = n / BLK;
     uint32_t c0 = e->clock ? e->clock() : 0;
+    if (e->W.sig) web_ahead(e, nsub);
     /* TANGLE: the cables' depth (0 none, 50 as dealt, 100 twice) */
     float T = (float)p->tangle * 0.01f, tg = (T < 0.5f ? T * 2.0f : 1.0f + (T - 0.5f) * 2.0f) * clampf(1.0f + e->l_tangle, 0.0f, 2.5f);
     /* the cables in use this block: from, to (an oscillator and its input, or a cutoff), the amount gliding across it */
@@ -1962,7 +1983,7 @@ void engine_block_patch(Engine *e)
         const float own_k = fm_sqrtf(e->dec_k);  /* (its own fall twice the envelope's time: on its own note the two together
                                                   * barely shorter than the envelope alone) */
         e->tk_now = tk;
-        if (e->W.sig) web_step(e, tk, tnow - fm_floorf(tnow));
+        if (e->W.sig) web_plug(e, sb);
         control_mods(e, beat, dts);
         for (int s = 0; s < NSRC; s++) control_src(e, s);
         control_voice(e);
@@ -2010,7 +2031,7 @@ void engine_block_patch(Engine *e)
         for (int v = 0; v < e->nv; v++) { Voice *V = &e->V[v]; voice_cut(e, V, fe8[v], vs->gt[v]); V->lpf += V->lpf_d * (float)BLK; V->hpf += V->hpf_d * (float)BLK; vs->ho[v] = V->hpf; }
         for (int s = 0; s < NSRC; s++) {
             Src *S = &e->S[s];
-            S->gl += S->gl_d * (float)BLK; S->gr += S->gr_d * (float)BLK; vs->gl[s] = S->gl; vs->gr[s] = S->gr; vs->grp[s] = (uint8_t)e->grp[s];
+            S->gl += S->gl_d * (float)BLK; S->gr += S->gr_d * (float)BLK; if (fm_fabsf(S->gl) < 1e-8f) S->gl = 0.0f; if (fm_fabsf(S->gr) < 1e-8f) S->gr = 0.0f; vs->gl[s] = S->gl; vs->gr[s] = S->gr; vs->grp[s] = (uint8_t)e->grp[s];
             if (own_gate) own_life(S, vs->own[s], own_hold && S->own_on, own_k); else for (int q = 0; q < BLK / 8; q++) vs->own[s][q] = S->own;
             if (e->lvl[s] && !(al && algo_is_mod(al, s))) vs->heard |= (uint8_t)(1u << s);   /* (EACH: the ones heard, each through its own voice) */
             if (p->s[s].type != T_FREEZE) vs->fz |= (uint8_t)(1u << s);
@@ -2030,8 +2051,9 @@ void engine_block_patch(Engine *e)
     }
     int w = 0; for (int i = ei; i < e->nq; i++) e->q[w++] = e->q[i];
     e->nq = w;
-    for (int s = 0; s < NSRC; s++) { Src *S = &e->S[s]; float ev = e->V[e->grp[s]].env; e->meter[s] = fm_minf(1.0f, S->meter * 1.5f * ev); S->meter *= 0.6f; e->env_s[s] = ev; }
+    for (int s = 0; s < NSRC; s++) { Src *S = &e->S[s]; float ev = e->V[e->grp[s]].env; e->meter[s] = fm_minf(1.0f, S->meter * 1.5f * ev); S->meter = S->meter > 1e-9f ? S->meter * 0.6f : 0.0f; e->env_s[s] = ev; }
     e->tick += (uint32_t)(e->frac + e->rate * (float)n); e->frac = e->frac + e->rate * (float)n; e->frac -= fm_floorf(e->frac);
     e->beat = (float)(e->tick % ((uint32_t)TPB * 4096u)) / (float)TPB + e->frac / (float)TPB;
+    drone_work();
     if (e->clock) e->cost_patch = (float)(e->clock() - c0);
 }

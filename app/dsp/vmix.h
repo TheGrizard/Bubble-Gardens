@@ -19,12 +19,12 @@ static float vm_zero[BLK];
  * eighth sample, glided between */
 static SP_FN void ladder(float *restrict st, float *restrict b, const float *restrict gt, float lk, float lcomp)
 {
-    float s0 = st[0], s1 = st[1], s2 = st[2], s3 = st[3];
+    float s0 = st[0], s1 = st[1], s2 = st[2], s3 = st[3], wh = 1e-9f;
     for (int q = 0; q < BLK / 8; q++, b += 8, gt += 2) {
         float G = gt[0], iv = gt[1]; const float Gd = (gt[2] - G) * 0.125f, ivd = (gt[3] - iv) * 0.125f;
         for (int j = 0; j < 8; j++) {
             G += Gd; iv += ivd;
-            const float in = b[j], G2 = G * G;
+            const float in = b[j] + wh, G2 = G * G; wh = -wh;   /* (fx.c's WHISPER: a gap's nothing never into the denormals) */
             float y4 = (G2 * G2 * in + (1.0f - G) * (G * (G * (G * s0 + s1) + s2) + s3)) * iv;
             float u = 0.5f * (in - lk * y4);     /* (softly saturated: a cubic, no division) */
             u = u > 1.5f ? 1.0f : u < -1.5f ? -1.0f : u - u * u * u * (4.0f / 27.0f);
@@ -48,6 +48,7 @@ static SP_FN void highpass(float *restrict lp_, float *restrict bp_, float *rest
         lp += ho * bp; float h = x - lp - 1.2f * bp; bp += ho * h;
         b[j] = x + (h - x) * w; ho0 += hod; w += wd;
     }
+    if (fm_fabsf(lp) < 1e-12f && fm_fabsf(bp) < 1e-12f) lp = bp = 0.0f;
     *lp_ = lp; *bp_ = bp;
 }
 /* a step times a level given at each eighth sample (from p), glided between: an envelope */

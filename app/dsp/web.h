@@ -153,12 +153,12 @@ static void web_mutate(Web *W, const Patch *p, uint32_t seed, uint32_t i)
 /* ---- running it */
 static float wrnd(Web *W) { W->r = W->r * 1664525u + 1013904223u; return (float)(W->r >> 8) * (1.0f / 16777216.0f); }
 static float wtri(float ph) { return ph < 0.5f ? 4.0f * ph - 1.0f : 3.0f - 4.0f * ph; }
-static void wslew(float *v, float to, float k) { *v += (to - *v) * k; }
+static void wslew(float *v, float to, float k) { const float x = *v + (to - *v) * k; *v = fm_fabsf(x) < 1e-9f ? 0.0f : x; }
 static float wdac(const Web *W, int i) { const unsigned r = W->reg; return (float)((r >> W->tap[i][0] & 1u) + 2u * (r >> W->tap[i][1] & 1u) + 4u * (r >> W->tap[i][2] & 1u)) * (1.0f / 7.0f); }
 static void web_shift(Web *W, int bit) { W->reg = (W->reg << 1 | (unsigned)(bit & 1)) & 0xFFu; }
 
 /* a voice struck: its pitch and length read off what's plugged in just now */
-static void web_note(Engine *e, int s, uint32_t tk, int deg, float vel, float dec)
+static SMALL void web_note(Engine *e, int s, uint32_t tk, int deg, float vel, float dec)
 {
     Web *W = &e->W; const Patch *p = e->p; const WVoice *v = &W->v[s]; const int q = s == 2, raw = web_raw(p);
     if (seq_rests(e, q, tk)) return;
@@ -173,12 +173,13 @@ static void web_note(Engine *e, int s, uint32_t tk, int deg, float vel, float de
     Ev n; memset(&n, 0, sizeof n); n.tick = tk; n.src = (uint8_t)s; n.deg = (int8_t)clampi(deg, -40, 60); n.vel = (uint8_t)clampi((int)(vel * 127.0f), 8, 127);
     n.gate = (uint16_t)clampi((int)(24.0f * fm_exp2f(dec)), 6, 384); n.q = (uint8_t)q; n.flags = (uint8_t)((EF_Q1 << q) | (pu == PU_SLIDE ? SF_SLIDE : 0));
     n.qv = (int8_t)clampi((int)(W->cv[v->pcv] * 200.0f) - 100, -100, 100);
-    start_note(e, &n);
-    if (v->fol && !p->s[3].level) { n.src = 3; n.flags = 0; start_note(e, &n); }
+    n.sub = W->at_fr;                            /* (v2.11: into the block's queue, played as its own step comes: web_ahead) */
+    if (e->nq < EVQ) e->q[e->nq++] = n;
+    if (v->fol && !p->s[3].level && e->nq < EVQ) { n.src = 3; n.flags = 0; e->q[e->nq++] = n; }
     if (MUTED(e, s) || !e->lvl[s] || algo_is_mod(p->algo, s)) W->fake[s] = 0.12f + 0.2f * wrnd(W);   /* (KRELL's: one not heard still dies away, and starts the next) */
     if (e->midi_on && !raw) midi_note(e, 1 + q, root_note(p) + deg_note(&SCALES[p->scale % NUM_SCALES], 0, deg) + 12 * p->s[s].octave, (int)(vel * 127.0f), (int)((float)n.gate / (e->rate * (float)BLKN)) + 1);
 }
-static void web_fire(Engine *e, int s, uint32_t tk)
+static SMALL void web_fire(Engine *e, int s, uint32_t tk)
 {
     Web *W = &e->W; const Patch *p = e->p; const WVoice *v = &W->v[s];
     const float len = (float)p->q[0].slide * 0.02f, rg = web_raw(p) ? 1.0f : W->range;
@@ -195,7 +196,7 @@ static void web_fire(Engine *e, int s, uint32_t tk)
 }
 
 /* a control step: the modules, then what they're plugged into. tk: the tick, fr past it; dt the step in seconds */
-static void web_step(Engine *e, uint32_t tk, float fr)
+static SMALL void web_step(Engine *e, uint32_t tk, float fr)
 {
     Web *W = &e->W; const Patch *p = e->p; const int k = web_kind(p), raw = web_raw(p), hold = web_hold(p); const float dt = BLK_S;
     const int run = e->playing && (int32_t)(tk - W->start) >= 0, frz = e->pu_eff == PU_FREEZE;
@@ -329,7 +330,7 @@ static void web_step(Engine *e, uint32_t tk, float fr)
             if (k == WEB_RIPPED) { const float sw = wtri(W->lph[3]) * (W->mode == 1 || W->mode == 4 ? 26.0f : 0.0f); to += s == 1 ? -0.6f * sw : s == 2 ? 0.0f : sw; }
             if (!run) to = 0.0f;                 /* (the keys: in tune) */
             W->pg[s] += (to - W->pg[s]) * (v->slide > 2 ? 1.0f / (1.0f + (float)v->slide * 1.378f) : 0.5f);
-            semi += W->pg[s] + (float)v->esw * E[s] * E[s] * (1.0f - W->hot);
+            semi += W->pg[s];                    /* (and its envelope's own sweep: web_plug) */
         }
         W->jsemi[s] = semi;
         const float xl = e->pu_x[PX_LFOS], lq = xl > 0.0f ? 2.0f * cv[s == 1 ? CV_L2 : s == 2 ? CV_L1 : CV_L3] - 1.0f : 0.0f;   /* (the black key's LFOS: the web's own, all of
@@ -344,7 +345,8 @@ static void web_step(Engine *e, uint32_t tk, float fr)
             if (run && k == WEB_RIPPED) { const float chp = W->lph[3] * (float)(4 << (W->mode & 1)); if (W->gap || (W->mode >= 2 && s != 2 && chp - fm_floorf(chp) > 0.5f)) lv = 0.0f; }
             if (run && k == WEB_SHORT && W->wild > 0.85f && s != 2) { const float chp = (float)(tk % 96u) * (0.12f + 0.05f * (float)s); if (chp - fm_floorf(chp) > 0.5f) lv = 0.0f; }
         }
-        W->jlvl[s] += (lv - W->jlvl[s]) * 0.45f;   /* (~1.2 ms: never a click) */
+        W->jlvl[s] += (lv - W->jlvl[s]) * 0.45f; if (W->jlvl[s] < 1e-6f) W->jlvl[s] = 0.0f;   /* (~1.2 ms: never a click; shut is
+                                                  * shut: v2.11, left to creep on it took all it's multiplied by into the denormals) */
     }
     const float storm = k == WEB_SHORT && W->wild2 > 0.8f ? 5.0f : k == WEB_RIPPED && W->mode == 0 ? 5.0f : 1.0f;   /* (now and then the loops let go) */
     for (int i = 0; i < NCAB; i++) {
@@ -353,7 +355,31 @@ static void web_step(Engine *e, uint32_t tk, float fr)
         if (w->env) a *= 0.22f + 0.78f * E[w->env - 1];
         if (w->gate && run) a *= (float)(g >> w->gate & 1u);
         if (w->storm) a *= storm;
-        W->jcab[i] += (a - W->jcab[i]) * k2;
+        W->jcab[i] += (a - W->jcab[i]) * k2; if (fm_fabsf(W->jcab[i]) < 1e-6f) W->jcab[i] = 0.0f;
+    }
+}
+/* v2.11: a block's eight steps of the modules together, before the voices' (they were each step's, in among 30 KB of other code:
+ * more than the instruction cache holds, so every step fetched it all from the flash again): what comes out kept a step at a time
+ * (W->st), the notes put in the block's queue at their own steps. What they hear of the voices (an envelope's end, a wave sampled)
+ * is the last block's, at most 5.8 ms ago */
+static SMALL void web_ahead(Engine *e, int nsub)
+{
+    Web *W = &e->W;
+    for (int sb = 0; sb < nsub; sb++) {
+        const float tnow = e->frac + e->rate * (float)((sb + 1) * BLK), fr = tnow - fm_floorf(tnow);
+        W->at_fr = fr > 0.002f ? fr - 0.002f : 0.0f;   /* (a hair early: its own step, whatever the rounding) */
+        web_step(e, e->tick + (uint32_t)tnow, fr);
+        WStep *t = &W->st[sb]; t->hot = W->hot;
+        for (int s = 0; s < NSRC; s++) { t->semi[s] = W->jsemi[s]; t->lp[s] = W->jlp[s]; t->shp[s] = W->jshp[s]; t->pan[s] = W->jpan[s]; t->es[s] = W->jes[s]; t->lvl[s] = W->jlvl[s]; }
+    }
+}
+/* a step's, plugged in: and the envelopes into the pitches, as they are now */
+static SMALL void web_plug(Engine *e, int sb)
+{
+    Web *W = &e->W; const WStep *t = &W->st[sb]; const int raw = web_raw(e->p);
+    for (int s = 0; s < NSRC; s++) {
+        float semi = t->semi[s]; if (raw && W->v[s].esw) { const float en = e->V[e->grp[s]].env; semi += (float)W->v[s].esw * en * en * (1.0f - t->hot); }
+        W->jsemi[s] = semi; W->jlp[s] = t->lp[s]; W->jshp[s] = t->shp[s]; W->jpan[s] = t->pan[s]; W->jes[s] = t->es[s]; W->jlvl[s] = t->lvl[s];
     }
 }
 /* each block: patched again if its settings changed (a clip, REC, EVOLVE) */

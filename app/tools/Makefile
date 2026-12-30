@@ -12,3 +12,5 @@ clean-render:
 fuzz: ../dsp/*.c ../dsp/*.h fuzz.c
 	$(CC) $(CFLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -o fuzz fuzz.c $(SRC) -lm
 .PHONY: clean-render
+denorm: ../dsp/*.c ../dsp/*.h denorm.c
+	$(CC) $(CFLAGS) -o denorm denorm.c $(SRC) -lm
