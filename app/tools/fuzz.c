@@ -83,6 +83,7 @@ int main(int argc, char **argv)
         long blocks = (long)(secs * 44100.0 / BLKN); double pk = 0; long quiet = 0, none = 0; int nan = 0;
         for (long b = 0; b < blocks; b++) {
             if (ri(40) == 0) eng.pu = ri(3) ? 0 : ri(NUM_PU);              /* (black keys mashed) */
+            if (ri(60) == 0) { eng.frz_lat = (uint8_t)(ri(3) == 0); eng.frz_under = (uint8_t)(ri(2)); eng.frz_ghost = (uint8_t)(ri(2)); eng.frz_life = (float)ri(4) * 0.5f; }          /* (FREEZE held under them) */
             if (ri(60) == 0) engine_key(&eng, ri(2), ri(30) - 10, 1 + ri(127));   /* (keys) */
             if (ri(400) == 0) { eng.playing = !eng.playing; if (!eng.playing) engine_all_off(&eng); }
             if (ri(150) == 0) { engine_hear(&eng, ri(2) ? 36 : 38, 1 + ri(127)); }

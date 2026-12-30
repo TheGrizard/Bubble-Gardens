@@ -173,7 +173,7 @@ static void start(void)
 {
     engine_init(&eng, &pt);
     eng.playing = 1; eng.sync_req = 1; eng.midi = 0;
-    if (getenv("PU")) eng.pu = atoi(getenv("PU"));   /* (PU=n: a black key held all the render: 9 OCTAVE DOWN...) */
+    if (getenv("PU")) { eng.pu = atoi(getenv("PU")) % 100; eng.frz_lat = atoi(getenv("PU")) >= 100; eng.frz_under = atoi(getenv("PU")) >= 200; }   /* (PU=n: a black key held all the render: 9 OCTAVE DOWN...; 100 more: over a held FREEZE; 200: that under the music) */
     eng.clean = env_i("CLEAN", 0);
 }
 

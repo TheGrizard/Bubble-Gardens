@@ -134,6 +134,7 @@ void engine_init(Engine *e, Patch *p)
 {
     wt_make();
     memset(e, 0, sizeof *e);
+    e->frz_pump = 0.9f; e->frz_lvl = 1.05f; e->frz_life = 1.0f;
     e->base = p; e->live = *p; e->p = &e->live;
     rng_seed(&e->rng, p->seed ^ 0xB0BBu);
     for (int s = 0; s < NSRC; s++) {
@@ -384,12 +385,15 @@ static SMALL void live_make(Engine *e, int jump)
 #define SL_(f, n) { (uint8_t)__builtin_offsetof(Patch, f), n }
     static const uint8_t SLOW[][2] = { SL_(reso, 8), SL_(lp, 8), SL_(squelch, 8), SL_(comp, 3), SL_(lofi, 8), SL_(lofitype, 8) };
     enum { NSLOW = sizeof SLOW / sizeof SLOW[0] };
-    uint8_t was[NSLOW], ty[NSRC], *b = (uint8_t *)&e->live; const uint8_t al = e->live.algo;
+    uint8_t was[NSLOW], ty[NSRC], *b = (uint8_t *)&e->live; const uint8_t al = e->live.algo, vm0 = e->live.vmode;
     for (int i = 0; i < NSLOW; i++) was[i] = b[SLOW[i][0]];
     for (int s = 0; s < NSRC; s++) ty[s] = e->live.s[s].type;
     e->live = *e->base; if (e->locks) locks_over(&e->live, e->locks, e->clip & 15);
     if (e->W.sig) for (int s = 0; s < NSRC; s++) if (e->W.ty[s]) e->live.s[s].type = (uint8_t)(e->W.ty[s] - 1);   /* (RIPPED's, swapped by itself) */
     if (jump) { for (int s = 0; s < NSRC; s++) e->S[s].ty_w = 0; return; }
+    if (e->live.vmode != vm0) { if (dr.dry > 0.0f) { dr.mute = 1; e->live.vmode = vm0; } else dr.mute = 0; }   /* (VOICES: the envelopes change hands, a click
+                                                  * mid-note, v3.1: the voices out first, ~15 ms, and back in, the effects' tails ringing on) */
+    else dr.mute = 0;
     for (int i = 0; i < NSLOW; i++) { const int o = SLOW[i][0], m = SLOW[i][1], d = (int)b[o] - (int)was[i]; if (d > m) b[o] = (uint8_t)(was[i] + m); else if (d < -m) b[o] = (uint8_t)(was[i] - m); }
     int all = 0; for (int s = 0; s < NSRC; s++) all |= e->S[s].ty_g > 0.05f;
     const int hold = e->live.algo != al && all; if (hold) e->live.algo = al;
@@ -667,7 +671,8 @@ static void guard_step(Engine *e, float dt)
     if (now > 0.92f && e->g_wait <= 0.0f) {
         const int fx = e->cores > 1 ? e->load[1] > e->load[0] : !e->eased_fx;
         e->g_wait = 0.4f; e->g_hold = 12.0f;     /* (time for that to tell before anything more) */
-        if (fx) e->eased_fx = 1;
+        if (dr.wet > 0.0f && !e->eased_dr && fx) e->eased_dr = 1;
+        else if (fx) e->eased_fx = 1;
         else {
             int best = -1, on = 0; float lv = 1e9f;
             for (int s = 0; s < NSRC; s++) {
@@ -677,12 +682,18 @@ static void guard_step(Engine *e, float dt)
             }
             if (best >= 0 && on - audible(e, best) > 0) e->eased |= (uint8_t)(1u << best); else e->eased_fx = 1;   /* (never the last one heard) */
         }
-    } else if (now < 0.72f && (e->eased || e->eased_fx)) {
-        if ((e->g_hold -= dt) <= 0.0f) { e->eased = e->eased_fx = 0; e->g_wait = 0.4f; }
+    } else if (now < 0.72f && (e->eased || e->eased_fx || e->eased_dr)) {
+        if ((e->g_hold -= dt) <= 0.0f) { e->eased = e->eased_fx = e->eased_dr = 0; e->g_wait = 0.4f; }
     }
 }
 SMALL void engine_block_begin(Engine *e, int nsub)
 {
+    if (e->back_on) {                            /* (CLEAR CHANGES: from here on as if every knob had been turned back at once) */
+        Patch *b = e->base; const uint8_t tempo = b->tempo, lowcut = b->lowcut, arr = b->arr, cr = b->cr;
+        *b = *e->back_p; b->tempo = tempo; b->lowcut = lowcut; b->arr = arr; b->cr = cr;
+        if (e->locks) for (int i = 0; i < NLOCK; i++) e->locks->l[i] = e->back_l->l[i];
+        e->back_on = 0;
+    }
     live_make(e, 0);
     if (e->guard && e->bpm > 0.0f) guard_step(e, (float)(nsub * BLK) / SR);
     {   const Patch *q = e->p; float ts = ETIME_VAL[spc_get(q, SPC_ETIME)];
@@ -777,7 +788,7 @@ SMALL void engine_block_begin(Engine *e, int nsub)
         }
         if (!p->brk || !e->playing) e->pu_auto = 0;
         e->pu_eff = e->pu ? e->pu : e->pu_auto;
-        drone_step(e->pu == PU_DRONE || e->frz_lat, nsub);
+        drone_step(e, e->pu == PU_DRONE || e->frz_lat, nsub);
     }
     if (e->pu_eff != PU_FREEZE) {                /* (FREEZE: the step playing as it was pressed, again and again; v2.6: where
                                                   * neither sequencer's is a note, the last note each played, never a silence) */
@@ -985,6 +996,7 @@ static SMALL void start_note(Engine *e, const Ev *v)
     UiNote u = { (uint8_t)s, (uint8_t)clampi((int)S->note_t, 0, 127), v->vel };
     e->uiq[e->uiq_head % UI_Q] = u; e->uiq_head++;
     e->events[s]++;
+    if (!(p->s[s].sflags & SX_HOLD) && audible(e, s)) e->hit = fm_maxf(e->hit, 0.45f + 0.55f * (float)v->vel * (1.0f / 127.0f));
     if (engine_note_hook) engine_note_hook(s, v->tick, (int)S->note_t, v->vel, tie, v->flags);
     if (al && !algo_is_mod(al, s))               /* (its modulators to its note: in tune, as a DX's operators) */
         for (int m = 0; m < NSRC; m++) if (m != s && algo_is_mod(al, m) && algo_root(al, m) == s) {
@@ -2019,6 +2031,9 @@ SMALL void engine_block_patch(Engine *e)
         }
         beat += dbeat;
         float fe8[NSRC][BLK / 8]; int live[NSRC];
+        if (e->hit > 0.0f) e->hit_t = tk;        /* (what pumps a FREEZE by itself: the notes, and the beat where none has been for most of one) */
+        if (tk / (uint32_t)TPB != e->hit_b) { e->hit_b = tk / (uint32_t)TPB; if (e->playing && tk - e->hit_t > (uint32_t)(TPB * 5 / 8)) e->hit = 0.85f; }
+        vs->hit = e->hit; e->hit = 0.0f;
         vs->nv = (uint8_t)e->nv; vs->live = vs->heard = vs->fz = vs->cut = 0; vs->own_on = (uint8_t)own_gate;
         for (int v = 0; v < e->nv; v++) {
             live[v] = voice_env(e, &e->V[v], vca_of(e, v), b_env[v], b_evl[v], fe8[v]); if (live[v]) vs->live |= (uint8_t)(1u << v);

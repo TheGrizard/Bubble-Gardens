@@ -412,3 +412,24 @@ effects) shared by all four oscillators: one voice.
   block, ~70 ms), forty sines at half the rate, the voices not worked out meanwhile. PU_FREEZE (the step repeated) is BREAKS' only. FZ_N 55296 (was
   65536) to make its room. Latching either order (`oct_tap`), OCT- to the bar's end (it was two bars), a latched FREEZE under other keys (`frz_lat`).
   The clip playing flashes, what's next is lit (`engine_clip_after`).
+- v3.1 (the owner's, 30 December 2026). CLEAR CHANGES, HOME held + SAVE ("something like the elektron clear changes back to saved ... on these recs
+  if unsaved"): `clean_p` / `clean_lk` kept as each patch arrives (`clean_keep` in after_switch and save_patch, `clean_boot`), `alt_p` the changes, for
+  the way back; the engine puts it in at the next block (`back_on`), tempo, LOW CUT, ARRANGE, TAKE TURNS and the CHAIN left. HOME's press leaves the
+  page, `home_from` goes back to it. VOICES changing (this, or its knob) clicked mid-note (up to 16 times the loudest edge): `dr.mute`, the voices out
+  15 ms first (live_make). TAKE TURNS sticks through REC and REC no longer deals it (`deal_form`). Black keys: 8 FREEZE, 9 STUTTER, 10 SCATTER (plain; the
+  two together PU_SCATST); PU_LANES off the keys (its code kept, render's PU=14). He asked for SCATTER always stuttering, then for the two apart.
+  FREEZE again ("a slight pause before it kicks in and it sounds kind of similar everytime"): v3.0's took 139 ms to come in and made everything smooth
+  static sines from the last 0.37 s. Now the newest 93 ms (silences never kept), three blocks, all in after 41 ms; 64 partials carried on from their own
+  phases, noise kept noisy (`nz`), a sweep, drift and spread dealt each press; fx core 82-93 M/s while held. Side branches: never named like a tag (a
+  branch "v2.11" stopped the release of that name). Then, on hearing it: "a bit flat with
+  just freeze" (LIFE in drone_step: bubbles, breathing in time, a second sweep, some reverb always) and "would be cool to use scatter and stutter on the
+  frozen sound" (`drone_keys`: every other key works on the drone; `frz_lat` is FREEZE held OR latched; in v3.0 only REVERB and ECHO had reached it).
+  And ("in parallel to the music running over the top ... sort of side chains pump the frozen sound"; "an fx config setting to choose plain freeze or
+  side chain freeze"): `frz_under`, 32 partials under the voices, ducked by their level now against lately (drone_mix's PUMP); FREEZE's page, PG_FRZ (28),
+  FX's last; its four settings in spare bits of `once` and `vis` (0 the default, SET_VER still 7). STUTTER and SCATTER are the notes' alone under the
+  music (his: "work on the notes not the audio right?"). The guard's first call with a drone on is `eased_dr` (sixteen partials). ASKED FOR NEXT: the
+  black keys' effects as MATRIX destinations ("could then automate the freeze etc"): new numbers go after SPACE's (NCDST), and a patch using them must
+  still load in older versions (as pers_pack does it).
+  LO-FI's DISTORTION and FOLD ticked under anything smooth (their level follower jumped at each step's rise): only a real attack jumps now (fx.c, df_env).
+  Then ("I wanted the side chaining to be when freeze is on its own as an option"): MODE PLAIN, PUMP (`frz_ghost`: all stops, each note's start, `VStep.hit`,
+  still ducks the drone), UNDER (`frz_under`), BOTH (held plain, latched for good under). He said to build and try it on the FM-1 for the load.

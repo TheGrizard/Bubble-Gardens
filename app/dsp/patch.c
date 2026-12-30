@@ -967,7 +967,7 @@ static int bloom_stab(const Patch *p) { int t = p->s[p->q[1].to[0] % NSRC].type;
  * polish (the chorus, the glue) not always on; the roles broken now and then */
 int patch_temper = 0, patch_temper_force = -1;
 static void deal_prog(Patch *p, uint32_t seed);
-static void deal_form(Patch *p, uint32_t seed);
+static void deal_form(Patch *p);
 const char *const TEMPER_NAME[NUM_TEMPERS] = { "TAME", "ALIVE", "FERAL" };
 
 static int ratio_whole(int r) { return r <= 5; }   /* (1:1 2:1 3:1 4:1 1:2 3:2: a harmonic between them) */
@@ -1694,7 +1694,7 @@ void patch_roll(Patch *p, uint32_t seed, int all)
     if (p->pers == PERS_TEMPLE) temple_calm(p, 1);
     if (p->pers == PERS_FIZZ) fizz_define(p, 3);
     new_part(p, seed, 15);                        /* (v2.1: the personalities remade) */
-    deal_prog(p, seed); deal_form(p, seed);
+    deal_prog(p, seed); deal_form(p);
     p->ext[0] |= EXT_CLIPS;                       /* (v2.1: ARRANGE plays through the clips) */
     if (is_new(p)) p->arr = 0;                   /* (v2.1, the owner's: ARRANGE off from REC; latched on from the keys) */
 }
@@ -1773,22 +1773,9 @@ static void deal_prog(Patch *p, uint32_t seed)
     else { int x = rng_int(&t, 10); p->prog_bars = (uint8_t)(x < 1 ? 0 : x < 7 ? 1 : 2); }
 }
 
-/* ARRANGE and TAKE TURNS dealt (v1.5, the owner's): FIZZ and BLOOM arranged in sections half the time, TEMPLE's and
- * SWAMP's two sequencers answering each other more often */
-static void deal_form(Patch *p, uint32_t seed)
-{
-    Rng t; rng_seed(&t, seed ^ 0xF0A3u);
-    static const float PA[NUM_PERS] = { 0.25f, 0.55f, 0.3f, 0.25f }, PC[NUM_PERS] = { 0.15f, 0.08f, 0.35f, 0.45f };
-    p->arr = 0; p->cr = 0;
-    if (rng_chance(&t, PA[p->pers % NUM_PERS])) {
-        int x = rng_int(&t, 20);
-        p->arr = (uint8_t)(p->pers == PERS_TEMPLE ? 3 : p->pers == PERS_BLOOM ? (x < 3 ? 1 : x < 15 ? 2 : 3) : p->pers == PERS_FIZZ ? (x < 6 ? 1 : 2) : (x < 10 ? 2 : 3));
-    }
-    if (rng_chance(&t, PC[p->pers % NUM_PERS])) {
-        int x = rng_int(&t, 10);
-        p->cr = (uint8_t)(p->pers == PERS_SWAMP ? (x < 5 ? 1 : 2) : p->pers == PERS_TEMPLE ? (x < 6 ? 3 : 2) : 2);
-    }
-}
+/* the track's form: ARRANGE and TAKE TURNS off. Both are yours, sticking through REC (ARRANGE since v2.5, TAKE TURNS since v3.1: from v1.5
+ * REC had dealt them, SWAMP and TEMPLE most often) */
+static void deal_form(Patch *p) { p->arr = 0; p->cr = 0; }
 
 /* STYLES (v1.5 trial, the owner's: FIZZ and BLOOM "don't sound very good", "four sounds randomly layered, muddy and
  * blurry"; references FIZZ: Aphex Twin, Squarepusher, Boards of Canada, Plaid; BLOOM: Chlar, Ben Pest, Richie Hawtin,
@@ -1872,7 +1859,7 @@ void patch_roll_patterns(Patch *p, uint32_t seed)
         if (p->pers == PERS_BLOOM) bloom_seqs(p, &r, st); else { fizz_seqs(p, &r); fizz_define(p, 2); }
     }
     new_part(p, seed ^ 0x5EEDu, 2);
-    deal_prog(p, seed ^ 0x5EEDu); deal_form(p, seed ^ 0x5EEDu);   /* (new sequencers: a new progression under them, a new form) */
+    deal_prog(p, seed ^ 0x5EEDu); deal_form(p);   /* (new sequencers: a new progression under them, a new form) */
     if (is_new(p)) p->arr = 0;
 
 }

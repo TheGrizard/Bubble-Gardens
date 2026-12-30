@@ -23,7 +23,7 @@ extern int engine_raw;
 #include "vmix.h"
 #include "drone.h"
 static Space spc PLAT_POOL;
-void engine_fx_init(void) { space_init(&spc); vm = (__typeof__(vm)){ .ow = 0.0f }; memset(&dr, 0, sizeof dr); memset(dr_ring, 0, sizeof dr_ring); dr.dry = 1.0f; dr.rnd = 0x7E57u; }
+void engine_fx_init(void) { space_init(&spc); vm = (__typeof__(vm)){ .ow = 0.0f }; memset(&dr, 0, sizeof dr); memset(dr_ring, 0, sizeof dr_ring); dr.dry = dr.g0 = dr.gt = dr.pg = dr.rg = 1.0f; for (int i = 0; i < ENGINE_SUB; i++) dr.gs[i] = 1.0f; dr.rnd = 0x7E57u; }
 void engine_fx_begin(Engine *e, int nsub)
 {
     space_prep(&spc, e->spk.rdec, e->spk.rtone, e->spk.etype, e->spk.rep, e->spk.trl, e->spk.ect, e->spk.held, e->spk.time_s, nsub);
@@ -172,7 +172,7 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
         float dl[BLK], dr_[BLK], rs[BLK], es[BLK]; const float dry = dr.dry; const int frozen = dr.on;
         if (dry <= 0.0f && frozen) for (int j = 0; j < BLK; j++) dl[j] = dr_[j] = rs[j] = es[j] = 0.0f;   /* (all the drone's: the voices not worked out) */
         else voices_mix(e, e->dcur ^ 1, sb, dl, dr_, rs, es);
-        drone_mix(&vsteps[e->dcur ^ 1][sb], dl, dr_, rs, es);
+        drone_mix(&vsteps[e->dcur ^ 1][sb], sb, dl, dr_, rs, es);
         {   /* the DC blocker (~10 Hz): what the oscillators' drives and the tangles leave, out whatever LOW CUT says */
             /* (WHISPER, v3.0: a sample up, a sample down, 200 dB under: in the gaps this once died away through the denormals for a
              * quarter of a second, and everything after it with it, each four or five times as slow to work out) */
@@ -236,8 +236,9 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
                 for (int j = 0; j < BLK; j++) pk = fm_maxf(pk, fm_maxf(fm_fabsf(bl[j]), fm_fabsf(br[j])));
                 float env0 = e->df_env, env1 = fm_maxf(pk, env0 * 0.9942f);
                 e->df_env = env1;
-                if (env1 > env0) env0 = env1;    /* (rising: the step's own peak from its first sample (it's already here),
-                                                  * never a note's attack met by the quiet before it, and cracked) */
+                if (env1 > env0 * 2.0f) env0 = env1;   /* (a note's attack: the step's own peak from its first sample (it's already here), never
+                                                  * met by the quiet before it, and cracked; v3.1: a slower rise is glided like the rest: it stepped,
+                                                  * a tick every few ms under anything smooth, FREEZE's drone say) */
                 const float ne0 = env0 + 0.01f, ne1 = env1 + 0.01f, iv0 = 1.0f / ne0, iv1 = 1.0f / ne1;
                 const float ned = (ne1 - ne0) * dk, ivd = (iv1 - iv0) * dk;
                 /* DISTORTION: unity for the quiet parts, the peaks squashed, lopsided; its curve set for the step */
@@ -331,7 +332,8 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
              * Reality's kick and the leveller hold them with the rest */
             const float sg_ = e->space_g * e->clean_g;   /* (the guard's: faded out, then not worked out at all) */
             e->space_g = clampf(e->space_g + (e->eased_fx ? -0.02f : 0.02f), 0.0f, 1.0f);
-            if (e->space_g > 0.0f || sg_ > 0.0f) space_run(&spc, rs, es, bl, br, e->spk.rtype, e->spk.etype, e->spk.time_s, sg_, e->space_g * e->clean_g);
+            const float rg = dr.rg; dr.rg += ((dr.ghost ? dr.pg : 1.0f) - rg) * 0.5f; if (dr.rg > 0.9999f) dr.rg = 1.0f;   /* (a FREEZE pumped by itself: its reverb and echoes with it) */
+            if (e->space_g > 0.0f || sg_ > 0.0f) space_run(&spc, rs, es, bl, br, e->spk.rtype, e->spk.etype, e->spk.time_s, sg_ * rg, e->space_g * e->clean_g * dr.rg);
         }
         {   /* COMP (its ears: quick to rise, slow to fall, as COMP TYPE says), LOW CUT, the top (a gentle slope from ~6 kHz,
              * the air above left to Expectation Reality's hats, aliasing tamed), Expectation Reality's kick (the garden

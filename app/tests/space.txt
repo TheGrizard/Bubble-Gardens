@@ -128,5 +128,6 @@ expect page 12
 tap FX
 tap FX
 tap FX
+tap FX
 wait 200
 expect page 27

@@ -1,0 +1,119 @@
+# v3.1 (the owner's): HOME held + SAVE: CLEAR CHANGES, as an Elektron's reload: the patch back as it was rolled, or saved; again: the changes back
+wait 1500
+tap REC
+wait 7000
+expect pend 0
+expect saved -1
+# nothing turned yet: said so, nothing done
+press HOME
+tap SAVE
+release HOME
+wait 200
+expect nsaved 0
+shot clear_none.png
+# a knob turned, a clip's lock, the levels; BREAKS and ALGO; ARRANGE, TAKE TURNS, LOW CUT and the tempo are never part of it
+tap ENV
+tap ENV
+wait 200
+expect page 10
+turn K1 -100
+turn K1 33
+wait 200
+expect lp 66
+press HOME
+wait 50
+tap SAVE
+wait 50
+release HOME
+wait 300
+shot cleared.png
+expect nsaved 0
+expect page 10
+expect lpnot66 1
+expect cleansame 1
+# again: the changes back
+press HOME
+wait 50
+tap SAVE
+wait 50
+release HOME
+wait 300
+shot changes_back.png
+expect lp 66
+expect cleansame 0
+# with a clip's lock on it, which goes too, and comes back
+key w1 down 100
+wait 200
+turn K1 -8
+wait 100
+key w1 up
+wait 100
+expect locks 1
+press HOME
+tap SAVE
+release HOME
+wait 300
+expect locks 0
+expect cleansame 1
+press HOME
+tap SAVE
+release HOME
+wait 300
+expect locks 1
+expect lp 66
+# SAVE by itself saves, as ever: from there it's what's saved that comes back
+tap SAVE
+wait 1500
+expect nsaved 1
+expect saved 0
+expect cleansame 1
+turn K1 -8
+wait 100
+expect live.lp 34
+expect dirty 1
+press HOME
+tap SAVE
+release HOME
+wait 300
+expect live.lp 50
+expect lp 66
+expect dirty 0
+expect saved 0
+expect locks 1
+turn K1 -8
+wait 100
+tap PLAY
+wait 9000
+reboot
+wait 3000
+expect live.lp 34
+press HOME
+tap SAVE
+release HOME
+wait 300
+expect live.lp 50
+expect lp 66
+expect locks 1
+# TAKE TURNS stays as it's set through REC, whatever it's at
+tap SEQ
+wait 200
+expect page 31
+turn K3 -9
+turn K3 1
+wait 100
+expect cr 1
+tap REC
+wait 7000
+expect cr 1
+tap REC
+wait 7000
+expect cr 1
+expect pend 0
+turn K3 1
+wait 100
+press HOME
+tap SAVE
+release HOME
+wait 300
+expect cr 2
+expect played 1

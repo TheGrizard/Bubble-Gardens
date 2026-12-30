@@ -40,11 +40,11 @@ expect playing 1
 key b0 down 100
 wait 300
 expect pu 1
-key b7 down 100
+key b6 down 100
 wait 200
-expect pu 14
-expect pux4 100
-key b7 up
+expect pu 13
+expect pux3 100
+key b6 up
 wait 200
 expect pu 1
 key b0 up
@@ -168,14 +168,13 @@ wait 300
 expect pu 0
 key b7 down 100
 wait 200
-expect pu 14
-expect pux4 100
+expect pu 19
 key b7 up
 wait 300
 expect pu 0
 key b8 down 100
 wait 200
-expect pu 19
+expect pu 5
 key b8 up
 wait 300
 expect pu 0
@@ -190,168 +189,24 @@ expect pux1 0
 expect pux2 0
 expect pux3 0
 expect pux4 0
-# SCATTER: one press in five stutters as well
+# SCATTER just scatters (v3.1, the owner's; one press in five had stuttered too); it and STUTTER held together, both
 key b9 down 100
-wait 70
+wait 200
+expect pu 11
+key b8 down 100
+wait 100
+expect pu 18
 key b9 up
-wait 50
+wait 100
+expect pu 5
 key b9 down 100
-wait 70
+wait 100
+expect pu 18
+key b8 up
+wait 100
+expect pu 11
 key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-key b9 down 100
-wait 70
-key b9 up
-wait 50
-expect scatters 1
+wait 100
 expect pu 0
 # v3.0 (the owner's): latched the other way round too, as Expectation Reality's: the key held, OCT+ (for good) or OCT- (till the bar's
 # end) tapped; the keys' octave not moved
@@ -387,18 +242,18 @@ wait 2700
 expect pu 0
 # FREEZE: whatever's sounding held as a drone, let go with the key; latched, it holds on under another key
 expect drone 0
-key b8 down 100
-wait 400
+key b7 down 100
+wait 110
 expect pu 19
 expect drone 100
 expect partials 1
-key b8 up
+key b7 up
 wait 500
 expect drone 0
 press OCT+
-key b8 down 100
+key b7 down 100
 wait 100
-key b8 up
+key b7 up
 release OCT+
 wait 400
 expect drone 100
@@ -415,6 +270,142 @@ wait 500
 expect pu 0
 expect drone 0
 expect keyoct 0
+# with the music (v3.1, FREEZE's page): BOTH, held it all stops, latched for good the music's back over it; OCT- all stops; PLAIN, PUMP (all stops, the silent notes pump it) and UNDER either way
+key b7 down 100
+wait 200
+expect under 0
+expect voices 0
+press OCT+
+wait 60
+release OCT+
+wait 100
+expect under 0
+key b7 up
+wait 200
+expect under 1
+expect drone 100
+expect voices 100
+tap OCT+
+wait 500
+expect drone 0
+tap FX
+wait 100
+expect page 27
+tap FX
+tap FX
+tap FX
+tap FX
+tap FX
+wait 100
+expect page 28
+expect frz0 3
+expect frz1 6
+expect frz2 5
+expect frz3 2
+shot freeze.png
+turn K1 -1
+wait 100
+expect frz0 2
+key b7 down 100
+wait 200
+expect under 1
+expect ghost 0
+expect voices 100
+expect drone 100
+key b7 up
+wait 500
+turn K1 -1
+wait 100
+expect frz0 1
+key b7 down 100
+wait 300
+expect under 0
+expect ghost 1
+expect voices 0
+expect drone 100
+key b7 up
+wait 500
+turn K1 -1
+turn K2 1
+turn K3 -2
+turn K4 1
+wait 100
+expect frz0 0
+expect frz1 7
+expect frz2 3
+expect frz3 3
+expect vis 2
+press OCT+
+key b7 down 100
+wait 100
+key b7 up
+release OCT+
+wait 300
+expect under 0
+expect voices 0
+expect drone 100
+tap OCT+
+wait 500
+turn K1 3
+turn K2 -1
+turn K3 2
+turn K4 -1
+wait 100
+expect frz0 3
+tap HOME
+wait 200
+# the other keys work on its drone (v3.1): held under FREEZE held, or over it latched; STUTTER and SCATTER pressed first as well
+key b7 down 100
+wait 150
+key b8 down 100
+wait 100
+expect pu 5
+expect drone 100
+key b9 down 100
+wait 100
+expect pu 18
+expect drone 100
+key b8 up
+wait 100
+expect pu 11
+key b9 up
+wait 100
+expect pu 19
+expect drone 100
+key b3 down 100
+wait 300
+expect pu 9
+expect drone 100
+key b3 up
+wait 100
+expect pu 19
+key b7 up
+wait 500
+expect pu 0
+expect drone 0
+key b9 down 100
+wait 100
+key b7 down 100
+wait 200
+expect pu 11
+expect drone 100
+key b9 up
+wait 100
+expect pu 19
+key b7 up
+wait 500
+expect drone 0
+key b3 down 100
+wait 200
+key b7 down 100
+wait 200
+expect pu 19
+expect drone 100
+key b3 up
+key b7 up
+wait 500
+expect pu 0
+expect drone 0
 # REVERB and ECHO let go: a trail, for seconds, then the patch's own again
 wait 8000
 expect trail 0

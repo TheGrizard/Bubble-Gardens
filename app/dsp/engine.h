@@ -111,12 +111,13 @@ typedef struct {
 #endif
 /* what the second core needs of a control step to filter and mix the voices (v2.5; vmix.h): each value at the step's end
  * (gt, ev, own: at each eighth sample), glided to from the last */
-#define FZ_N 55296                       /* (FREEZE's memory of what's sounding: 2.5 s at half the rate) */
+#define FZ_N 53248                       /* (FREEZE's memory of what's sounding: 2.4 s at half the rate) */
 typedef struct {
     float gt[NSRC][2 * (BLK / 8)];       /* a voice's LOW PASS */
     float ev[NSRC][BLK / 8], own[NSRC][BLK / 8];   /* a voice's envelope and velocity; an oscillator's own life (VOICES ONE) */
     float gl[NSRC], gr[NSRC], rs[NSRC], es[NSRC], ho[NSRC];   /* an oscillator's level each side; a voice's sends, its HIGH PASS */
     float ow, hw, lk, lcomp;             /* how far the LOW PASS is out, the HIGH PASS in; the ladder's feedback and level */
+    float hit;                           /* (v3.1) a note begun in it, how hard (0 none): what pumps a FREEZE the music's silent under */
     uint8_t nv, live, heard, fz, own_on, cut, grp[NSRC];   /* (live: a bit a voice; heard, fz: a bit an oscillator; cut: a cable
                                           * into the HIGH PASS, in vcuth) */
 } VStep;
@@ -124,16 +125,20 @@ extern VStep vsteps[2][ENGINE_SUB];
 extern float vcuth[2][BLKN];
 extern int16_t fz_buf[FZ_N];
 extern volatile int fz_w;
-/* THE FREEZE (v3.0; drone.h): what's sounding held by forty sines */
-#define DR_P 40
-#define DR_N 8192                        /* (what it listens to: 0.37 s at half the rate; twice the transform's int16s: its floats' room) */
-#define DR_FFT 4096
-#define DR_LOG 11
+/* THE FREEZE (v3.0, v3.1; drone.h): what's sounding held by sixty-four sines */
+#define DR_P 64
+#define DR_N 8192                        /* (what it listens to: 0.37 s at half the rate) */
+#define DR_FFT 2048
+#define DR_LOG 10
 #define DR_READY 14
+#define DR_U 32                          /* (how many play under the music) */
 typedef struct {
     float c[DR_P], s[DR_P], kc[DR_P], ks[DR_P], al[DR_P], ar[DR_P], dl[DR_P], dr[DR_P];   /* (the sines: where each is, its step, its level each side) */
-    float a[DR_P], f[DR_P], ph[DR_P], hz[DR_P]; int16_t k[DR_P];   /* (each partial's level and pitch, its slow swell) */
-    float wet, dry, sr, se, o[2], rms; int n, nn; volatile int st, w; uint32_t rnd; uint8_t key, want, on, quick, idle;
+    float a[DR_P], f[DR_P], ph[DR_P], hz[DR_P], lx[DR_P], nz[DR_P], bb[DR_P], bt[DR_P]; int16_t k[DR_P];   /* (each partial's level and pitch, its slow swell, its octave, its noise) */
+    float wet, dry, sr, se, o[2], rms, age, grow, sp, sc, dn, dp, dc, lv;
+    float br, bs, am, gt, g0, gs[ENGINE_SUB], clk, hop, oct, hp, lp, sf, sl, fa, pg, rg, rel, lvl, dep; uint32_t slot;   /* (the other black keys on it: drone_keys) */
+    int n, nn, hush; volatile int st, w; uint32_t rnd;
+    uint8_t key, want, on, quick, idle, under, ghost, few; volatile uint8_t mute;   /* (mute: the voices out for a moment, VOICES changing) */
 } Drone;
 extern Drone dr; extern int16_t dr_ring[DR_N];
 /* THE WEB (v2.9; web.h): what's patched (made from the seed), and its modules' state */
@@ -248,6 +253,13 @@ struct Engine {
     volatile int pu_want; volatile float pu_press; int pu; float pu_mix, pu_lp, pu_hp, pu_x[NPX], pu_xc;   /* (pu: the black key held: a
                                                   * performance effect; pu_lp its LOW-PASS, glided) */
     volatile float pu_hpw, pu_lpw;
+    /* CLEAR CHANGES (v3.1, the owner's, as an Elektron's reload): this patch and these locks put in place of what's playing, at the next block,
+     * the sequencers and the clips running on; the tempo, LOW CUT, ARRANGE, TAKE TURNS and the CHAIN stay as they are */
+    const Patch *back_p; const Locks *back_l; volatile uint8_t back_on;
+    volatile float frz_pump, frz_lvl, frz_life;   /* (FREEZE's page: how hard the music ducks it and how loud it is under it, 0..1; how much it moves, 1 as made) */
+    uint8_t eased_dr;                    /* (the guard: FREEZE's drone down to its sixteen strongest, before anything else goes) */
+    float hit; uint32_t hit_t, hit_b; volatile uint8_t frz_ghost;   /* (a note begun this step, the beds' aside; and FREEZE's MODE PUMP: all stops, the silent notes pump it) */
+    volatile uint8_t frz_under;          /* (and the music back over it: FREEZE latched for good, its key let go) */
     volatile uint8_t frz_lat;            /* FREEZE latched: it holds on under any other key held over it */
     /* TRAILS (v3.0, the owner's: "the reverb has no trails"): let go of REVERB or ECHO and what's in it rings on for seconds, however
      * short the patch's own DECAY or FEEDBACK, and fills up more while it's held ([0] the reverb, [1] the echo: 0..1, how much longer; how long still to hold it there) */

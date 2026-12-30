@@ -53,6 +53,7 @@ under the kick and answers the snare, and the drums play in the garden's key.
 | LFO held + REC | new LFOs, everything else kept |
 | EDIT held + REC | the same oscillators with their sounds moved (shapes, characters), everything else kept |
 | HOME held + OCT- / OCT+ | back and forward through the patches REC replaced |
+| HOME held + SAVE | **clear changes** (since v3.1): the patch back as it was rolled or saved; again: your changes back |
 | OCT- / OCT+ | the keys' octave |
 | SAVE | keep the patch (16 places) |
 | ALGORITHM knob | step through your saved patches |
@@ -77,7 +78,7 @@ The pages, one button each, pressed again for the next:
 | EDIT | OSCILLATOR, TUNING, SENDS |
 | SEQ | CLIPS, SEQUENCER 1, SEQ 1 PLAYS, SEQUENCER 2, SEQ 2 PLAYS, LANES, ACCENTS |
 | ENV | ENVELOPE, FILTER, FILTER ENV |
-| FX | REVERB, ECHO, EFFECTS, EFFECTS 2, EFFECTS 3 |
+| FX | REVERB, ECHO, EFFECTS, EFFECTS 2, EFFECTS 3, FREEZE |
 | LFO | MATRIX, LFOS, MOTION |
 | GLO | MACROS, PERSONALITY, VISUALS, SCALE, CHORDS |
 | ARP | MIDI, CHANNELS, USB AUDIO, BLUETOOTH |
@@ -309,7 +310,7 @@ DRIVE here: it comes in with ENTROPY at 0 (the old drive gone, the owner's choic
 | **808** (v2.1) | an 808's bass: a sine dropping into its note from above at each note, then driven | clean .. saturated | basslines |
 | **BONGO** (v2.1) | west-coast: a sine bent by its own modulator (the ratio its variant's) and folded, through its own low-pass gate struck by each note: bubbly, plonking | the fold and the bend | details, plucks |
 | **SPECTRAL** (v2.1) | a spectral resonator: six resonances on the note's scale (root, octave, fifth, two octaves, its third and fifth), breathed on by noise and struck by each note, each partial shimmering | few and dark .. many, narrow and bright | drones, glints |
-| **FREEZE** (v2.1) | granular freeze: three grains of the garden's own sound of the last two and a half seconds (the other oscillators', never its own), round a moment held at each note, an octave up or down now and then: silent if nothing else sounds | grains short and scattered .. long and smeared | TEMPLE's drones, beds |
+| **FREEZE** (v2.1) | granular freeze: three grains of the garden's own sound of the last couple of seconds (the other oscillators', never its own), round a moment held at each note, an octave up or down now and then: silent if nothing else sounds | grains short and scattered .. long and smeared | TEMPLE's drones, beds |
 
 Cables can move any of them: an FM cable bends their pitch, PM pushes their phase, a SHAPE cable sweeps the SHAPE
 above at audio rate (a VOICE's vowel gurgling, a FOLD's folds shimmering), and a SYNC cable restarts them (PING,
@@ -390,10 +391,11 @@ You can also **latch** it from the keys, from any page: **OCT+ held + a white ke
 with the knob at OFF; the page says LATCHED), and a white key alone, or K2, lets it go.
 
 **TAKE TURNS** is call and response: the first sequencer plays for a half bar, bar or two bars, then rests while the
-second answers, and so on. REC deals it on some of SWAMP's and TEMPLE's rolls, now and then on FIZZ and BLOOM. While a clip leaves only one of them
+second answers, and so on. **It stays as you set it** (since v3.1), through REC, a new
+personality and the history, as ARRANGE does; REC no longer deals it. A saved patch brings back its own. While a clip leaves only one of them
 to hear (INTRO, GROOVE, SOLO, BREAK), it plays on alone (since v2.6). **RANDOM** (new in v2.9) makes each four bars a different
 conversation: quick half-bar answers, long turns, one talking over most of it, both together for a bar; never the same twice
-running. Set to RANDOM it stays through REC; the other settings are the roll's. On DIMENSIONS and ENTITY, the two higher
+running. On DIMENSIONS and ENTITY, the two higher
 sounds take turns with the low one.
 
 On a **patch saved before v2.1** there are no clips to play through: ARRANGE moves in its old sections instead, round and
@@ -772,6 +774,21 @@ A **frequency shifter**, Bode-style: every partial moved by the same number of H
 
 Just off the middle (a Hz or two) it's a slow swirl, a barber-pole phaser; further out, metallic and bell-like, then
 clangorous. It comes before the CHORUS. Patches from before v0.7 come in with it off.
+
+### FREEZE (FX six times; new in v3.1)
+
+![FREEZE](img/freeze.png)
+
+What the **FREEZE** black key does (section 15). One setting for everything, kept, whatever you roll or load.
+
+| Knob | Setting | Range |
+|---|---|---|
+| K1 | **MODE** | **PLAIN**: the music stops, the frozen sound holds. **PUMP**: the music stops too, but its notes, silent, still duck the frozen sound, as a sidechain does: it pumps to the rhythm by itself (on the beat, where there are no notes). **UNDER**: the music plays on over it, and pumps it. **BOTH** (to begin with): held, or latched with OCT-, PLAIN; latched with OCT+, UNDER |
+| K2 | **PUMP**: how far the notes duck it (PUMP and UNDER) | 0 (not at all) to 100 |
+| K3 | **LEVEL**: how loud it is under the music (UNDER) | 0 to 100 |
+| K4 | **LIFE**: how much it moves by itself | STILL, CALM, ALIVE, WILD |
+
+On BOTH: hold FREEZE and everything stops; tap OCT+ and let go, and the music drops back in over the drone. FREEZE again, or OCT+, lets it go.
 
 ## 11. LFO: the matrix, the LFOs and MOTION
 
@@ -1158,6 +1175,13 @@ moving through related keys. (Following a clock, REC keeps the key, so it stays 
 **HOME held + OCT- / OCT+** goes back and forward through the last twelve patches REC replaced, at the next two-bar
 line.
 
+**HOME held + SAVE clears your changes** (new in v3.1), as an Elektron's reload does: everything you've turned since goes back at
+once, in time, the sequencers running on, so you can wreck a sound and snap it back on the beat. A roll goes back to how REC dealt it, no
+need to have saved it; a saved patch to how it was saved; one from the history to how it came back. Clip locks, re-rolled clips and what EVOLVE
+has rewritten go back too. The tempo, LOW CUT, ARRANGE, TAKE TURNS and a chain stay as they are. **Press it again**, with nothing turned since,
+and your changes are back: go to and fro between the two. (HOME first, then SAVE: SAVE by itself saves, and from then on that's what it goes back
+to. Switched off, a roll you haven't saved goes back only to how it was when you switched on.)
+
 ## 15. The keys
 
 **The white keys are the CLIPS** (since v2.1): sixteen parts of one track, the instrument the same in all of them. Press
@@ -1247,13 +1271,19 @@ Low to high:
 | 5 | **OCTAVE UP**: an octave higher |
 | 6 | **CABLES, FULL**: every cable of the patch at 100. (A patch whose cables only bend SHAPEs gets some PM between its loudest sounds as well) |
 | 7 | **LFOS, FULL**: every LFO's amount at 100 |
-| 8 | **SEQ MODS, FULL**: everything the sequencers move at 100: their LANES, their cables and the LFOs that follow them. (Lanes that go nowhere are lent the low-pass and SHAPE meanwhile; DIMENSIONS and ENTITY, with no sequencers, their SWEEP at full) |
-| 9 | **FREEZE** (new in v3.0): everything stops and **whatever was sounding becomes a drone**: its forty strongest partials held by forty sines, each slowly swelling and crossing the stereo by itself. The sequencers carry on silently, so letting go drops you back in time. The effects still work on it. Latch it (below) and play the other black keys over the drone |
-| 10 | **SCATTER**: notes from anywhere in the scale. **One press in five stutters too**: each note doubled, the rests filled |
+| 8 | **FREEZE** (v3.0, new again in v3.1): everything stops and **the moment you pressed on becomes a drone**: its strongest partials, up to sixty-four, carried on by as many sines from where each wave had got to, the noise in it kept noisy. Then it comes to life: single partials bubble up out of it, peaks sweep through its harmonics, it breathes in time over a bar or two, and it drifts and spreads across the stereo, in a way of its own each time you press. The sequencers carry on silently, so letting go drops you back in time. **The other keys play the drone**: see below |
+| 9 | **STUTTER**: each note doubled, the rests filled |
+| 10 | **SCATTER**: notes from anywhere in the scale. **Held with STUTTER**, both at once |
 | 11 | **LOW-PASS**: the filter closing about three octaves |
 
-(This is the order since v2.10. HALF and DOUBLE TIME, STUTTER, RATCHET and SLIDE left the keys then; BREAKS still throws in the
-first three. Until v3.0 FREEZE repeated one step; BREAKS still has that one.) How a patch takes CABLES, LFOS and SEQ MODS depends on what's wired up, so each roll answers them its own way.
+**On a FREEZE** (keep it held, or latch it) the other black keys work on the drone itself: **STUTTER** chops it up in time, **SCATTER** throws
+it about the scale, the two together play it like a broken arpeggio; the **OCTAVES** move it down or up; **HIGH-PASS** and **LOW-PASS** thin it from one
+end; **LFOS** sweeps it fast and deep; **CABLES** tangles and roughens it; **REVERB** and **ECHO** throw it in. (A key you're holding when you press
+FREEZE shapes what's caught, and then does no more to it: OCTAVE DOWN, then FREEZE, for a low drone. STUTTER and SCATTER work either way round.) **With the music playing over it** (FREEZE's page, FX six times) STUTTER and SCATTER are the
+notes' alone, the drone steady beneath; the rest work on both.
+
+(This is the order since v3.1; SEQ MODS, FULL had been the eighth. HALF and DOUBLE TIME are thrown in only by BREAKS, whose FREEZE is
+the old one, a step repeated.) How a patch takes CABLES and LFOS depends on what's wired up, so each roll answers them its own way.
 
 **Letting go leaves nothing behind but the trail** (since v3.0): the level and the tone balance come straight back to where they
 were when you pressed. (They used to follow what the key did, and could leave everything quieter for several seconds.)
@@ -1261,7 +1291,7 @@ were when you pressed. (They used to follow what the key did, and could leave ev
 **Latching**, as on Expectation Reality: hold **OCT+** as you press a black key and its effect stays on for good; hold **OCT-** and it
 stays on to the end of the bar (at least a beat). Or the other way round (since v3.0): hold the black key and tap OCT+ or OCT-, then let
 go. Press the key again to let it go, or press OCT+ on its own to let go of whatever is latched. The latched effect's key stays lit. One
-effect plays at a time, but for a latched FREEZE, which holds on underneath: a key you hold plays over the latched one while you hold it,
+effect plays at a time, but for STUTTER with SCATTER, and FREEZE, which holds on under the others: a key you hold plays over the latched one while you hold it,
 and latching a new one replaces the old. (Used like this, OCT- and OCT+ don't move the keys' octave; on their own they do, when you let go
 of them.)
 
