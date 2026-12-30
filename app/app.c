@@ -1461,7 +1461,7 @@ static void keys_input(uint32_t keys, int home, int sel)
         for (int s = 0; s < NSRC; s++) if (RND_KEY[j].src < 0 || RND_KEY[j].src == s) { bits[s] |= RND_KEY[j].bits; if (d > dep[s]) dep[s] = d; }
     }
     for (int s = 0; s < NSRC; s++) { eng.rnd_depth[s] = dep[s]; eng.rnd_bits[s] = bits[s]; }
-    if (ui.oct_tap) {                            /* (or the other way round, v2.11, as Expectation Reality's: a key held, OCT- or OCT+ tapped) */
+    if (ui.oct_tap) {                            /* (or the other way round, v3.0, as Expectation Reality's: a key held, OCT- or OCT+ tapped) */
         const int k = ui.oct_tap - 1; if (pu_key >= 0) { ui.oct_used[k] = 1; latch(pu_key, k, PU_NAME[PK[pu_key]]); ui.pop_until = plat_ms() + 900u; } ui.oct_tap = 0;
     }
     if (ui.lat1 && ui.lat_until) {               /* (OCT-'s: the bar's up. Stopped, it waits: the first bar once it plays) */
@@ -1573,7 +1573,7 @@ static void input(void)
                                                   * latched effect's key stays lit, as on Expectation Reality) */
         {   static const uint8_t WKM[16] = PLAT_WHITE_KEYS;
             if (btn >> B_SEL & 1u) { for (int s = 0; s < NSRC; s++) klit = eng.mute[s] ? klit & ~(1u << WKM[s]) : klit | 1u << WKM[s]; }   /* (SEL held: the mutes) */
-            else if (!home) {                    /* (v2.11, the owner's: the clip playing flashes (stopped: lit); what's coming is lit: the one
+            else if (!home) {                    /* (v3.0, the owner's: the clip playing flashes (stopped: lit); what's coming is lit: the one
                                                   * picked, else ARRANGE's or a CHAIN's next, and all of a CHAIN's, playing or being picked) */
                 const int now = eng.clip & 15, next = engine_clip_after(&eng) & 15, pick = wk_clip >= 0 && ch_n;
                 if (pick || engine_chained(&eng)) {

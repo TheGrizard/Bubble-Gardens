@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* Bubble Gardens: THE FREEZE (v2.11, the owner's: "a full freeze whatever is playing into additive drone"): the FREEZE black key.
+/* Bubble Gardens: THE FREEZE (v3.0, the owner's: "a full freeze whatever is playing into additive drone"): the FREEZE black key.
  * What the voices sounded like in the last third of a second (dr_ring: after their filters, before the effects) is taken apart into its
  * forty strongest partials (a 4096-point transform, a piece of it a block, ~70 ms in all, on the first core, in the ring's own memory),
  * and those are held by forty sines, each swelling and moving slowly by itself, the voices faded out under them; let go, the voices

@@ -3,7 +3,7 @@
 # How much of the first core's code is fetched from the flash again and again: the FM-1's instruction cache holds 32 KB, an instruction count
 # doesn't show what falls out of it. The engine built with clang as the device's is (-O2), run under callgrind with a cache of that size:
 # 32-byte lines missed a control step (0.73 ms) in engine_block_patch. v2.10: FIZZ 156-195, SWAMP 146, TEMPLE 131 (70-80 % on the device, no
-# drops); DIMENSIONS, ENTITY 187-383 (89 %, drops). v2.11: 105-122 the lot. Usage: tools/icache.sh PERS:SEED ... (needs clang and valgrind)
+# drops); DIMENSIONS, ENTITY 187-383 (89 %, drops). v3.0: 105-122 the lot. Usage: tools/icache.sh PERS:SEED ... (needs clang and valgrind)
 cd "$(dirname "$0")" && t=$(mktemp -d)
 clang -O2 -g -w -fno-vectorize -fno-slp-vectorize -fno-unroll-loops -ffp-contract=off -fno-asynchronous-unwind-tables -I.. -I../dsp -I../../base/include \
     -o "$t/r" render.c ../dsp/engine.c ../dsp/fx.c ../dsp/patch.c ../dsp/seq.c ../dsp/dsp_init.c -lm || exit 1

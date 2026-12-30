@@ -121,7 +121,7 @@ expect arr 0
 tap REC
 wait 6000
 expect arr 0
-# the lights (v2.11, the owner's): the clip playing flashes, the one picked is lit till it comes in; stopped, the one it's at is just lit
+# the lights (v3.0, the owner's): the clip playing flashes, the one picked is lit till it comes in; stopped, the one it's at is just lit
 wait 1000
 expect clip 2
 expect clipnext 0

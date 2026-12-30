@@ -1162,7 +1162,7 @@ line.
 
 **The white keys are the CLIPS** (since v2.1): sixteen parts of one track, the instrument the same in all of them. Press
 one, let go, and it's next: it starts when the playing one ends (four bars, or ARRANGE's length, a fill a quarter of it), its key
-lit till then, while the playing one's key flashes (since v2.11; with ARRANGE on, the clip it's going to next is lit). Each is the patterns written anew from the sequencers' own settings (a
+lit till then, while the playing one's key flashes (since v3.0; with ARRANGE on, the clip it's going to next is lit). Each is the patterns written anew from the sequencers' own settings (a
 seed of its own) and a choice of which oscillators play; nothing is stored, so a clip is always the same when you come
 back to it, and your sequencer settings carry through all of them:
 
@@ -1241,25 +1241,25 @@ Low to high:
 | Key | Effect |
 |---|---|
 | 1 | **HIGH-PASS**: the low end thinning away (up about five octaves) |
-| 2 | **REVERB, FULL**: all four sounds thrown into the reverb at 100, the bass too; let go and it **rings on for seconds**, however short the patch's own DECAY (since v2.11), while the notes carry on dry over it |
+| 2 | **REVERB, FULL**: all four sounds thrown into the reverb at 100, the bass too; let go and it **rings on for seconds**, however short the patch's own DECAY (since v3.0), while the notes carry on dry over it |
 | 3 | **ECHO, FULL**: the same into the echo; let go and it goes on repeating for seconds, whatever FEEDBACK says |
 | 4 | **OCTAVE DOWN**: the notes an octave lower |
 | 5 | **OCTAVE UP**: an octave higher |
 | 6 | **CABLES, FULL**: every cable of the patch at 100. (A patch whose cables only bend SHAPEs gets some PM between its loudest sounds as well) |
 | 7 | **LFOS, FULL**: every LFO's amount at 100 |
 | 8 | **SEQ MODS, FULL**: everything the sequencers move at 100: their LANES, their cables and the LFOs that follow them. (Lanes that go nowhere are lent the low-pass and SHAPE meanwhile; DIMENSIONS and ENTITY, with no sequencers, their SWEEP at full) |
-| 9 | **FREEZE** (new in v2.11): everything stops and **whatever was sounding becomes a drone**: its forty strongest partials held by forty sines, each slowly swelling and crossing the stereo by itself. The sequencers carry on silently, so letting go drops you back in time. The effects still work on it. Latch it (below) and play the other black keys over the drone |
+| 9 | **FREEZE** (new in v3.0): everything stops and **whatever was sounding becomes a drone**: its forty strongest partials held by forty sines, each slowly swelling and crossing the stereo by itself. The sequencers carry on silently, so letting go drops you back in time. The effects still work on it. Latch it (below) and play the other black keys over the drone |
 | 10 | **SCATTER**: notes from anywhere in the scale. **One press in five stutters too**: each note doubled, the rests filled |
 | 11 | **LOW-PASS**: the filter closing about three octaves |
 
 (This is the order since v2.10. HALF and DOUBLE TIME, STUTTER, RATCHET and SLIDE left the keys then; BREAKS still throws in the
-first three. Until v2.11 FREEZE repeated one step; BREAKS still has that one.) How a patch takes CABLES, LFOS and SEQ MODS depends on what's wired up, so each roll answers them its own way.
+first three. Until v3.0 FREEZE repeated one step; BREAKS still has that one.) How a patch takes CABLES, LFOS and SEQ MODS depends on what's wired up, so each roll answers them its own way.
 
-**Letting go leaves nothing behind but the trail** (since v2.11): the level and the tone balance come straight back to where they
+**Letting go leaves nothing behind but the trail** (since v3.0): the level and the tone balance come straight back to where they
 were when you pressed. (They used to follow what the key did, and could leave everything quieter for several seconds.)
 
 **Latching**, as on Expectation Reality: hold **OCT+** as you press a black key and its effect stays on for good; hold **OCT-** and it
-stays on to the end of the bar (at least a beat). Or the other way round (since v2.11): hold the black key and tap OCT+ or OCT-, then let
+stays on to the end of the bar (at least a beat). Or the other way round (since v3.0): hold the black key and tap OCT+ or OCT-, then let
 go. Press the key again to let it go, or press OCT+ on its own to let go of whatever is latched. The latched effect's key stays lit. One
 effect plays at a time, but for a latched FREEZE, which holds on underneath: a key you hold plays over the latched one while you hold it,
 and latching a new one replaces the old. (Used like this, OCT- and OCT+ don't move the keys' octave; on their own they do, when you let go

@@ -33,7 +33,7 @@ static inline float noise_bi(uint32_t *s) { return (float)(int32_t)xs(s) * (1.0f
 
 /* FREEZE's (v2.1): the garden's own sound of the last ~3 seconds (the oscillators that aren't FREEZE, through their
  * envelopes), at half the rate, 16-bit: 128 KB, in the pool on the device */
-/* SMALL (v2.11): the control step's code kept small and by itself. The first core's code all goes through the FM-1's 32 KB
+/* SMALL (v3.0): the control step's code kept small and by itself. The first core's code all goes through the FM-1's 32 KB
  * instruction cache each 0.7 ms; what doesn't fit is fetched again from the flash every time, at a cost no instruction count
  * shows (DIMENSIONS and ENTITY: 89 % and drops on the device, 73 M instructions here). See tools/icache.sh */
 #ifdef __clang__

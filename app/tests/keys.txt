@@ -353,7 +353,7 @@ key b9 up
 wait 50
 expect scatters 1
 expect pu 0
-# v2.11 (the owner's): latched the other way round too, as Expectation Reality's: the key held, OCT+ (for good) or OCT- (till the bar's
+# v3.0 (the owner's): latched the other way round too, as Expectation Reality's: the key held, OCT+ (for good) or OCT- (till the bar's
 # end) tapped; the keys' octave not moved
 key b0 down 100
 wait 150

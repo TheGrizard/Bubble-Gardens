@@ -174,7 +174,7 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
         else voices_mix(e, e->dcur ^ 1, sb, dl, dr_, rs, es);
         drone_mix(&vsteps[e->dcur ^ 1][sb], dl, dr_, rs, es);
         {   /* the DC blocker (~10 Hz): what the oscillators' drives and the tangles leave, out whatever LOW CUT says */
-            /* (WHISPER, v2.11: a sample up, a sample down, 200 dB under: in the gaps this once died away through the denormals for a
+            /* (WHISPER, v3.0: a sample up, a sample down, 200 dB under: in the gaps this once died away through the denormals for a
              * quarter of a second, and everything after it with it, each four or five times as slow to work out) */
             float cg = e->clean_g, x0 = e->dc_x[0], x1 = e->dc_x[1], y0 = e->dc_y[0], y1 = e->dc_y[1], wh = 1e-10f;
             for (int j = 0; j < BLK; j++) {

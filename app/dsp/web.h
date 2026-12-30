@@ -173,7 +173,7 @@ static SMALL void web_note(Engine *e, int s, uint32_t tk, int deg, float vel, fl
     Ev n; memset(&n, 0, sizeof n); n.tick = tk; n.src = (uint8_t)s; n.deg = (int8_t)clampi(deg, -40, 60); n.vel = (uint8_t)clampi((int)(vel * 127.0f), 8, 127);
     n.gate = (uint16_t)clampi((int)(24.0f * fm_exp2f(dec)), 6, 384); n.q = (uint8_t)q; n.flags = (uint8_t)((EF_Q1 << q) | (pu == PU_SLIDE ? SF_SLIDE : 0));
     n.qv = (int8_t)clampi((int)(W->cv[v->pcv] * 200.0f) - 100, -100, 100);
-    n.sub = W->at_fr;                            /* (v2.11: into the block's queue, played as its own step comes: web_ahead) */
+    n.sub = W->at_fr;                            /* (v3.0: into the block's queue, played as its own step comes: web_ahead) */
     if (e->nq < EVQ) e->q[e->nq++] = n;
     if (v->fol && !p->s[3].level && e->nq < EVQ) { n.src = 3; n.flags = 0; e->q[e->nq++] = n; }
     if (MUTED(e, s) || !e->lvl[s] || algo_is_mod(p->algo, s)) W->fake[s] = 0.12f + 0.2f * wrnd(W);   /* (KRELL's: one not heard still dies away, and starts the next) */
@@ -346,7 +346,7 @@ static SMALL void web_step(Engine *e, uint32_t tk, float fr)
             if (run && k == WEB_SHORT && W->wild > 0.85f && s != 2) { const float chp = (float)(tk % 96u) * (0.12f + 0.05f * (float)s); if (chp - fm_floorf(chp) > 0.5f) lv = 0.0f; }
         }
         W->jlvl[s] += (lv - W->jlvl[s]) * 0.45f; if (W->jlvl[s] < 1e-6f) W->jlvl[s] = 0.0f;   /* (~1.2 ms: never a click; shut is
-                                                  * shut: v2.11, left to creep on it took all it's multiplied by into the denormals) */
+                                                  * shut: v3.0, left to creep on it took all it's multiplied by into the denormals) */
     }
     const float storm = k == WEB_SHORT && W->wild2 > 0.8f ? 5.0f : k == WEB_RIPPED && W->mode == 0 ? 5.0f : 1.0f;   /* (now and then the loops let go) */
     for (int i = 0; i < NCAB; i++) {
@@ -358,7 +358,7 @@ static SMALL void web_step(Engine *e, uint32_t tk, float fr)
         W->jcab[i] += (a - W->jcab[i]) * k2; if (fm_fabsf(W->jcab[i]) < 1e-6f) W->jcab[i] = 0.0f;
     }
 }
-/* v2.11: a block's eight steps of the modules together, before the voices' (they were each step's, in among 30 KB of other code:
+/* v3.0: a block's eight steps of the modules together, before the voices' (they were each step's, in among 30 KB of other code:
  * more than the instruction cache holds, so every step fetched it all from the flash again): what comes out kept a step at a time
  * (W->st), the notes put in the block's queue at their own steps. What they hear of the voices (an envelope's end, a wave sampled)
  * is the last block's, at most 5.8 ms ago */

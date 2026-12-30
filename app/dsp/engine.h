@@ -124,7 +124,7 @@ extern VStep vsteps[2][ENGINE_SUB];
 extern float vcuth[2][BLKN];
 extern int16_t fz_buf[FZ_N];
 extern volatile int fz_w;
-/* THE FREEZE (v2.11; drone.h): what's sounding held by forty sines */
+/* THE FREEZE (v3.0; drone.h): what's sounding held by forty sines */
 #define DR_P 40
 #define DR_N 8192                        /* (what it listens to: 0.37 s at half the rate; twice the transform's int16s: its floats' room) */
 #define DR_FFT 4096
@@ -161,7 +161,7 @@ typedef struct {
     float lph[4], sph, oph[2], fx, to, hold, hot, wild, wild2, range, quiet, mem[8], r_[NSRC], rq[NCAB], cv[NWV], cs[NWV], bl[NSRC], pg[NSRC], wait[NSRC], fake[NSRC], lvel[NSRC], ldec[NSRC];
     WBurst b[3];
     float jsemi[NSRC], jlp[NSRC], jshp[NSRC], jpan[NSRC], jes[NSRC], jlvl[NSRC], jdec[NSRC], jcab[NCAB];   /* what comes out of it */
-    float at_fr; WStep st[ENGINE_SUB];   /* (v2.11: a block's steps, worked out together: web_ahead) */
+    float at_fr; WStep st[ENGINE_SUB];   /* (v3.0: a block's steps, worked out together: web_ahead) */
 } Web;
 typedef struct Engine Engine;
 struct Engine {
@@ -249,10 +249,10 @@ struct Engine {
                                                   * performance effect; pu_lp its LOW-PASS, glided) */
     volatile float pu_hpw, pu_lpw;
     volatile uint8_t frz_lat;            /* FREEZE latched: it holds on under any other key held over it */
-    /* TRAILS (v2.11, the owner's: "the reverb has no trails"): let go of REVERB or ECHO and what's in it rings on for seconds, however
+    /* TRAILS (v3.0, the owner's: "the reverb has no trails"): let go of REVERB or ECHO and what's in it rings on for seconds, however
      * short the patch's own DECAY or FEEDBACK, and fills up more while it's held ([0] the reverb, [1] the echo: 0..1, how much longer; how long still to hold it there) */
     float trl[2], trl_h[2]; uint8_t trl_on[2];
-    /* HELD (v2.11): the leveller and the balance as they were when a black key went down, put back when it comes up: they'd have
+    /* HELD (v3.0): the leveller and the balance as they were when a black key went down, put back when it comes up: they'd have
      * followed what the key did, and left everything up to 7 dB down (or up) for seconds after it */
     struct { float ss, pk, g, db, elo, ehi, back; uint32_t seed; uint8_t on; } lh;
     volatile uint8_t rnd_bits[NSRC]; volatile float rnd_depth[NSRC];

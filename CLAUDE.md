@@ -395,7 +395,7 @@ effects) shared by all four oscillators: one voice.
   lane patched lends the low-pass and SHAPE; in a web LFOS drives the filters and SHAPEs from the web's own, SEQ MODS its SWEEP, SCATTER with no
   scale throws its voltages. Calm TEMPLE rolls answer CABLES least. Also fixed: STUTTER did nothing at 1/16 in a web. BREAKS' own list unchanged
   (HALF, DOUBLE, STUTTER still in it). Momentary for now; he may want a press that fades out, "like on Wavers": `pu_x`'s release is the place.
-- v2.11 (the owner's, 30 December 2026: "Entity and dimension are hitting 89% and 182 drops recorded"; "if I turn reverb up it can't even build the
+- v3.0 (built as v2.11, his name for it v3.0; the owner's, 30 December 2026: "Entity and dimension are hitting 89% and 182 drops recorded"; "if I turn reverb up it can't even build the
   reverb": the guard fading it out). Two causes no instruction count shows. (1) The instruction cache: control_mods, control_src, control_voice and
   web_step had all been built into engine_block_patch (31.7 KB on the device), so with the oscillators each control step overran the 32 KB. Now `SMALL`
   (noinline, minsize) on the control code (13 KB on the device), and the web worked out a block at a time before the voices (`web_ahead`, `W->st[]`,
