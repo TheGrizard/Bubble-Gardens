@@ -5,8 +5,9 @@
 #include "engine.h"
 #include "plat.h"                       /* (PLAT_POOL: FREEZE's 128 KB in the pool, not the 96 KB of RAM) */
 
-const char *const PU_NAME[NUM_PU] = { "", "HIGH-PASS", "UNTANGLE", "TANGLE", "FREEZE", "STUTTER", "RATCHET", "HALF TIME",
-    "DOUBLE TIME", "OCTAVE DOWN", "OCTAVE UP", "SCATTER", "REVERSE", "BLIP", "SQUELCH", "SPACE", "LOW-PASS", "SLIDE" };
+const char *const PU_NAME[NUM_PU] = { "", "HIGH-PASS", "REVERB, FULL", "CABLES, FULL", "FREEZE", "STUTTER", "RATCHET", "HALF TIME",
+    "DOUBLE TIME", "OCTAVE DOWN", "OCTAVE UP", "SCATTER", "REVERSE", "LFOS, FULL", "SEQ MODS, FULL", "ECHO, FULL", "LOW-PASS", "SLIDE",
+    "SCATTER + STUTTER" };
 
 /* the pool: the engine and the screen's canvas must fit the FM-1's RAM, with room for fm1-base's own */
 typedef char engine_fits_the_pool[sizeof(Engine) <= 200u * 1024u ? 1 : -1];
@@ -552,7 +553,7 @@ static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
     /* does it play: ACTIVITY's threshold, its chance (EVOLVE past 25), the mutes */
     int plays = st->lvl && st->lvl >= Q->thr;
     if (plays && st->prob < 100 && E >= 0.25f && !rng_chance(&e->rng, (float)st->prob * 0.01f)) plays = 0;
-    int stut = pu == PU_STUTTER || pu == PU_RATCHET;
+    int stut = pu == PU_STUTTER || pu == PU_RATCHET || pu == PU_SCATST;
     if (!plays && !stut) return;
     if (plays && pu != PU_FREEZE) Q->last_i = i;
     int deg = plays ? st->deg : Q->last_deg, vel = plays ? st->vel : 70, gate = st->gate ? st->gate : 4, rat = st->rat ? st->rat : 1, flags = st->flags & (pu == PU_FREEZE ? SF_ACCENT : SF_SLIDE | SF_ACCENT);   /* (FREEZE: struck
@@ -566,10 +567,10 @@ static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
         if (rng_chance(&e->rng, C * 0.1f)) deg = Q->last_deg;
         if (rng_chance(&e->rng, C * 0.07f)) deg = rng_int(&e->rng, seq_range(sp->range, sn));
     }
-    if (pu == PU_SCATTER) deg = rng_int(&e->rng, seq_range(sp->range, sn) + sn) - sn / 2;
+    if (pu == PU_SCATTER || pu == PU_SCATST) deg = rng_int(&e->rng, seq_range(sp->range, sn) + sn) - sn / 2;
     if (pu == PU_OCTDN) deg -= sn; else if (pu == PU_OCTUP) deg += sn;   /* (the black keys' octaves) */
     if (pu == PU_SLIDE) flags |= SF_SLIDE;      /* (every note sliding into the next: a 303's) */
-    if (pu == PU_STUTTER) rat = 2; else if (pu == PU_RATCHET) rat = 4;
+    if (pu == PU_STUTTER || pu == PU_SCATST) rat = 2; else if (pu == PU_RATCHET) rat = 4;
     if (Q->poke) { Q->poke = 0; if (rng_chance(&e->rng, 0.25f * L * L)) rat = rat < 2 ? 2 : rat; }   /* (Expectation Reality's snare:
                                                   * now and then a note doubled, no longer a roll on most of them) */
     Q->last_deg = deg;
@@ -1073,9 +1074,17 @@ static void mod_to(Engine *e, int to, float v, float d, int stepped, float hz)
  * swells) */
 static inline float att_oct(int a) { return a <= 70 ? (float)a * 0.1f : 7.0f + (float)(a - 70) * (4.7f / 30.0f); }
 
+/* (what a sequencer already moves: a lane, one of its cables, an LFO with a sequencer's shape) */
+static int lfo_seq(int sh) { return sh == LS_SEQ1 || sh == LS_SEQ2 || sh == LS_FUNC1 || sh == LS_FUNC2 || sh == LS_SLEW1 || sh == LS_SLEW2 || sh == LS_VEL1 || sh == LS_VEL2; }
+static int lanes_any(const Patch *p) { return p->q[0].lane_amt || p->q[1].lane_amt; }
 static void control_mods(Engine *e, float beat, float dts)
 {
     const Patch *p = e->p;
+    {   /* the black keys' sends, cables and modulation, up to full in ~25 ms while held, and back (v2.10) */
+        static const uint8_t PX[NPX] = { PU_REVERB, PU_ECHO, PU_CABLES, PU_LFOS, PU_LANES };
+        for (int k = 0; k < NPX; k++) { const int on = e->pu_eff == PX[k]; float x = e->pu_x[k]; if (!on && x == 0.0f) continue; x += ((on ? 1.0f : 0.0f) - x) * 0.03f; e->pu_x[k] = !on && x < 1e-4f ? 0.0f : x; }
+    }
+    const float xc = e->pu_x[PX_CABLES], xf = e->pu_x[PX_LFOS], xq = e->pu_x[PX_LANES];
     for (int s = 0; s < NSRC; s++) { Src *S = &e->S[s]; S->l_semi = S->l_shp = S->l_pan = S->l_ent = S->l_rvs = S->l_ecs = 0; S->l_amp = S->l_lvl = 1; S->l_deg = 0; }
     if (e->W.sig) for (int s = 0; s < NSRC; s++) { Src *S = &e->S[s]; S->l_semi = e->W.jsemi[s]; S->l_shp = e->W.jshp[s]; S->l_pan = e->W.jpan[s]; S->l_ecs = e->W.jes[s]; S->l_lvl = e->W.jlvl[s]; }   /* (the web's) */
     e->l_lp = e->l_hp = e->l_reso = 0; e->l_dec = e->l_fdec = e->l_att = e->l_fatt = 0;
@@ -1160,6 +1169,7 @@ static void control_mods(Engine *e, float beat, float dts)
         if ((l->shape == LS_SEQ1 || l->shape == LS_SEQ2) && !(l->to < DST_LP && (l->to % NKINDS == K_FM || l->to % NKINDS == K_PM)))
             v = e->qv_s[l->shape - LS_SEQ1];     /* (a sequencer's melody into anything but a pitch: slid to over ~10 ms, as a
                                                   * lane's; into a pitch it steps, note for note) */
+        if (l->depth) { const float full = fm_maxf(F, 1.0f), x = lfo_seq(l->shape) ? fm_maxf(xf, xq) : xf; d += (fm_maxf(full, d) - d) * x; }
         int r = l->rate % NUM_LRATES; float hz = LR_TIED(r) ? e->bpm / 60.0f / LRATE_VAL[r] : LRATE_VAL[r];
         e->lfo_now[i] = v;
         if (d > 0.0f) mod_to(e, l->to, v, d, l->shape == LS_RANDOM || l->shape == LS_SQUARE || l->shape == LS_SEQ1 || l->shape == LS_SEQ2, hz);
@@ -1167,17 +1177,22 @@ static void control_mods(Engine *e, float beat, float dts)
     for (int q = 0; q < NSEQ; q++) { e->qv_s[q] += (e->qv[q] - e->qv_s[q]) * 0.07f; e->vv_s[q] += (e->vv[q] - e->vv_s[q]) * 0.07f; }
     for (int i = 0; i < NCAB; i++) {             /* (v2.2) an oscillator's cable into an effect: its loudness, followed */
         const Cable *c = pcab_c(p, i);
-        if (c->on && c->from < NSRC && c->amt && cab_ctl(c->to)) mod_to(e, c->to, clamp01(e->cfol[i] * 2.5f), (float)c->amt * 0.01f, 0, 0.0f);
+        if (c->on && c->from < NSRC && c->amt && cab_ctl(c->to)) { const float a = (float)c->amt * 0.01f; mod_to(e, c->to, clamp01(e->cfol[i] * 2.5f), a + (1.0f - a) * xc, 0, 0.0f); }
     }
     for (int i = 0; i < NCAB; i++) {             /* a sequencer's cables (v1.1, the owner's: one melody to as many places as
                                                   * there are cables): its melody, slid to, into anything an LFO can reach */
         const Cable *c = pcab_c(p, i);
-        if (c->on && c->from >= NSRC && c->from < NFROM && c->amt) mod_to(e, c->to, c->from >= SRC_VEL1 ? e->vv_s[c->from - SRC_VEL1] : e->qv_s[c->from - NSRC], (float)c->amt * 0.01f, 0, 0.0f);
+        if (c->on && c->from >= NSRC && c->from < NFROM && c->amt) mod_to(e, c->to, c->from >= SRC_VEL1 ? e->vv_s[c->from - SRC_VEL1] : e->qv_s[c->from - NSRC], (float)c->amt * 0.01f + (1.0f - (float)c->amt * 0.01f) * fm_maxf(xc, xq), 0, 0.0f);
     }
     for (int q = 0; q < NSEQ; q++) {             /* the lanes: each step's value, slid to over ~10 ms */
         SeqS *Q = &e->Q[q]; const SeqP *sp = &p->q[q];
         Q->lane += (Q->lane_t - Q->lane) * 0.07f;
         float d = (float)sp->lane_amt * 0.01f;
+        if (xq > 0.0f && !e->W.sig) {            /* (SEQ MODS, FULL: the lanes at 100; a patch whose lanes go nowhere: the first into the
+                                                  * low-pass, the second into its own two's SHAPE, so the key always does something) */
+            if (d > 0.0f) d += (1.0f - d) * xq;
+            else if (!lanes_any(p)) { if (q == 0) mod_to(e, DST_LP, Q->lane, xq, 1, 0.0f); else for (int k = 0; k < 2; k++) mod_to(e, sp->to[k] * NKINDS + K_SHAPE, Q->lane, xq, 1, 0.0f); }
+        }
         if (d > 0.0f && !(sp->lane_to < DST_LP && sp->lane_to % NKINDS == K_SYNC)) mod_to(e, sp->lane_to, Q->lane, d, 1, 0.0f);
     }
 }
@@ -1883,6 +1898,8 @@ void engine_block_patch(Engine *e)
             float v = drift_step(&e->cw[i], &e->rng, (float)n / SR * (1.0f + 3.0f * Dh));
             want *= clampf(1.0f + v * (T * 0.8f + Dh * 0.9f), 0.0f, 2.5f);
         }
+        if (c->on && e->pu_x[PX_CABLES] > 0.0f) want += (fm_maxf(want, fm_maxf(tg, 1.0f) * (e->W.sig ? fm_maxf(e->W.jcab[i], 1.0f) : 1.0f)) - want) * e->pu_x[PX_CABLES];   /* (the
+                                                  * black key's CABLES, FULL) */
         if (c->on && ((c->to < DST_LP && c->from == c->to / NKINDS) || (c->to >= DST_EXC && c->to < DST_RVS && c->from == (c->to - DST_EXC) % NSRC))) want = fm_minf(want, 0.9f);   /* (into itself: feedback, held in) */
         float a0 = e->cab_lvl[i];
         e->cab_lvl[i] = want;
@@ -1895,6 +1912,24 @@ void engine_block_patch(Engine *e)
         else if (cab_ctl(to)) { to = 0; kd = CK_CTL; }
         else to = to == DST_LP ? 0 : 1;
         C->from = (int8_t)c->from; C->to = (int8_t)to; C->kind = (int8_t)kd; C->idx = (uint8_t)i; C->a = a0; C->d = (want - a0) / (float)n;
+    }
+    {   /* CABLES, FULL on a patch whose cables only bend SHAPEs (most of TEMPLE's and SWAMP's: next to nothing heard): the loudest
+         * into each other's PM as well while it's held; never round a new loop (worked out a sample at a time: dear) */
+        const float x1 = e->pu_x[PX_CABLES], x0 = e->pu_xc; e->pu_xc = x1;
+        if (x0 > 0.0f || x1 > 0.0f) {
+            unsigned rc[NSRC] = { 0, 0, 0, 0 }; int np = 0, od[NSRC];   /* (rc: whom each reaches, a bit each) */
+            for (int i = 0; i < nc; i++) { const int k = O.c[i].kind; np += k == K_FM || k == K_PM; if (k != CK_CUT && k != CK_CTL) rc[O.c[i].from] |= 1u << O.c[i].to; }
+            for (int k = 0; k < NSRC; k++) for (int s = 0; s < NSRC; s++) for (int t = 0; t < NSRC; t++) if (rc[s] >> t & 1u) rc[s] |= rc[t];
+            for (int s = 0; s < NSRC; s++) { int k = s; while (k > 0 && e->lvl[od[k - 1]] < e->lvl[s]) { od[k] = od[k - 1]; k--; } od[k] = s; }
+            for (int a = 0; a < 3 && np < 2; a++) for (int b = 0; b < NSRC; b++) {
+                const int to = od[a], fr = od[b]; if (fr == to || !e->lvl[to]) continue;
+                if ((rc[to] >> fr & 1u) && !(rc[fr] >> to & 1u)) continue;   /* (it would close a loop) */
+                for (int s = 0; s < NSRC; s++) if (s == fr || rc[s] >> fr & 1u) rc[s] |= 1u << to | rc[to];
+                const float am = 0.7f * clampf(TGAIN[p->s[fr].type % NUM_TYPES] / TGAIN[T_SINE], 1.0f, 10.0f);   /* (a quiet type pushed as hard) */
+                CabS *V = &O.c[nc++]; V->from = (int8_t)fr; V->to = (int8_t)to; V->kind = K_PM; V->idx = 0; V->a = am * x0; V->d = am * (x1 - x0) / (float)n;
+                break;
+            }
+        }
     }
     /* VOICES: ONE, every oscillator through the one voice; PAIRS, each sequencer's two through their own (an oscillator
      * neither plays, the first's; one both play, the first's) */
@@ -1952,6 +1987,7 @@ void engine_block_patch(Engine *e)
             for (int s = 0; s < NSRC; s++) {
                 Src *S = &e->S[s]; const float hv = S->vn > 0.0f ? S->vn - 0.62f : 0.0f, w = (float)e->lvl[s] + 0.01f; const int g = e->grp[s];
                 float a = clamp01(((float)p->s[s].rsend * 0.01f + S->l_rvs) * clampf(1.0f + rv * hv, 0.0f, 2.0f)), b = clamp01(((float)p->s[s].esend * 0.01f + S->l_ecs) * clampf(1.0f + ev * hv, 0.0f, 2.0f));
+                a += (1.0f - a) * e->pu_x[PX_REVERB]; b += (1.0f - b) * e->pu_x[PX_ECHO];   /* (the black keys': every send full) */
                 wt[g] += w;
                 S->rs += (a * a * 1.4f - S->rs) * 0.12f; S->es += (b * b * 1.4f - S->es) * 0.12f;
                 if (S->rs < 1e-6f) S->rs = 0.0f;

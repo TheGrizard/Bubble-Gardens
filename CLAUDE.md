@@ -388,3 +388,10 @@ effects) shared by all four oscillators: one voice.
   or calmed most of it away within ~3 s (FIZZ's 1.5-8 kHz moved 1 dB end to end; 3 to 10 in v1.8). Its aim follows MOOD now
   (MOOD_TL/TR), the tilt itself leans with it at once (`tl_md`, ~60 ms), the low-pass moves two octaves either way (1.25). At 12
   o'clock bit for bit as before. `render mood` in run_tests.sh fails if it's ever hardly heard again.  He heard it and said yes (29 December 2026).
+- v2.10 (the owner's order, 30 December 2026): the black keys HIGH-PASS, REVERB, ECHO, OCTAVE DOWN, OCTAVE UP, CABLES, LFOS, SEQ MODS, FREEZE,
+  SCATTER (one press in five PU_SCATST: stutters too), LOW-PASS (`PK[]`). The "full" ones glide in and out over ~25 ms (`pu_x[]`, control_mods):
+  the sends to 1, a cable's `want`, an LFO's or lane's depth to 1. No key dead, by measurement (/tmp pu.py: six rolls a personality, held against
+  not): CABLES on a patch with SHAPE cables only lends PM among the loudest, never closing a new loop (`rc[]`; +5 M/s at most); SEQ MODS with no
+  lane patched lends the low-pass and SHAPE; in a web LFOS drives the filters and SHAPEs from the web's own, SEQ MODS its SWEEP, SCATTER with no
+  scale throws its voltages. Calm TEMPLE rolls answer CABLES least. Also fixed: STUTTER did nothing at 1/16 in a web. BREAKS' own list unchanged
+  (HALF, DOUBLE, STUTTER still in it). Momentary for now; he may want a press that fades out, "like on Wavers": `pu_x`'s release is the place.

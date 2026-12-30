@@ -164,7 +164,7 @@ static void web_note(Engine *e, int s, uint32_t tk, int deg, float vel, float de
     if (seq_rests(e, q, tk)) return;
     const int sn = SCALES[p->scale % NUM_SCALES].n, pu = e->pu_eff;
     W->ldeg[s] = (int8_t)clampi(deg, -40, 60); W->lvel[s] = vel; W->ldec[s] = dec; W->last = (uint8_t)s; W->quiet = 0.0f;
-    if (pu == PU_SCATTER) deg = (int)(wrnd(W) * (float)(2 * sn)) - sn / 2;
+    if (pu == PU_SCATTER || pu == PU_SCATST) deg = (int)(wrnd(W) * (float)(2 * sn)) - sn / 2;
     if (pu == PU_OCTDN) deg -= sn; else if (pu == PU_OCTUP) deg += sn;
     deg += p->q[0].root + e->clip_root + prog_off(p, tk);
     if (raw) deg = e->clip_root + (pu == PU_OCTDN ? -sn : pu == PU_OCTUP ? sn : 0);
@@ -201,8 +201,10 @@ static void web_step(Engine *e, uint32_t tk, float fr)
     const int run = e->playing && (int32_t)(tk - W->start) >= 0, frz = e->pu_eff == PU_FREEZE;
     /* the clock: yours (CLOCK's), an LFO's or a black key's on it */
     uint32_t tps = step_tps(e, 0); if (tps < 6u) tps = 6u;
-    if (e->pu_eff == PU_RATCHET && tps >= 12u) tps /= 2u;
-    if (e->pu_eff == PU_STUTTER) tps = tps > 24u ? 24u : tps;
+    if (e->pu_eff == PU_RATCHET) tps /= 4u;
+    if (e->pu_eff == PU_STUTTER || e->pu_eff == PU_SCATST) { tps /= 2u; if (tps > 24u) tps = 24u; }
+    if (tps < 6u) tps = 6u;
+    const int scat = raw && (e->pu_eff == PU_SCATTER || e->pu_eff == PU_SCATST);   /* (no scale: SCATTER throws the voltages themselves) */
     const float fs = clampf(24.0f / (float)tps, 0.25f, 4.0f), k2 = 0.17f, k8 = 0.05f;   /* (slid ~4 ms, ~14 ms) */
     float *cv = W->cv; uint32_t tr = 0, g = 1u;
     if (run) {
@@ -249,6 +251,7 @@ static void web_step(Engine *e, uint32_t tk, float fr)
             W->was = (W->was & ~24u) | (uint32_t)(u1 << 3 | u2 << 4);
         }
         const uint32_t step = WB(W->ohz[0] > 0.0f ? WT_O1 : WT_CK); const float fg = (float)p->q[1].slide * 0.01f + (float)p->chaos * 0.002f;
+        if (scat && tr & (WB(WT_CK) | WB(WT_O1))) { for (int s = 0; s < NSRC; s++) W->r_[s] = wrnd(W); W->mem[W->at] = wrnd(W); for (int i = 0; i < NCAB; i++) { const float r = wrnd(W); W->rq[i] = r * r; } }
         if (tr & step) {                          /* the loops: a value written over as FORGET says, a bit of the register flipped */
             if (W->ohz[0] <= 0.0f && W->ck % (uint32_t)(W->regdiv ? W->regdiv : 2) == 0 && !frz) web_shift(W, (int)(W->reg >> 7 & 1u) ^ (wrnd(W) < fg * fg));
             if (!frz) W->at = (uint8_t)((W->at + 1) % W->loop);
@@ -315,22 +318,24 @@ static void web_step(Engine *e, uint32_t tk, float fr)
     }
     /* what they're plugged into */
     for (int i = 0; i < NWV; i++) wslew(&W->cs[i], cv[i], k2);
-    const float swp = (float)p->q[0].accent * 0.02f;
+    float swp = (float)p->q[0].accent * 0.02f; swp += (2.4f - swp) * e->pu_x[PX_LANES];   /* (no sequencers: the black key's SEQ MODS, its own sweep) */
     float E[NSRC]; for (int s = 0; s < NSRC; s++) E[s] = e->V[e->grp[s]].env;
     for (int s = 0; s < NSRC; s++) {
         const WVoice *v = &W->v[s]; const float ck = v->blipt ? 1.0f - dt / (0.001f * (float)v->blipt) : 0.0f;
         W->bl[s] *= fm_maxf(ck, 0.0f); if (W->bl[s] < 1e-4f) W->bl[s] = 0.0f;
         float semi = (float)v->blip * W->bl[s];
         if (raw) {
-            float to = (float)v->off + (float)v->span * W->range * cv[v->pcv];
+            float to = (float)v->off + (float)v->span * W->range * (scat ? W->r_[s] : cv[v->pcv]);
             if (k == WEB_RIPPED) { const float sw = wtri(W->lph[3]) * (W->mode == 1 || W->mode == 4 ? 26.0f : 0.0f); to += s == 1 ? -0.6f * sw : s == 2 ? 0.0f : sw; }
             if (!run) to = 0.0f;                 /* (the keys: in tune) */
             W->pg[s] += (to - W->pg[s]) * (v->slide > 2 ? 1.0f / (1.0f + (float)v->slide * 1.378f) : 0.5f);
             semi += W->pg[s] + (float)v->esw * E[s] * E[s] * (1.0f - W->hot);
         }
         W->jsemi[s] = semi;
-        wslew(&W->jlp[s], swp * 0.1f * ((float)v->llo + (float)v->lsp * W->cs[v->lcv]) + (raw ? 1.6f * W->hot : 0.0f), k8 * 3.0f);
-        wslew(&W->jshp[s], swp * 0.01f * (float)v->hsp * (W->cs[v->hcv] - (v->hsp > 0 ? 0.2f : 0.8f)), k8 * 3.0f);
+        const float xl = e->pu_x[PX_LFOS], lq = xl > 0.0f ? 2.0f * cv[s == 1 ? CV_L2 : s == 2 ? CV_L1 : CV_L3] - 1.0f : 0.0f;   /* (the black key's LFOS: the web's own, all of
+                                                  * their way into the filters and the SHAPEs) */
+        wslew(&W->jlp[s], swp * 0.1f * ((float)v->llo + (float)v->lsp * W->cs[v->lcv]) + (raw ? 1.6f * W->hot : 0.0f) + xl * 1.8f * lq, k8 * 3.0f);
+        wslew(&W->jshp[s], swp * 0.01f * (float)v->hsp * (W->cs[v->hcv] - (v->hsp > 0 ? 0.2f : 0.8f)) - xl * 0.5f * lq, k8 * 3.0f);
         W->jpan[s] = 0.01f * (float)v->nsp * (W->cs[v->ncv] - 0.5f);
         W->jes[s] = v->ta && g >> v->ta & g >> v->tb & 1u ? (raw ? 0.5f : 0.35f) : 0.0f;
         float lv = 1.0f;

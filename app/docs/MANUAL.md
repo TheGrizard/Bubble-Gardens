@@ -532,8 +532,7 @@ A 303's accents and slides, on any sequencer, beside the ones ACID writes itself
 
 Which steps is fixed for each step, so the line repeats as written. An **accented** note plays louder and its FILTER
 ENV opens further and closes twice as quick (a 303's bark). A **sliding** step is held over into the next one, which
-ties on without a new attack and **glides** there (about 15 ms: a quick slide). FIZZ and BLOOM deal some of each; the black keys'
-SLIDE makes every note slide while held.
+ties on without a new attack and **glides** there (about 15 ms: a quick slide). FIZZ and BLOOM deal some of each.
 
 ### THE WEB and WEB 2 (SEQ twice, three times; new in v2.9)
 
@@ -999,8 +998,8 @@ as played) and a breath of chance. Velocity also colours the **timbre**: harder 
 notes play as written. Every roll deals some: TEMPLE gentle (20-40), BLOOM 40-60, SWAMP 40-65, FIZZ 50-75. Patches
 from before v0.7 come in at 0.
 
-**BREAKS** (K3 on this page) lets the sequencers break by themselves: now and then, on a beat, one of the black keys'
-effects kicks in on its own (FREEZE, STUTTER, HALF or DOUBLE TIME, SCATTER, the LOW-PASS or HIGH-PASS, OCTAVE UP) for
+**BREAKS** (K3 on this page) lets the sequencers break by themselves: now and then, on a beat, a performance
+effect kicks in on its own (FREEZE, STUTTER, HALF or DOUBLE TIME, SCATTER, the LOW-PASS or HIGH-PASS, OCTAVE UP) for
 one to four beats, then lets go. 0 never; 100 often. A black key you hold or latch always wins over it.
 
 **BREAKS and ALGO stay as you set them** (since v2.6), through REC, a new personality and the history, as ARRANGE does;
@@ -1232,23 +1231,25 @@ alone.
 
 ![The keys' octave](img/keysoct.png)
 
-**The black keys are performance effects.** Hold one and the sequencers change while it's held; let go and they're back
-as they were. Holding several, the last pressed wins. (BREAKS, on the PERSONALITY page, plays some of them by itself.)
+**The black keys are performance effects.** Hold one and it's on while it's held; let go and everything's back as it was. Holding several, the last pressed wins. (BREAKS, on the PERSONALITY page, plays some of them by itself.)
 Low to high:
 
 | Key | Effect |
 |---|---|
-| 1 | **HIGH-PASS**: the low end thinning away (up about five octaves), back as you let go |
-| 2 | **HALF TIME**: every step twice as long |
-| 3 | **DOUBLE TIME**: twice as quick |
-| 4 | **FREEZE**: the step playing now, over and over (on a rest, the last note played) |
-| 5 | **STUTTER**: each note doubled |
-| 6 | **RATCHET**: each note four times, rolled |
-| 7 | **SCATTER**: notes from anywhere in the scale |
-| 8 | **SLIDE**: every note sliding into the next (a 303's) |
-| 9 | **OCTAVE DOWN** |
-| 10 | **OCTAVE UP** |
-| 11 | **LOW-PASS**: the filter closing about three octaves, opening again as you let go |
+| 1 | **HIGH-PASS**: the low end thinning away (up about five octaves) |
+| 2 | **REVERB, FULL**: all four sounds sent to the reverb at 100, the bass too; let go and the tail rings on |
+| 3 | **ECHO, FULL**: the same into the echo; let go and it repeats on its own |
+| 4 | **OCTAVE DOWN**: the notes an octave lower |
+| 5 | **OCTAVE UP**: an octave higher |
+| 6 | **CABLES, FULL**: every cable of the patch at 100. (A patch whose cables only bend SHAPEs gets some PM between its loudest sounds as well) |
+| 7 | **LFOS, FULL**: every LFO's amount at 100 |
+| 8 | **SEQ MODS, FULL**: everything the sequencers move at 100: their LANES, their cables and the LFOs that follow them. (Lanes that go nowhere are lent the low-pass and SHAPE meanwhile; DIMENSIONS and ENTITY, with no sequencers, their SWEEP at full) |
+| 9 | **FREEZE**: the step playing now, over and over (on a rest, the last note played) |
+| 10 | **SCATTER**: notes from anywhere in the scale. **One press in five stutters too**: each note doubled, the rests filled |
+| 11 | **LOW-PASS**: the filter closing about three octaves |
+
+(This is the order since v2.10. HALF and DOUBLE TIME, STUTTER, RATCHET and SLIDE left the keys then; BREAKS still throws in the
+first three.) How a patch takes CABLES, LFOS and SEQ MODS depends on what's wired up, so each roll answers them its own way.
 
 **Latching**, as on Expectation Reality: hold **OCT-** as you press a black key and its effect stays on until the
 next two-bar line; hold **OCT+** and it stays on for good. Press the key again to let it go, or press OCT+ on its own

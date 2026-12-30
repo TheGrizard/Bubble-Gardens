@@ -60,6 +60,7 @@ static Locks lk;                         /* the clips' locks, the patch playing'
 #ifdef PLAT_HOST
 static uint32_t klit_now, klit_flash;    /* (the keys lit, the white ones flashing: for the tests) */
 #endif
+static int scat_n[2];                    /* (SCATTER's presses, plain and stuttering: for the tests) */
 static uint8_t ch_k[NCHAIN]; static int ch_n; static uint32_t wk_t;   /* (a CHAIN being picked) */
 static int wk_clip = -1, wk_key, wk_used;    /* the white key held: its clip; used for a lock (so letting go doesn't pick it) */
 #define PENDING (eng.pend_on && wk_clip < 0)   /* (a knob turned in the waiting patch too, but never a lock) */
@@ -1412,8 +1413,8 @@ static void keys_input(uint32_t keys, int home, int sel)
     }
     /* the black keys: PERFORMANCE EFFECTS while held (the last pressed wins), as Expectation Reality's; with HOME held,
      * the randomisers (a new value at each note) */
-    static const uint8_t PK[11] = { PU_HPF, PU_HALF, PU_DOUBLE, PU_FREEZE, PU_STUTTER, PU_RATCHET, PU_SCATTER, PU_SLIDE,
-                                    PU_OCTDN, PU_OCTUP, PU_LPF };
+    /* (v2.10, the owner's order, left to right; SCATTER, one press in five, stutters too) */
+    static uint8_t PK[11] = { PU_HPF, PU_REVERB, PU_ECHO, PU_OCTDN, PU_OCTUP, PU_CABLES, PU_LFOS, PU_LANES, PU_FREEZE, PU_SCATTER, PU_LPF };
     static int8_t pu_key = -1;
     if (pu_key >= 0 && !(keys >> BK[pu_key] & 1u)) {   /* (let go: another still held takes over, or none) */
         pu_key = -1;
@@ -1428,6 +1429,7 @@ static void keys_input(uint32_t keys, int home, int sel)
                                                   * as it's pressed, till the next two-bar line; OCT+ held, for good; pressed
                                                   * again, or OCT+ alone, let go) */
             key_events++;
+            if (j == 9 && ui.lat1 != 10) { static uint32_t r = 0x6B8Du; r = (r ^ plat_ms()) * 1664525u + 1013904223u; PK[9] = (r >> 16) % 5u ? PU_SCATTER : PU_SCATST; scat_n[PK[9] == PU_SCATST]++; }
             if (ui.oct_held[0] || ui.oct_held[1]) {
                 int k = ui.oct_held[1] ? 1 : 0; ui.oct_used[k] = 1;
                 if (ui.lat1 == j + 1) { ui.lat1 = 0; pop("PERFORM", "LET GO", C_TXT); }
@@ -2736,6 +2738,8 @@ int app_expect(const char *what, int *got)
     else if (!strncmp(what, "mute", 4)) *got = eng.mute[atoi(what + 4) & 3];
     else if (!strncmp(what, "rnd", 3)) *got = eng.rnd_bits[atoi(what + 3) & 3];
     else if (!strcmp(what, "pu")) *got = eng.pu;
+    else if (!strncmp(what, "pux", 3) && what[3]) *got = (int)(eng.pu_x[(what[3] - '0') % NPX] * 100.0f + 0.5f);   /* (how far a black key's "full" has come) */
+    else if (!strcmp(what, "scatters")) *got = scat_n[0] > 0 && scat_n[1] > 0 && scat_n[0] > scat_n[1];   /* (both kinds met, the plain one more) */
     else if (!strcmp(what, "keyoct")) *got = ui.oct;
     else if (!strcmp(what, "muts")) *got = set.cur.q[0].muts + set.cur.q[1].muts;
     else return 0;

@@ -18,8 +18,11 @@
 #define UI_Q 64
 
 /* the white keys' punch-ins, bottom to top */
-enum { PU_NONE, PU_HPF, PU_UNTANGLE, PU_TANGLE, PU_FREEZE, PU_STUTTER, PU_RATCHET, PU_HALF, PU_DOUBLE, PU_OCTDN,
-       PU_OCTUP, PU_SCATTER, PU_REVERSE, PU_BLIP, PU_SQUELCH, PU_SPACE, PU_LPF, PU_SLIDE, NUM_PU };
+enum { PU_NONE, PU_HPF, PU_REVERB, PU_CABLES, PU_FREEZE, PU_STUTTER, PU_RATCHET, PU_HALF, PU_DOUBLE, PU_OCTDN,
+       PU_OCTUP, PU_SCATTER, PU_REVERSE, PU_LFOS, PU_LANES, PU_ECHO, PU_LPF, PU_SLIDE, PU_SCATST, NUM_PU };   /* (v2.10, the owner's: REVERB, ECHO,
+                                                  * CABLES, LFOS and LANES: everything of that kind at full while held (pu_x); SCATST a
+                                                  * SCATTER that stutters) */
+enum { PX_REVERB, PX_ECHO, PX_CABLES, PX_LFOS, PX_LANES, NPX };
 extern const char *const PU_NAME[NUM_PU];
 
 typedef struct { uint32_t tick; float sub; uint8_t src, vel, flags; int8_t deg; uint16_t gate; int8_t qv; uint8_t q; } Ev;   /* (q: its
@@ -228,7 +231,7 @@ struct Engine {
     uint8_t midi_on, midi_ch, midi_clock;
     uint8_t mo_note[4]; int mo_left[4];  /* each channel's note sounding, blocks until its note-off */
     /* the keys: punch-ins, randomisers, mutes (the UI's) */
-    volatile int pu_want; volatile float pu_press; int pu; float pu_mix, pu_lp, pu_hp;   /* (pu: the black key held: a
+    volatile int pu_want; volatile float pu_press; int pu; float pu_mix, pu_lp, pu_hp, pu_x[NPX], pu_xc;   /* (pu: the black key held: a
                                                   * performance effect; pu_lp its LOW-PASS, glided) */
     volatile float pu_hpw, pu_lpw;
     volatile uint8_t rnd_bits[NSRC]; volatile float rnd_depth[NSRC];

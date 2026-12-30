@@ -42,7 +42,8 @@ wait 300
 expect pu 1
 key b7 down 100
 wait 200
-expect pu 17
+expect pu 14
+expect pux4 100
 key b7 up
 wait 200
 expect pu 1
@@ -59,10 +60,10 @@ wait 100
 key b3 up
 release OCT+
 wait 200
-expect pu 4
+expect pu 9
 expect keyoct 0
 wait 2000
-expect pu 4
+expect pu 9
 key b3 down 100
 wait 100
 key b3 up
@@ -118,3 +119,237 @@ release SEL
 wait 300
 expect mute1 0
 expect keysdown 0
+# v2.10 (the owner's order), left to right
+key b0 down 100
+wait 200
+expect pu 1
+key b0 up
+wait 300
+expect pu 0
+key b1 down 100
+wait 200
+expect pu 2
+expect pux0 100
+key b1 up
+wait 300
+expect pu 0
+key b2 down 100
+wait 200
+expect pu 15
+expect pux1 100
+key b2 up
+wait 300
+expect pu 0
+key b3 down 100
+wait 200
+expect pu 9
+key b3 up
+wait 300
+expect pu 0
+key b4 down 100
+wait 200
+expect pu 10
+key b4 up
+wait 300
+expect pu 0
+key b5 down 100
+wait 200
+expect pu 3
+expect pux2 100
+key b5 up
+wait 300
+expect pu 0
+key b6 down 100
+wait 200
+expect pu 13
+expect pux3 100
+key b6 up
+wait 300
+expect pu 0
+key b7 down 100
+wait 200
+expect pu 14
+expect pux4 100
+key b7 up
+wait 300
+expect pu 0
+key b8 down 100
+wait 200
+expect pu 4
+key b8 up
+wait 300
+expect pu 0
+key b10 down 100
+wait 200
+expect pu 16
+key b10 up
+wait 300
+expect pu 0
+expect pux0 0
+expect pux1 0
+expect pux2 0
+expect pux3 0
+expect pux4 0
+# SCATTER: one press in five stutters as well
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+key b9 down 100
+wait 70
+key b9 up
+wait 50
+expect scatters 1
+expect pu 0

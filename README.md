@@ -59,7 +59,8 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   B part, break, fills, outro; ARRANGE, on SEQ's CLIPS page, plays through them by itself, in order or at RANDOM; hold one and turn a knob to lock a setting to that
   clip, or hold one and tap others to chain them), HOME held they play the voice in the scale; the
   black keys are performance effects
-  while held (half and double time, reverse, freeze, stutter, ratchet, scatter, slide, octaves, a low-pass), with HOME
+  while held (a high-pass, the reverb, the echo, the cables, the LFOs or the sequencers' modulation at full, octaves, freeze,
+  scatter, a low-pass), with HOME
   random shapes, notes and cutoffs; ENTROPY on each oscillator (its cycle warped, its wave bent, then disordered,
   patchable from LFOs and cables); 303 accents and slides on any sequencer; a frequency shifter; a function generator
   and slew as mod sources; LFOs that restart on each note, from a sixteenth to 32 bars; a chorus (JUNO I and II, ENSEMBLE, WARBLE, VHS), lo-fi (tape wow and flutter, digital
