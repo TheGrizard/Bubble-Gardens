@@ -1,0 +1,312 @@
+# v3.2 (the owner's: "I want the full roll where I press rec to be the save point"): HOME held + SAVE after rolls of a part goes back to the whole
+# roll (or the patch as saved) they were rolled on; again: they're back
+wait 1500
+tap REC
+wait 7000
+expect pend 0
+expect cleansame 1
+expect markall 0
+expect samemark 1
+# LFO held + REC, taken back, put back, taken back
+press LFO
+wait 40
+tap REC
+wait 40
+release LFO
+wait 7000
+expect pend 0
+expect samelfos 0
+expect cleansame 0
+press HOME
+wait 50
+tap SAVE
+wait 50
+release HOME
+wait 300
+expect samemark 1
+expect cleansame 1
+press HOME
+wait 50
+tap SAVE
+wait 50
+release HOME
+wait 300
+expect samelfos 0
+expect samemark 0
+press HOME
+wait 50
+tap SAVE
+wait 50
+release HOME
+wait 300
+expect samemark 1
+# HOME held + REC
+press HOME
+wait 40
+tap REC
+wait 40
+release HOME
+wait 7000
+expect samecables 0
+press HOME
+wait 50
+tap SAVE
+wait 50
+release HOME
+wait 300
+expect samemark 1
+expect samecables 1
+# every part, one on another, a knob too: still the whole roll
+press HOME
+wait 40
+tap REC
+wait 40
+release HOME
+wait 5500
+press ENV
+wait 40
+tap REC
+wait 40
+release ENV
+wait 5500
+press FX
+wait 40
+tap REC
+wait 40
+release FX
+wait 5500
+press SEQ
+wait 40
+tap REC
+wait 40
+release SEQ
+wait 5500
+press EDIT
+wait 40
+tap REC
+wait 40
+release EDIT
+wait 5500
+press SEL
+wait 40
+tap REC
+wait 40
+release SEL
+wait 5500
+turn K1 -3
+wait 200
+expect samemark 0
+expect samecables 0
+expect sameseqs 0
+press HOME
+wait 50
+tap SAVE
+wait 50
+release HOME
+wait 300
+shot parts_cleared.png
+expect samemark 1
+expect cleansame 1
+expect playing 1
+expect pend 0
+# a clip re-rolled, and REC held
+key w4 down 100
+wait 60
+tap REC
+wait 60
+key w4 up
+wait 200
+expect samemark 0
+press REC
+wait 1200
+release REC
+wait 7000
+press HOME
+wait 50
+tap SAVE
+wait 50
+release HOME
+wait 300
+expect samemark 1
+# one still waiting for its bar: taken back before it came, and put back at once
+press LFO
+wait 40
+tap REC
+wait 40
+release LFO
+wait 100
+expect pend 1
+press HOME
+wait 50
+tap SAVE
+wait 50
+release HOME
+wait 300
+expect pend 0
+expect samemark 1
+wait 6000
+expect samemark 1
+press HOME
+wait 50
+tap SAVE
+wait 50
+release HOME
+wait 300
+expect samelfos 0
+press HOME
+wait 50
+tap SAVE
+wait 50
+release HOME
+wait 300
+expect samemark 1
+# on a whole roll still waiting: that one is what it goes back to
+tap REC
+wait 100
+press LFO
+wait 40
+tap REC
+wait 40
+release LFO
+wait 7000
+expect pend 0
+expect samemark 0
+expect cleansame 0
+press HOME
+wait 50
+tap SAVE
+wait 50
+release HOME
+wait 300
+expect cleansame 1
+expect markall 0
+tap REC
+wait 100
+press ENV
+wait 40
+tap REC
+wait 40
+release ENV
+wait 100
+expect pend 1
+press HOME
+wait 50
+tap SAVE
+wait 50
+release HOME
+wait 300
+expect pend 1
+expect samemark 1
+wait 7000
+expect pend 0
+expect samemark 0
+expect cleansame 1
+# a saved patch: its parts rolled, then back to it, the slot too
+tap SAVE
+wait 1500
+expect saved 0
+expect markall 0
+press SEL
+wait 40
+tap REC
+wait 40
+release SEL
+wait 7000
+expect saved -1
+expect samemark 0
+press HOME
+wait 50
+tap SAVE
+wait 50
+release HOME
+wait 300
+expect saved 0
+expect dirty 0
+expect samemark 1
+press HOME
+wait 50
+tap SAVE
+wait 50
+release HOME
+wait 300
+expect saved -1
+expect samemark 0
+# the history: back a step of the same roll's, or from another roll to one of its: still the whole one
+press FX
+wait 40
+tap REC
+wait 40
+release FX
+wait 7000
+press HOME
+wait 40
+tap OCT-
+wait 40
+release HOME
+wait 7000
+expect samemark 0
+press HOME
+wait 50
+tap SAVE
+wait 50
+release HOME
+wait 300
+expect samemark 1
+expect saved 0
+press LFO
+wait 40
+tap REC
+wait 40
+release LFO
+wait 7000
+tap REC
+wait 7000
+expect cleansame 1
+expect samemark 0
+press HOME
+wait 40
+tap OCT-
+wait 40
+release HOME
+wait 7000
+expect samelfos 0
+expect cleansame 0
+press HOME
+wait 50
+tap SAVE
+wait 50
+release HOME
+wait 300
+expect samemark 1
+# stopped, at once
+tap PLAY
+wait 500
+expect playing 0
+press LFO
+wait 40
+tap REC
+wait 40
+release LFO
+wait 300
+expect samelfos 0
+press HOME
+wait 50
+tap SAVE
+wait 50
+release HOME
+wait 300
+expect samemark 1
+press SEQ
+wait 40
+tap REC
+wait 40
+release SEQ
+wait 300
+press HOME
+wait 50
+tap SAVE
+wait 50
+release HOME
+wait 300
+expect samemark 1
+expect played 1

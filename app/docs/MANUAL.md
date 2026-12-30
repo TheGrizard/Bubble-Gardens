@@ -53,7 +53,7 @@ under the kick and answers the snare, and the drums play in the garden's key.
 | LFO held + REC | new LFOs, everything else kept |
 | EDIT held + REC | the same oscillators with their sounds moved (shapes, characters), everything else kept |
 | HOME held + OCT- / OCT+ | back and forward through the patches REC replaced |
-| HOME held + SAVE | **clear changes** (since v3.1): the patch back as it was rolled or saved; again: your changes back |
+| HOME held + SAVE | **clear changes** (since v3.1): back to the last whole roll (REC tapped), or the patch as saved; again: your changes back |
 | OCT- / OCT+ | the keys' octave |
 | SAVE | keep the patch (16 places) |
 | ALGORITHM knob | step through your saved patches |
@@ -1177,8 +1177,10 @@ line.
 
 **HOME held + SAVE clears your changes** (new in v3.1), as an Elektron's reload does: everything you've turned since goes back at
 once, in time, the sequencers running on, so you can wreck a sound and snap it back on the beat. A roll goes back to how REC dealt it, no
-need to have saved it; a saved patch to how it was saved; one from the history to how it came back. Clip locks, re-rolled clips and what EVOLVE
-has rewritten go back too. The tempo, LOW CUT, ARRANGE, TAKE TURNS and a chain stay as they are. **Press it again**, with nothing turned since,
+need to have saved it; a saved patch to how it was saved. **Rolls of a part count as changes** (since v3.2): new sequencers (REC held), a new
+instrument, cables, effects, envelopes, LFOs or timbres, one or many of them, are all taken back to the whole roll (REC tapped) or the saved patch
+they were rolled on, as are clip locks, re-rolled clips and what EVOLVE has rewritten. A part's roll still waiting for its bar is called off.
+Gone back in the history to another roll, it's the oldest of that roll's still there. The tempo, LOW CUT, ARRANGE, TAKE TURNS and a chain stay as they are. **Press it again**, with nothing turned since,
 and your changes are back: go to and fro between the two. (HOME first, then SAVE: SAVE by itself saves, and from then on that's what it goes back
 to. Switched off, a roll you haven't saved goes back only to how it was when you switched on.)
 

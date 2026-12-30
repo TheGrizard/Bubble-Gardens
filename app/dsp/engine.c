@@ -656,6 +656,7 @@ static void patch_switch(Engine *e, uint32_t at)
         e->Q[q].next_tick = (at + tps - 1u) / tps * tps; e->Q[q].pos = 0; e->Q[q].shift = 0;
     }
     e->W.sig = 0; e->W.start = at;               /* (a web: from its modules at rest) */
+    e->clip_algo = 0xFFu;                        /* (v3.2: new sequencers can play other oscillators: the clip's worked out again) */
     e->pend_on = 0; e->swaps++;
 }
 
@@ -690,9 +691,10 @@ SMALL void engine_block_begin(Engine *e, int nsub)
 {
     if (e->back_on) {                            /* (CLEAR CHANGES: from here on as if every knob had been turned back at once) */
         Patch *b = e->base; const uint8_t tempo = b->tempo, lowcut = b->lowcut, arr = b->arr, cr = b->cr;
+        if (b->pseed != e->back_p->pseed || b->q[0].gen != e->back_p->q[0].gen) e->W.sig = 0;   /* (another web: from rest, as a roll's) */
         *b = *e->back_p; b->tempo = tempo; b->lowcut = lowcut; b->arr = arr; b->cr = cr;
         if (e->locks) for (int i = 0; i < NLOCK; i++) e->locks->l[i] = e->back_l->l[i];
-        e->back_on = 0;
+        e->clip_seed = b->seed; e->clip_algo = 0xFFu; e->back_on = 0;   /* (the clip playing plays on, which oscillators are in it worked out again) */
     }
     live_make(e, 0);
     if (e->guard && e->bpm > 0.0f) guard_step(e, (float)(nsub * BLK) / SR);

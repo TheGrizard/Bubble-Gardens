@@ -262,12 +262,12 @@ static int lk_save(int slot)                     /* the playing patch's, and int
 #define NHIST 12
 static Patch hist[NHIST];
 static Locks hist_lk[NHIST] PLAT_POOL;           /* (their clips' locks) */
-static int hist_n, hist_at;
+static int hist_n, hist_at; static uint8_t hist_f[NHIST], fam;   /* (fam: which full roll or saved patch the one playing comes from: part rolls keep it) */
 static void hist_push(void)
 {
     if (hist_at < hist_n) hist_n = hist_at;
-    if (hist_n == NHIST) { for (int i = 1; i < NHIST; i++) hist[i - 1] = hist[i], hist_lk[i - 1] = hist_lk[i]; hist_n--; }
-    hist_lk[hist_n] = lk; hist[hist_n++] = set.cur;
+    if (hist_n == NHIST) { for (int i = 1; i < NHIST; i++) hist[i - 1] = hist[i], hist_lk[i - 1] = hist_lk[i], hist_f[i - 1] = hist_f[i]; hist_n--; }
+    hist_f[hist_n] = fam; hist_lk[hist_n] = lk; hist[hist_n++] = set.cur;
     hist_at = hist_n;
 }
 
@@ -932,7 +932,7 @@ static void palette_next(void)
 }
 
 static void vis_deal(void);
-enum { PEND_REC = 1, PEND_SLOT, PEND_HIST };
+enum { PEND_REC = 1, PEND_SLOT, PEND_HIST, PEND_PART };   /* (PART: REC's, but a part of the patch only) */
 
 /* the switch: the next two-bar line (at least a sixteenth away), counted from the start */
 static uint32_t next_switch(void)
@@ -944,9 +944,19 @@ static uint32_t next_switch(void)
 
 /* CLEAR CHANGES (v3.1, the owner's: "something like the elektron clear changes back to saved ... on these recs if unsaved"): every patch
  * kept as it arrives (rolled, loaded, saved, gone back to), its clips' locks too. HOME held + SAVE puts it back at once; again, with
- * nothing turned since, the changes are back. What EVOLVE has rewritten goes back too, but is no change of yours */
-static Patch clean_p PLAT_POOL, alt_p PLAT_POOL; static Locks clean_lk PLAT_POOL, alt_lk PLAT_POOL; static uint8_t alt_ok;
-static void clean_keep(void) { clean_p = set.cur; clean_lk = lk; alt_ok = 0; }
+ * nothing turned since, the changes are back. What EVOLVE has rewritten goes back too, but is no change of yours.
+ * v3.2 (the owner's: "I want the full roll where I press rec to be the save point"): a roll of a part (new sequencers, instrument, cables,
+ * effects, envelopes, LFOs, timbres) is a change like a knob's: only a whole REC, a load, a SAVE, or the history gone back to another roll's
+ * moves the save point. `point`: what the patch waiting does to it as it arrives: PT_STAY; PT_NEW, it's the new one; PT_KEPT, `wait_p` is (a
+ * part rolled on a whole one still waiting; in the history, the oldest of that roll's) */
+static Patch clean_p PLAT_POOL, alt_p PLAT_POOL, wait_p PLAT_POOL; static Locks clean_lk PLAT_POOL, alt_lk PLAT_POOL, wait_lk PLAT_POOL;
+enum { PT_NEW, PT_STAY, PT_KEPT };
+static uint8_t alt_ok, clean_slot = 255, alt_slot = 255, point, wait_kind, wait_slot, wait_fam, fam_n;   /* (.._slot: the saved patch each is, 255 none) */
+static void clean_keep(void) { clean_p = set.cur; clean_lk = lk; alt_ok = 0; clean_slot = set.slot; }
+static void macros_as(Patch *p, const Patch *f)  /* (the macros and MOTION, yours, as a REC carries them over: patch_switch) */
+{
+    p->mood = f->mood; p->activity = f->activity; p->evolve = f->evolve; p->drift = f->drift; p->link = f->link; p->tangle = f->tangle; p->flow = f->flow; p->chaos = f->chaos;
+}
 static void clean_boot(void)                     /* (switched on: a saved patch's own; an unsaved one as it is now) */
 {
     clean_keep();
@@ -958,32 +968,54 @@ static int clean_same(int evolved)               /* (evolved: EVOLVE's rewrites 
     if (!evolved) for (int q = 0; q < NSEQ; q++) x.q[q].muts = set.cur.q[q].muts;
     return !memcmp(&x, &set.cur, sizeof x) && !memcmp(clean_lk.l, lk.l, sizeof lk.l);
 }
+static int swap_seen(void);
 static void clear_changes(void)
 {
     if (eng.back_on) return;
+    int part = eng.pend_on && point != PT_NEW;   /* (a part's roll still waiting for its bar: never mind it) */
+    if (part) { eng.pend_on = 0; __asm__ volatile("" ::: "memory"); }
+    if (swap_seen()) part = 0;                   /* (it had just arrived) */
+    if (part && point == PT_KEPT) {              /* (on a whole roll waiting too: that one alone, then) */
+        eng.pend = wait_p; eng.pend_lk = wait_lk; eng.pend_carry = wait_kind == PEND_REC; eng.pend_at = next_switch();
+        ui.pend_kind = wait_kind; ui.pend_slot = wait_slot; point = PT_NEW;
+        __asm__ volatile("" ::: "memory"); eng.pend_on = 1;
+        pop("CHANGES CLEARED", "NEXT BAR", C_TXT); return;
+    }
+    if (part) { alt_p = eng.pend; macros_as(&alt_p, &set.cur); alt_lk = eng.pend_lk; alt_slot = 255; alt_ok = 1; }
     const int same = clean_same(0);
+    if (part && same) { if (set.slot != 255) set_dirty = 0; pop("CHANGES CLEARED", clean_slot != 255 ? "AS SAVED" : "AS ROLLED", C_TXT); return; }
     if (same && !alt_ok && clean_same(1)) { pop("NO CHANGES", "TO CLEAR", C_SUB); return; }
     const int again = same && alt_ok;
-    if (!same) { alt_p = set.cur; alt_lk = lk; alt_ok = 1; }
+    if (!same && !part) { alt_p = set.cur; alt_lk = lk; alt_slot = set.slot; alt_ok = 1; }
     eng.back_p = again ? &alt_p : &clean_p; eng.back_l = again ? &alt_lk : &clean_lk;
     __asm__ volatile("" ::: "memory"); eng.back_on = 1;
+    set.slot = again ? alt_slot : clean_slot;    /* (a saved patch part-rolled is no longer it; back, it is) */
     changed(); if (!again && set.slot != 255) set_dirty = 0;
-    if (again) { char nm[32]; patch_name(set.cur.seed, nm); pop("CHANGES BACK", nm, C_TXT); }
-    else pop("CHANGES CLEARED", set.slot != 255 ? "AS SAVED" : "AS IT ARRIVED", C_TXT);
+    if (again) { char nm[32]; patch_name(alt_p.seed, nm); pop("CHANGES BACK", nm, C_TXT); }
+    else pop("CHANGES CLEARED", set.slot != 255 ? "AS SAVED" : "AS ROLLED", C_TXT);
 }
-static void after_switch(int kind, int slot)
+static void after_switch(int kind, int slot)     /* (the patch waiting has arrived) */
 {
-    clean_keep();
-    if (kind == PEND_REC) { palette_next(); set.slot = 255; vis_deal(); }
+    if (kind == PEND_REC || kind == PEND_PART) { palette_next(); set.slot = 255; vis_deal(); }
     else if (kind == PEND_SLOT) set.slot = (uint8_t)slot;
     else set.slot = 255;
+    if (point == PT_NEW) clean_keep();
+    else if (point == PT_KEPT) { clean_p = wait_p; if (wait_kind == PEND_REC) macros_as(&clean_p, &set.cur); clean_lk = wait_lk; clean_slot = wait_slot; }
+    if (point != PT_STAY) fam = wait_fam;
+    alt_ok = 0;
     changed();
     if (kind == PEND_SLOT) set_dirty = 0;
 }
 
+static int swap_seen(void)
+{
+    if (eng.swaps == ui.swaps_seen) return 0;
+    ui.swaps_seen = eng.swaps; after_switch(ui.pend_kind, ui.pend_slot); return 1;
+}
+
 /* REC, a saved patch, history: while it plays, waiting for the two-bar line (the time going on unbroken, the tempo as
  * it is); stopped, at once */
-static void patch_queue(const Patch *np_in, const Locks *nl, int kind, int slot)   /* (nl: its clips' locks) */
+static void patch_queue(const Patch *np_in, const Locks *nl, int kind, int slot, int of)   /* (nl: its clips' locks; of: a history's roll) */
 {
     static Patch keep; keep = *np_in; keep.lowcut = eng.pend_on ? eng.pend.lowcut : set.cur.lowcut;   /* (LOW CUT one setting for all: never changed by a
                                                   * REC, a load or the history, the owner's: the kick's room kept) */
@@ -995,9 +1027,21 @@ static void patch_queue(const Patch *np_in, const Locks *nl, int kind, int slot)
     static Locks nk; nk = *nl;                   /* (a CHAIN sticks as ARRANGE does; a saved patch brings its own) */
     if (kind != PEND_SLOT) { const Locks *was = eng.pend_on ? &eng.pend_lk : &lk; for (int i = 0; i < NCHAIN; i++) nk.chain[i] = was->chain[i]; nk.nchain = was->nchain; }
     const Patch *np = &keep;
+    int waiting = eng.pend_on; eng.pend_on = 0; __asm__ volatile("" ::: "memory");
+    if (swap_seen()) waiting = 0;                /* (it had just arrived) */
+    if (kind == PEND_HIST && of == fam) point = PT_STAY;   /* (another go at the roll playing) */
+    else if (kind == PEND_PART || (kind == PEND_HIST && waiting && point != PT_STAY && of == wait_fam)) {   /* (a part of it re-rolled; of the one waiting) */
+        if (!waiting) point = PT_STAY;
+        else if (point == PT_NEW) { wait_p = eng.pend; wait_lk = eng.pend_lk; wait_kind = ui.pend_kind; wait_slot = ui.pend_kind == PEND_SLOT ? ui.pend_slot : 255; point = PT_KEPT; }
+    } else {
+        point = PT_NEW; wait_fam = kind == PEND_HIST ? (uint8_t)of : ++fam_n;
+        if (kind == PEND_HIST) for (int i = 0; i < hist_n; i++) if (hist_f[i] == of) {   /* (the oldest of that roll still there) */
+            if (i != hist_at) { wait_p = hist[i]; wait_p.algo = np->algo; wait_p.brk = np->brk; wait_lk = hist_lk[i]; wait_kind = PEND_HIST; wait_slot = 255; point = PT_KEPT; }
+            break;
+        }
+    }
     if (set.playing) {
-        eng.pend_on = 0; __asm__ volatile("" ::: "memory");
-        eng.pend = *np; eng.pend_lk = nk; eng.pend_carry = kind == PEND_REC; eng.pend_at = next_switch();
+        eng.pend = *np; eng.pend_lk = nk; eng.pend_carry = kind == PEND_REC || kind == PEND_PART; eng.pend_at = next_switch();
         ui.pend_kind = (uint8_t)kind; ui.pend_slot = (uint8_t)slot;
         __asm__ volatile("" ::: "memory"); eng.pend_on = 1;
     } else { set.cur = *np; lk = nk; after_switch(kind, slot); }
@@ -1007,6 +1051,7 @@ static const Patch *patch_next(void) { return eng.pend_on ? &eng.pend : &set.cur
 enum { ROLL_ALL, ROLL_SEQS, ROLL_INSTRUMENT, ROLL_CABLES, ROLL_FX, ROLL_ENV, ROLL_LFOS, ROLL_TIMBRES };
 static void roll(int kind)
 {
+    swap_seen();
     const Patch *base = patch_next();
     if (!eng.pend_on) hist_push();
     uint32_t seed = (base->seed * 1664525u + 1013904223u) ^ plat_ms() * 2654435761u ^ plat_ticks24();
@@ -1026,7 +1071,7 @@ static void roll(int kind)
     np.tempo = (uint8_t)tempo;
     static Locks nl; nl = eng.pend_on ? eng.pend_lk : lk;   /* (v2.8: a new patch or instrument starts with no clip locked; the rest keep them) */
     if (kind == ROLL_ALL || kind == ROLL_INSTRUMENT) locks_clear(&nl);
-    patch_queue(&np, &nl, PEND_REC, 255);
+    patch_queue(&np, &nl, kind == ROLL_ALL ? PEND_REC : PEND_PART, 255, 0);
     static const char *const WHAT[8] = { "NEW PATCH", "NEW SEQUENCERS", "NEW INSTRUMENT", "REWIRED", "NEW EFFECTS", "NEW ENVELOPES",
                                           "NEW LFOS", "NEW TIMBRES" };
     char nm[32]; patch_name(np.seed, nm);
@@ -1043,6 +1088,7 @@ static void hist_step(int d)
 {
     char nm[32];
     Patch np;
+    swap_seen();
     if (d < 0) {
         if (hist_at == 0) { pop("HISTORY", "THE FIRST", C_SUB); return; }
         if (hist_at == hist_n) { hist_push(); hist_at = hist_n - 1; }
@@ -1052,7 +1098,7 @@ static void hist_step(int d)
         np = hist[++hist_at];
     }
     if (set.playing) np.tempo = set.cur.tempo;
-    patch_queue(&np, &hist_lk[hist_at], PEND_HIST, 255);
+    patch_queue(&np, &hist_lk[hist_at], PEND_HIST, 255, hist_f[hist_at]);
     patch_name(np.seed, nm);
     pop(d < 0 ? (set.playing ? "BACK TO, NEXT BAR" : "BACK TO") : (set.playing ? "FORWARD, NEXT BAR" : "FORWARD TO"), nm, C_TXT);
 }
@@ -1071,6 +1117,7 @@ static void store_now(int slot)
 }
 static void save_patch(void)
 {
+    swap_seen();
     save_over = set.slot == 255 && set.nsaved >= NSAVED;
     int slot = set.slot != 255 ? set.slot : set.nsaved < NSAVED ? set.nsaved++ : NSAVED - 1;
     set.saved[slot] = set.cur; set.slot = (uint8_t)slot; clean_keep();
@@ -1081,13 +1128,14 @@ static void save_patch(void)
 static void load_step(int d)
 {
     if (!set.nsaved) { pop("NO PATCHES", "SAVE ONE FIRST", C_SUB); return; }
+    swap_seen();
     int cur = eng.pend_on && ui.pend_kind == PEND_SLOT ? ui.pend_slot : set.slot;
     int at = cur == 255 ? (d > 0 ? 0 : set.nsaved - 1) : (cur + d % set.nsaved + set.nsaved) % set.nsaved;
     if (set.slot == 255 && !eng.pend_on) hist_push();
     Patch np = set.saved[at];
     if (set.playing) np.tempo = set.cur.tempo;
     static Locks sl; lk_load(1 + at, &set.saved[at], &sl);
-    patch_queue(&np, &sl, PEND_SLOT, at);
+    patch_queue(&np, &sl, PEND_SLOT, at, 0);
     ui.list_until = plat_ms() + 2000u; ui.pop_until = 0;
     char nm[32]; patch_name(np.seed, nm); say_text("PATCH", nm);
 }
@@ -1107,7 +1155,7 @@ static void info(void)
 {
     char s[40] = "CPU ", n[8];
     int_text((int32_t)plat_cpu_pct(), n); text_cat(s, n); text_cat(s, "% (");   /* (then each core's part: the sounds, the effects) */
-    int_text((int32_t)(eng.load[0] * 100.0f + 0.5f), n); text_cat(s, n); text_cat(s, "+"); int_text((int32_t)(eng.load[1] * 100.0f + 0.5f), n); text_cat(s, n); text_cat(s, eng.eased || eng.eased_fx ? ") EASED" : ")");
+    int_text((int32_t)(eng.load[0] * 100.0f + 0.5f), n); text_cat(s, n); text_cat(s, "+"); int_text((int32_t)(eng.load[1] * 100.0f + 0.5f), n); text_cat(s, n); text_cat(s, eng.eased || eng.eased_fx || eng.eased_dr ? ") EASED" : ")");
     pop("BUBBLE GARDENS", s, store_ok ? C_TXT : C_RED);
     text_cat(ui.pop_3, two_cores && plat_cpu2_on() ? "2 CORES" : "1 CORE");
     if (!(two_cores && plat_cpu2_on())) {
@@ -2553,7 +2601,7 @@ void app_ui_init(void)
 
 void app_frame(void)
 {
-    if (eng.swaps != ui.swaps_seen) { ui.swaps_seen = eng.swaps; after_switch(ui.pend_kind, ui.pend_slot); }
+    swap_seen();
     if (!vol_ready) {
         static uint32_t last_m = 0xFFFFFFFFu; static int calm, passes;
         uint32_t m = plat_master();
@@ -2749,6 +2797,9 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "brk")) *got = set.cur.brk;
     else if (!strcmp(what, "algo")) *got = set.cur.algo;
     else if (!strcmp(what, "prog")) *got = set.cur.prog;
+    else if (!strcmp(what, "samemark")) { Patch x = mark_p; x.tempo = set.cur.tempo; x.lowcut = set.cur.lowcut; x.arr = set.cur.arr; x.cr = set.cur.cr;   /* (all of it, but what CLEAR CHANGES leaves) */
+        for (int q = 0; q < NSEQ; q++) x.q[q].muts = set.cur.q[q].muts;
+        *got = !memcmp(&x, &set.cur, sizeof x); }
     else if (!strcmp(what, "cleansame")) *got = clean_same(0);   /* (CLEAR CHANGES: nothing turned since it arrived) */
     else if (!strcmp(what, "lpnot66")) *got = set.cur.lp != 66;
     else if (!strcmp(what, "arr")) *got = set.cur.arr;
