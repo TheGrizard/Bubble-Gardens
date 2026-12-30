@@ -91,6 +91,8 @@ static void frz_put(int w, int v)
     *b = (uint8_t)((*b & ~(FRZ[w].mask << FRZ[w].sh)) | c << FRZ[w].sh);
 }
 
+/* 4X4 (v3.2) for what REC deals: vis's bit 6, 0 (on) the default; the knob on CLIPS turns it with the patch's own, and it sticks */
+#define ROLL_FREE 64u
 static void settings_defaults(void)
 {
     memset(&set, 0, sizeof set);
@@ -311,7 +313,10 @@ static void cc_set(uint8_t *v, uint32_t x) { *v = (uint8_t)(x * 100u / 127u); }
  * notes heard (LISTEN CH: its kick dips the garden, its snare rolls the next note), CCs: 20-23 the macros, 24-27 the
  * effects and the low-pass, 28-31 MOTION. Expectation Reality's own, made over */
 static volatile float ext_bpm; static volatile uint32_t ext_at, ext_last;
-static uint32_t clk_n;
+static uint32_t clk_n; static uint8_t clk_go;   /* (the leader's clocks since its START, counted whether we play or not; its START or CONTINUE just come) */
+/* where the leader is, in beats: its first clock after START is the beat itself, so the n-th is (n - 1) / 24 (v3.2: it was n / 24, and everything a
+ * twenty-fourth of a beat early on whatever led, ~20 ms) and the time since */
+static float clk_beat(void) { const uint32_t ms = plat_ms() - ext_last; return ((float)((clk_n ? clk_n - 1u : 0u) % (96u * 64u))) * (1.0f / 24.0f) + (float)(ms > 60u ? 60u : ms) * eng.bpm * (1.0f / 60000.0f); }
 static int shown_bpm(void) { return eng.ext_bpm > 20.0f ? (int)(eng.ext_bpm + 0.5f) : 40 + set.cur.tempo; }
 
 static void midi_in(void)
@@ -331,7 +336,8 @@ static void midi_in(void)
                 if (age > 60u) age = 0;
                 now -= age;
             }
-            if ((int32_t)(now - ext_last) > 500) { count = 0; bn = 0; }
+            if ((int32_t)(now - ext_last) > 500) { count = 0; bn = 0; if (!clk_go) clk_n = 0; }   /* (clocks after a silence, no START: they begin on a beat) */
+            clk_go = 0;
             ext_last = now;
             if (count++ % 24u == 0) {
                 if (bn == 9) { for (int i = 0; i < 8; i++) bt[i] = bt[i + 1]; bn = 8; }
@@ -345,7 +351,7 @@ static void midi_in(void)
                     if (b >= 20.0f && b <= 300.0f) ext_bpm = b;
                 }
             }
-            if (CLK_IN && set.playing && ++clk_n % 24u == 0) {
+            if (++clk_n % 24u == 1u && CLK_IN && set.playing) {
                 float err = (float)(clk_n / 24u) + (float)age * eng.bpm * (1.0f / 60000.0f) - eng.beat;
                 err += LATE_BEATS(eng.bpm);
                 err -= 4.0f * fm_floorf(err * 0.25f + 0.5f);
@@ -353,8 +359,8 @@ static void midi_in(void)
             }
             if (CLK_IN) ext_at = now;
         } else if ((st == 0xFAu || st == 0xFBu) && CLK_IN) {
-            eng.playing = set.playing = 1;
-            if (st == 0xFAu) { eng.sync_req = 1; clk_n = 0; }
+            eng.playing = set.playing = 1; clk_go = 1;
+            if (st == 0xFAu) { eng.sync_tick = 0; eng.sync_req = 1; clk_n = 0; }
             else clk_n = (uint32_t)(eng.beat + 0.5f) * 24u;
         }
         else if (st == 0xFCu && CLK_IN) { eng.playing = set.playing = 0; engine_all_off(&eng); stopped_at = plat_ms(); }   /* (the
@@ -479,7 +485,7 @@ static int page_dots(int pg, int *at)
 }
 enum { K_NONE, K_PCT, K_TYPE, K_RATIO, K_OCT, K_PAN, K_GEN, K_LEN, K_RATE, K_VOICING, K_RANGE, K_LDST, K_OSCS, K_VCA,
        K_LOWCUT, K_SLOT, K_FROM, K_TO, K_AMT, K_LFO, K_LSHAPE, K_LRATE, K_PERS, K_ALGO, K_PROG, K_PBARS, K_ARR, K_CR, K_STYLE, K_KEY, K_SCALE, K_TEMPO, K_ONOFF,
-       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING, K_VMODE, K_SHIFT, K_LTRIG, K_SPC, K_ZOOM, K_CLIP, K_SEND, K_WEB, K_FRZ,
+       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING, K_VMODE, K_SHIFT, K_LTRIG, K_SPC, K_ZOOM, K_CLIP, K_SEND, K_WEB, K_FRZ, K_KICK,
        K_BT, K_BTDEV, K_BTLINK };   /* (Bluetooth's last: from K_BT on, knob_turn treats a knob as Bluetooth's) */
 /* where: 0 the patch, 1 the chosen oscillator, 2 the settings, 3 sequencer 1, 4 sequencer 2, 5 the matrix's slot,
  * 6 the chosen LFO */
@@ -523,7 +529,7 @@ static const Knob PAGES[NPAGES][4] = {
     { { "MODE", K_FRZ, 5, FRZ_MODE }, { "PUMP", K_FRZ, 5, FRZ_PUMP }, { "LEVEL", K_FRZ, 5, FRZ_LEVEL }, { "LIFE", K_FRZ, 5, FRZ_LIFE } },   /* (28) */
     { { "AMOUNT", K_SEND, 5, 1 }, { "TYPE", K_SPC, 5, SPC_ETYPE }, { "TIME", K_SPC, 5, SPC_ETIME }, { "FEEDBACK", K_SPC, 5, SPC_EREP } },
     { { "REVERB", K_PCT, 1, SO_(rsend) }, { "VELOCITY", K_SPC, 5, SPC_RVEL }, { "ECHO", K_PCT, 1, SO_(esend) }, { "VELOCITY", K_SPC, 5, SPC_EVEL } },
-    { { "CLIP", K_CLIP, 5, 0 }, { "ARRANGE", K_ARR, 0, PO(arr) }, { "TAKE TURNS", K_CR, 0, PO(cr) }, { "", K_NONE, 0, 0 } },   /* (v2.5, the owner's: from CHORDS) */
+    { { "CLIP", K_CLIP, 5, 0 }, { "ARRANGE", K_ARR, 0, PO(arr) }, { "TAKE TURNS", K_CR, 0, PO(cr) }, { "4X4", K_KICK, 5, 0 } },   /* (v2.5, the owner's: from CHORDS) */
     { { "PATCHED", K_WEB, 3, QO(gen) }, { "CLOCK", K_RATE, 3, QO(rate) }, { "CHANCE", K_PCT, 3, QO(density) }, { "RANGE", K_RANGE, 3, QO(range) } },   /* (v2.9) */
     { { "SWEEP", K_PCT, 3, QO(accent) }, { "LENGTHS", K_PCT, 3, QO(slide) }, { "BURSTS", K_PCT, 4, QO(accent) }, { "FORGET", K_PCT, 4, QO(slide) } },
 };
@@ -788,6 +794,7 @@ static void knob_text(int pg, int k, char *s)
     case K_PROG: text_cat(s, PROG_NAME[v % NUM_PROGS]); break;
     case K_ARR: text_cat(s, engine_chained(&eng) ? "CHAIN" : !v && eng.arr_latch ? "LATCHED" : ARR_NAME[v % NUM_ARR]); break;   /* (LATCHED: from the keys, OCT+ + a white key) */
     case K_CLIP: text_cat(s, CLIP_NAME[clip_shown()]); break;
+    case K_KICK: text_cat(s, CUR.s[1].sflags & SX_KICK ? "ON" : "OFF"); break;
     case K_FRZ: {
         static const char *const FM[4] = { "PLAIN", "PUMP", "UNDER", "BOTH" }, *const FL[4] = { "STILL", "CALM", "ALIVE", "WILD" }; const int f = frz_get(kn->off);
         if (kn->off == FRZ_MODE) text_cat(s, FM[f]); else if (kn->off == FRZ_LIFE) text_cat(s, FL[f]); else int_text(FRZ_PCT[f], s);
@@ -837,6 +844,7 @@ static float knob_frac(int pg, int k)
     switch (kn->kind) {
     case K_NONE: return 0.0f;
     case K_CLIP: return (float)clip_shown() / 15.0f;
+    case K_KICK: return CUR.s[1].sflags & SX_KICK ? 1.0f : 0.0f;
     case K_FRZ: return (float)frz_get(kn->off) / (float)(FRZ[kn->off].n - 1);
     case K_SEND: return (float)send_amount(&CUR, kn->off) * 0.01f;
     case K_ZOOM: return zoomable() ? (float)set.zoom / (float)ZOOM_MAX : 0.0f;
@@ -1144,7 +1152,10 @@ static void play_toggle(void)
 {
     set.playing = (uint8_t)!set.playing;
     if (!set.playing) stopped_at = plat_ms();
-    if (set.playing) eng.sync_req = 1;
+    if (set.playing) {                           /* (v3.2: started by hand with the leader already running: where it is, not from the top on whatever beat you pressed) */
+        eng.sync_tick = CLK_IN && ext_bpm > 0 ? (uint32_t)((clk_beat() + LATE_BEATS(eng.bpm)) * (float)TPB + 0.5f) : 0u;
+        __asm__ volatile("" ::: "memory"); eng.sync_req = 1;
+    }
     eng.playing = set.playing;
     if (CLK_OUT) midi_send(0x0Fu | (set.playing ? 0xFAu : 0xFCu) << 8);
     if (!set.playing) engine_all_off(&eng);
@@ -1227,6 +1238,13 @@ static void knob_turn(int k, int d)
         engine_clip(&eng, ((clip_shown() + (d > 0 ? 1 : -1)) % 16 + 16) % 16);
         ui.last_knob = k; ui.knob_at = plat_ms(); ui.pop_until = 0;
         if (ann_on()) say_text("CLIP", CLIP_NAME[clip_shown()]);
+        return;
+    }
+    if (kn->kind == K_KICK) {                    /* (v3.2: this patch's, and what REC deals from here) */
+        patch_4x4 = d > 0; set.vis = (uint8_t)((set.vis & ~ROLL_FREE) | (d > 0 ? 0u : ROLL_FREE));
+        patch_kick(&CUR, d > 0); if (PENDING) patch_kick(&eng.pend, d > 0);
+        changed(); ui.last_knob = k; ui.knob_at = plat_ms(); ui.pop_until = 0;
+        if (ann_on()) say_text(kn->name, d > 0 ? "ON" : "OFF");
         return;
     }
     if (kn->kind == K_FRZ) {
@@ -1348,6 +1366,7 @@ static void knob_turn(int k, int d)
 
 static void settings_apply(void)
 {
+    patch_4x4 = !(set.vis & ROLL_FREE);
     {   static int bt_was = -1;
         if ((int)BT_MODE != bt_was) {
             if (bt_was == BT_HOST && btdev_busy()) btdev_save();
@@ -1404,7 +1423,7 @@ static int lockable(int pg, int k)
 {
     if (pg == PG_HOME) return 1;
     const Knob *kn = knob_of(pg, k); const int kd = kn->kind;
-    return kn->where != 2 && kd != K_NONE && kd != K_PERS && kd != K_TEMPO && kd != K_ARR && kd != K_CLIP && kd != K_FRZ && kd != K_LOWCUT && kd != K_VMODE &&   /* (VOICES: the envelopes themselves change hands, never cleanly mid-note) */
+    return kn->where != 2 && kd != K_NONE && kd != K_PERS && kd != K_TEMPO && kd != K_ARR && kd != K_CLIP && kd != K_FRZ && kd != K_KICK && kd != K_LOWCUT && kd != K_VMODE &&   /* (VOICES: the envelopes themselves change hands, never cleanly mid-note) */
             kd < K_BT;
 }
 static void turn(int pg, int k, int d, int home)
@@ -2693,7 +2712,7 @@ static int text_check(void)
                     __builtin_printf("OVERLAP %s K%d: the name \"%s\" (%d px; 58 fit)\n", PAGE_NAME[pg], k + 1, nm, w); n++; }
             }
             if (kn->kind == K_NONE || kn->kind >= K_BT || kn->kind == K_REC) continue;
-            int room = k < 3 && knob_of(pg, k + 1)->kind == K_NONE ? 112 : 56, worst = 0, slots = kn->where == 5 && kn->kind != K_SPC && kn->kind != K_CLIP && kn->kind != K_SEND && kn->kind != K_FRZ ? NCAB + NLFO + 2 : 1;
+            int room = k < 3 && knob_of(pg, k + 1)->kind == K_NONE ? 112 : 56, worst = 0, slots = kn->where == 5 && kn->kind != K_SPC && kn->kind != K_CLIP && kn->kind != K_SEND && kn->kind != K_FRZ && kn->kind != K_KICK ? NCAB + NLFO + 2 : 1;
             char wv[24] = "", fv[24] = "";
             int fworst = 0;
             for (int sl = 0; sl < slots; sl++) {
@@ -2849,9 +2868,11 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "cables")) *got = patch_ncables(&set.cur);
     else if (!strcmp(what, "clockbpm")) *got = (int)(eng.bpm + 0.5f);
     else if (!strcmp(what, "beatlag")) {
-        float err = ((float)clk_n / 24.0f) - eng.beat; err -= 4.0f * fm_floorf(err * 0.25f + 0.5f);
+        float err = clk_beat() - eng.beat; err -= 4.0f * fm_floorf(err * 0.25f + 0.5f);
         *got = (int)(err * 100.0f + (err < 0 ? -0.5f : 0.5f));
     }
+    else if (!strcmp(what, "kick4")) *got = (set.cur.s[1].sflags & SX_KICK) != 0;
+    else if (!strcmp(what, "clkpos")) *got = (int)(clk_n % 96u);
     else if (!strcmp(what, "type")) *got = set.cur.s[ui.sel].type;
     else if (!strcmp(what, "setver")) *got = set.ver;
     else if (!strcmp(what, "seqlen0")) *got = set.cur.q[0].len;

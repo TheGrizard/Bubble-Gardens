@@ -358,7 +358,8 @@ Two sequencers, each on a **length and rate of its own**, so they drift against 
 again. The rolls keep it musical: one sequencer **anchors the bar** (8, 16 or 32 steps) and the other leans against
 it, mostly **three against four** (12, 6 or 24 steps: a 12 against a 16 lands back on the one every three bars, so you
 hear it come round), sometimes 10 or 14, and only now and then an odd 5, 7, 9 or 13 (a 13 against 16 takes 13 bars).
-By hand, LENGTH goes anywhere from 3 to 32. Each is patched to **two of
+With **4X4** ON (the CLIPS page, since v3.2, as every roll is dealt), each starts again with the bar, so the leaning comes round the same every bar or
+two. By hand, LENGTH goes anywhere from 3 to 32. Each is patched to **two of
 the oscillators**, dealt at random; every note from either opens the envelope.
 
 ### CLIPS (SEQ; new in v2.5)
@@ -373,6 +374,25 @@ Under the page's name it says which clip is playing **NOW** and which comes **NE
 | K1 | **CLIP**: picks the next clip, as pressing its white key does; it starts when the playing one ends | INTRO, MAIN, MAIN 2 ... OUTRO |
 | K2 | **ARRANGE**: plays through the clips by itself (CHAIN: one of your own is playing, section 15) | OFF, 16 BARS, 32 BARS, 64 BARS (4, 8 or 16 bars a clip), RANDOM |
 | K3 | **TAKE TURNS**: the two sequencers answering each other (call and response) | OFF, 1/2 BAR, 1 BAR, 2 BARS, RANDOM |
+| K4 | **4X4**: the rhythm kept to what works with a kick on every beat (new in v3.2) | ON, OFF |
+
+**4X4** (new in v3.2) is **ON** for everything REC deals, so any roll of any personality sits with a plain four-on-the-floor kick, and so
+with busier drums too:
+
+- every loop starts again with the bar: a LENGTH of 9 plays nine steps and then seven of them, not nine sliding on against the drums for ever
+  (one or two bars round; BLOOM four, for its hypnotic pull);
+- the beat is the kick's: the bass moves to the off-beat, and more often than not FIZZ's lead leaves the beat alone as well;
+- straight: no triplets, no swing (SWAMP keeps a light one), and echoes in straight time;
+- a rolled note comes only on the last beat of two bars, and a FILL is busier, never a run of thirty-seconds;
+- notes given to oscillators at random, and the RANDOM LFOs in time with the tempo, come round the same every two bars;
+- on **DIMENSIONS** and **ENTITY**, everything that strikes a note lands on the sixteenths (handfuls in thirty-seconds, and MELTDOWN's when it's
+  wound right up into a note, are the exceptions), the low voice keeps off the beat, and the whole tangle comes round again every bar or two,
+  moving on a little every eight bars (FORGET: how much).
+
+**OFF** is the way it was before: loops of odd lengths sliding against each other and the bar, the webs on clocks of their own; good on its own,
+wild with drums. Turning it changes the patch playing and what REC deals from then on: **it stays as you set it**. Turning it ON sets a patch's
+triplets, swing and echo time straight, on their own knobs, where you can change them again by hand. Patches saved before v3.2 stay as they
+were (OFF) until you turn it ON.
 
 **ARRANGE** turns the patch into a track, playing through the sixteen clips: INTRO, MAIN, MAIN 2, BUILD, PEAK, BREAK, B,
 B 2, a FILL, PEAK, MAIN 3, GROOVE, SOLO, HALF, B 3, FILL 2, round again from MAIN, OUTRO; a fill lasts a quarter of a
@@ -1100,7 +1120,8 @@ OUT still sends the key's root each bar (so Expectation Reality's FOLLOW keeps t
 | K3 | **LISTEN** | ON, OFF |
 | K4 | **CC IN** | ON, OFF |
 
-- **CLOCK INT**: its own tempo. **IN**: following another clock, locked to its beats and bars, not just its tempo;
+- **CLOCK INT**: its own tempo. **IN**: following another clock, locked to its beats and bars, not just its tempo (right on them since v3.2:
+  it was about 20 ms early; and started by hand with the other already running, it comes in where the other is, in time);
   Start and Stop obeyed (it waits for Start). **OUT**: leading: clock, Start and Stop out. **THRU**: following, and
   passing the clock on to USB and Bluetooth (never back where it came from).
 - **NOTES OUT**: the key's root and the sequencers' notes out (section 17).
@@ -1368,7 +1389,7 @@ USB, or with TRS MIDI cables.
 
 The personalities pair up at the same tempos: **FIZZ** with BRAINDANCE (140), **BLOOM** with FLOORS (130), **TEMPLE**
 with CLOUDS (65), **SWAMP** with IMPLODE (85). **DIMENSIONS** and **ENTITY** go with any of them: a REC while following its clock
-keeps its tempo and key; LOOP and RIOT leave the kick its step.
+keeps its tempo and key. Since v3.2 all of them leave a kick on every beat its room (4X4, on the CLIPS page).
 
 ## 18. MIDI reference
 

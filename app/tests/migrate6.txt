@@ -20,3 +20,4 @@ wait 3000
 expect setver 7
 expect slofitype 20
 expect lofitype 20
+expect kick4 0

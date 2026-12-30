@@ -1,0 +1,66 @@
+# v3.2 (the owner's: "all the personalities should be able to work against a simple 4x4 kick drum"): 4X4, on CLIPS: on for every roll, off for the
+# way it was, and it sticks; a patch from before stays as it was
+wait 1500
+expect kick4 1
+tap SEQ
+wait 200
+expect page 31
+tap REC
+wait 7000
+expect kick4 1
+shot kick_page.png
+# off: this patch, and REC's from here
+turn K4 -1
+wait 200
+expect kick4 0
+tap REC
+wait 7000
+expect kick4 0
+press SEQ
+wait 40
+tap REC
+wait 40
+release SEQ
+wait 7000
+expect kick4 0
+tap PLAY
+wait 6000
+reboot
+wait 2000
+tap REC
+wait 7000
+expect kick4 0
+tap SAVE
+wait 1500
+# on again: this one set straight at once, new ones too; the one saved before still as saved
+tap SEQ
+wait 200
+expect page 31
+turn K4 1
+wait 200
+expect kick4 1
+press HOME
+wait 40
+tap SAVE
+wait 40
+release HOME
+wait 200
+expect kick4 0
+tap REC
+wait 7000
+expect kick4 1
+press SEL
+wait 40
+tap REC
+wait 40
+release SEL
+wait 7000
+expect kick4 1
+press HOME
+wait 40
+tap REC
+wait 40
+release HOME
+wait 7000
+expect kick4 1
+expect playing 1

@@ -145,6 +145,7 @@ static void run(Wav *w, double seconds)
     long blocks = (long)(seconds * 44100.0 / BLKN);
     for (long b = 0; b < blocks; b++) {
         while (kick_at < nkick && kick_t[kick_at] <= eng.tick + 24u) { engine_hear(&eng, kick_p[kick_at] ? 38 : 36, 110); kick_at++; }
+        if (b == 1 && getenv("CLIP")) engine_clip(&eng, atoi(getenv("CLIP")) - 1);   /* (CLIP=1..16: that one after the first four bars) */
         engine_block_begin(&eng, ENGINE_SUB);
         engine_block_patch(&eng);
         engine_block_mix(&eng, L, R);
@@ -212,6 +213,7 @@ int main(int argc, char **argv)
     if (getenv("NOTELOG")) engine_note_hook = note_log;
     if (getenv("CAP")) patch_cab_max = atoi(getenv("CAP"));
     if (getenv("TEMPER")) patch_temper_force = atoi(getenv("TEMPER"));   /* (0 TAME, 1 ALIVE, 2 FERAL: a roll made so) */   /* (the cables' greatest dealt AMOUNT) */
+    if (getenv("FREE")) patch_4x4 = 0;           /* (FREE=1: rolls without 4X4, as before v3.2) */
     if (getenv("NEW")) patch_new = atoi(getenv("NEW"));   /* (v2.1: the personalities remade, a bit each; 0 the old) */
     if (getenv("RAW")) { extern int engine_raw; engine_raw = 1; }   /* (RAW=1: the leveller off, for measuring levels) */
     dsp_init();

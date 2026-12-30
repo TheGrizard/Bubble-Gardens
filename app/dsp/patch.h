@@ -194,6 +194,7 @@ int algo_is_mod(int algo, int s);                  /* s modulates another (so is
 int algo_root(int algo, int s);                    /* the carrier at the end of s's chain (s itself, a carrier) */
 extern const uint8_t PERS_TEMPO[NUM_PERS];
 extern int patch_web_force;              /* (the tools': the web's kind, -1 as dealt) */
+extern int patch_4x4;                    /* (v3.2: rolls on 4X4) */
 extern int patch_new;                    /* (v2.1: the personalities remade, a bit each: 15 all) */
 
 typedef struct {
@@ -225,6 +226,9 @@ extern const char *const WEB_NAME[NUM_WEBS];
 #define SX_CR 64u                        /* (the same for TAKE TURNS: its 1 BAR is RANDOM) */
 #define SX_ARR 128u                      /* (s[3].sflags, as kept only: ARRANGE's 32 BARS is RANDOM: older versions know no such ARRANGE) */
 #define SX_HOLD 1u                       /* (VOICES EACH: its voice held open, a drone, the others still playing notes: FIZZ's bed) */
+#define SX_KICK 4u                       /* (v3.2, s[1].sflags, for the patch: 4X4 (the owner's: "all the personalities should be able to work against a
+                                          * simple 4x4 kick drum"): every loop starts again with the bar, the bass keeps off the beat, rolls only at a phrase's end,
+                                          * a web's own clocks land on the sixteenths and its tangle comes round every bar or two. 0 in patches from before) */
 #define SX_AIR 2u                        /* (the first oscillator's only, for the patch: the top left open to ~12 kHz, FIZZ's air) */
 
 
@@ -335,6 +339,7 @@ static inline const Cable *pcab_c(const Patch *p, int i) { return i < NCAB0 ? &p
 extern const char *const FROM_NAME[NFROM];
 #define SRC_SEQ1 NSRC                    /* a cable FROM a sequencer (its melody, as SEQ 1 / SEQ 2: v1.1), to any LFO's TO */                          /* "B PITCH", "C PAN" */
 
+void patch_kick(Patch *p, int on);       /* (4X4 on, what pulls against the beat set straight; or off) */
 int spc_get(const Patch *p, int what);            /* (a VEL -7..7, the others from 0) */
 void spc_set(Patch *p, int what, int v);
 #endif

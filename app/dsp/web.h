@@ -195,6 +195,20 @@ static SMALL void web_fire(Engine *e, int s, uint32_t tk)
     web_note(e, s, tk, deg, vel, dec);
 }
 
+/* every module at rest. 4X4: again at the start of each time round, from the same dice, so what it does it does again; each eight bars
+ * the first two LFOs begin somewhere a little further on (`ph`), and FORGET has written over a voltage or two: the loop moves in
+ * phrases (the very slow LFO turns on through all of it) */
+static SMALL void web_rest(Web *W, const Patch *p, int again, uint32_t ph)
+{
+    W->r = p->pseed | 1u; W->reg = 0x9Du ^ (p->pseed & 0xFFu); if (!W->reg) W->reg = 0x9D; W->wild = 0.5f; W->wild2 = 0.5f; W->fx = 3.0f; W->to = 8.0f; W->hold = again ? 0.0f : 1.0f;
+    for (int i = 0; i < 8; i++) W->mem[i] = wrnd(W);
+    for (int i = 0; i < NCAB; i++) W->rq[i] = 0.5f * wrnd(W);
+    for (int i = 0; i < 4; i++) { W->lph[i] = wrnd(W); W->r_[i] = wrnd(W); }
+    if (ph) { W->lph[0] += 0.13f * (float)(ph & 63u); W->lph[0] -= fm_floorf(W->lph[0]); W->lph[1] += 0.21f * (float)(ph & 63u); W->lph[1] -= fm_floorf(W->lph[1]); }
+    for (uint32_t i = 0; i < W->forgot; i++) { uint32_t h = (i + 1u) * 2654435761u ^ p->pseed; h ^= h >> 13; h *= 2246822519u; h ^= h >> 16; if (h & 8u) W->mem[h & 7u] = (float)(h >> 12 & 1023u) * (1.0f / 1024.0f); else W->r_[h & 3u] = (float)(h >> 12 & 1023u) * (1.0f / 1024.0f); }
+    if (again) { W->ck = 0xFFFFFFFFu; W->at = 0; W->oph[0] = W->oph[1] = 0.2f; W->left = 0; W->late = 0; W->was &= ~31u; W->low = 0; W->wait[0] = web_kind(p) == WEB_KRELL ? 0.05f : 0.0f; for (int i = 0; i < 3; i++) W->b[i].left = 0; }
+}
+
 /* a control step: the modules, then what they're plugged into. tk: the tick, fr past it; dt the step in seconds */
 static SMALL void web_step(Engine *e, uint32_t tk, float fr)
 {
@@ -208,6 +222,15 @@ static SMALL void web_step(Engine *e, uint32_t tk, float fr)
     const int scat = raw && (e->pu_eff == PU_SCATTER || e->pu_eff == PU_SCATST);   /* (no scale: SCATTER throws the voltages themselves) */
     const float fs = clampf(24.0f / (float)tps, 0.25f, 4.0f), k2 = 0.17f, k8 = 0.05f;   /* (slid ~4 ms, ~14 ms) */
     float *cv = W->cv; uint32_t tr = 0, g = 1u;
+    const int kk = kick_on(p);
+    if (run && kk && !frz) {                     /* (4X4: round again, every bar or two; now and then a little of it forgotten) */
+        const uint32_t s4 = tk / ((uint32_t)W->bars * (uint32_t)(4 * TPB));
+        if (s4 != W->sec4) {
+            const uint32_t ph = tk / (uint32_t)(32 * TPB); const int first = W->sec4 == 0xFFFFFFFFu; W->sec4 = s4;
+            if (!first && tk % (uint32_t)(32 * TPB) < (uint32_t)TPB) for (uint32_t i = 0; i < 3u; i++) if ((float)(kick_hash(p, ph, 91u + i) % 100u) < (float)p->q[1].slide + (float)p->chaos * 0.2f && W->forgot < 250) W->forgot++;
+            web_rest(W, p, 1, ph);
+        }
+    }
     if (run) {
         W->quiet += dt;
         float lv[4]; for (int i = 0; i < 4; i++) lv[i] = W->l[i].sine ? sine_c(W->lph[i]) : wtri(W->lph[i]);
@@ -224,10 +247,11 @@ static SMALL void web_step(Engine *e, uint32_t tk, float fr)
         const uint32_t bar = tk / (uint32_t)(4 * TPB); const int fill = k == WEB_RIOT && (bar & 3u) == 3u && tk % (uint32_t)(4 * TPB) >= (uint32_t)(2 * TPB);
         int half = fill || (k == WEB_DIV && lv[1] > 0.72f && (float)p->activity > 25.0f) || (k == WEB_RIOT && lv[1] > 0.85f);
         if (k == WEB_RIOT && fill && W->r_[0] > 0.75f) half = 2;
+        if (kk && half && !fill && tk % (uint32_t)(4 * TPB) < (uint32_t)(3 * TPB)) half = 0;   /* (4X4: doubled on a bar's last beat only) */
         const uint32_t t2 = tps >> half < 6u ? 6u : tps >> half; const uint32_t n = tk / t2; const float f = ((float)(tk % t2) + fr) / (float)t2;
         const float sw = (n & 1u) && !half && (t2 == 24u || t2 == 48u) ? clampf((float)p->swing * 0.01f + e->l_swing, 0.0f, 1.0f) * 0.33f : 0.0f;
         if ((n != W->n || t2 != W->t2) && f >= sw) {
-            const int first = W->n == 0xFFFFFFFFu; W->n = n; W->t2 = (uint16_t)t2; if (!frz && !first) W->ck++;
+            const int first = W->n == 0xFFFFFFFFu; W->n = n; W->t2 = (uint16_t)t2; if (!frz && (!first || kk)) W->ck++;
             tr |= WB(WT_CK); if (W->ck % 3u == 0) tr |= WB(WT_DOT);
             if (tk % (uint32_t)TPB >= 24u || half) W->nk = 1; else W->nk = 0;
         }
@@ -237,7 +261,7 @@ static SMALL void web_step(Engine *e, uint32_t tk, float fr)
         if (W->ohz[0] > 0.0f) {
             const float o1 = wtri(W->oph[0]), o2 = wtri(W->oph[1]); float h1, h2;
             if (k == WEB_MELT) {                  /* (one, wound up and dropped: heading somewhere, then somewhere else) */
-                if ((W->hold -= dt) < 0.0f) { const float r = wrnd(W); W->to = r < 0.3f ? 1.5f + 3.0f * wrnd(W) : r < 0.7f ? 7.0f + 14.0f * wrnd(W) : 45.0f + 150.0f * wrnd(W); W->hold = W->to > 30.0f ? 0.5f + 1.4f * wrnd(W) : 0.8f + 2.2f * wrnd(W); if (wrnd(W) < 0.35f) W->fx = W->to; }
+                if ((W->hold -= dt) < 0.0f) { const float r = wrnd(W); W->to = r < 0.3f ? 1.5f + 3.0f * wrnd(W) : r < 0.7f ? 7.0f + 14.0f * wrnd(W) : 45.0f + 150.0f * wrnd(W); W->hold = W->to > 30.0f ? 0.5f + 1.4f * wrnd(W) : 0.8f + 2.2f * wrnd(W); if (wrnd(W) < 0.35f) W->fx = W->to; if (kk) { const float bt = 60.0f / fm_maxf(e->bpm, 20.0f), at = ((float)(tk % (uint32_t)TPB) + fr) * (1.0f / (float)TPB); W->hold = bt * ((W->to > 30.0f ? 1.0f : 1.0f + (float)(int)(2.99f * wrnd(W))) - (at < 0.5f ? at : at - 1.0f)); } }   /* (4X4: from a beat to a beat) */
                 W->fx *= fm_exp2f(clampf((W->to - W->fx) / (W->to + W->fx) * 2.8f, -4.0f, 4.0f) * dt * 3.0f); W->fx = clampf(W->fx, 0.5f, 220.0f); h1 = W->fx * fm_sqrtf(fs); h2 = 0.0f;
                 W->hot = clamp01((h1 - 8.0f) * (1.0f / 60.0f));
             } else {
@@ -247,10 +271,14 @@ static SMALL void web_step(Engine *e, uint32_t tk, float fr)
             }
             W->oph[0] += h1 * dt; W->oph[0] -= fm_floorf(W->oph[0]); W->oph[1] += h2 * dt; W->oph[1] -= fm_floorf(W->oph[1]);
             const int u1 = W->oph[0] >= 0.25f && W->oph[0] < 0.75f, u2 = W->oph[1] >= 0.25f && W->oph[1] < 0.75f;
-            if (u1 && !(W->was & 8u)) { tr |= WB(WT_O1); if (k == WEB_MELT && !frz) W->ck++; if (k != WEB_MELT && !frz) web_shift(W, (o2 > o1) ^ (int)(W->reg >> 7 & 1u) ^ (raw && e->S[1].last > 0.6f)); }
-            if (u2 && !(W->was & 16u)) tr |= WB(WT_O2);
+            const int free_ = !kk || (k == WEB_MELT && W->to > 30.0f) || (k == WEB_MELT && W->fx > 10.0f && tr & WB(WT_HALF));   /* (4X4: they strike on the next sixteenth; MELT's quicker ones on a thirty-second, and wound up into a note, on their own) */
+            if (u1 && !(W->was & 8u)) W->late |= WB(WT_O1);
+            if (W->late & WB(WT_O1) && (free_ || tr & WB(WT_CK))) { W->late &= ~WB(WT_O1); tr |= WB(WT_O1); if (k == WEB_MELT && !frz) W->ck++; if (k != WEB_MELT && !frz) web_shift(W, (o2 > o1) ^ (int)(W->reg >> 7 & 1u) ^ (raw && e->S[1].last > 0.6f)); }
+            if (u2 && !(W->was & 16u)) W->late |= WB(WT_O2);
+            if (W->late & WB(WT_O2) && (free_ || tr & WB(WT_CK))) { W->late &= ~WB(WT_O2); tr |= WB(WT_O2); }
             W->was = (W->was & ~24u) | (uint32_t)(u1 << 3 | u2 << 4);
         }
+        if (kk) { const uint32_t m = WB(WT_C0) | WB(WT_C1) | WB(WT_C2); W->late |= tr & m; tr &= ~m; if (tr & WB(WT_CK)) { tr |= W->late & m; W->late &= ~m; } }
         const uint32_t step = WB(W->ohz[0] > 0.0f ? WT_O1 : WT_CK); const float fg = (float)p->q[1].slide * 0.01f + (float)p->chaos * 0.002f;
         if (scat && tr & (WB(WT_CK) | WB(WT_O1))) { for (int s = 0; s < NSRC; s++) W->r_[s] = wrnd(W); W->mem[W->at] = wrnd(W); for (int i = 0; i < NCAB; i++) { const float r = wrnd(W); W->rq[i] = r * r; } }
         if (tr & step) {                          /* the loops: a value written over as FORGET says, a bit of the register flipped */
@@ -295,23 +323,28 @@ static SMALL void web_step(Engine *e, uint32_t tk, float fr)
             float pr = busy; if (v->odds < 100) pr *= (float)v->odds * 0.01f;
             if (e->Q[0].poke && s == 0) { e->Q[0].poke = 0; pr = 1.0f; }
             if (pr < 1.0f && !frz) {              /* (what's left out: the same ones round a bar and a half for a gate that always comes) */
-                if (v->odds >= 100 && v->tk == WT_CK) { uint32_t x = (c % 24u + 1u) * 2654435761u ^ (EPSEED(p) + (uint32_t)s * 977u); x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; if ((float)(x & 1023u) * (1.0f / 1024.0f) >= pr) continue; }
+                if (v->odds >= 100 && v->tk == WT_CK) { uint32_t x = (c % (kk ? 32u : 24u) + 1u) * 2654435761u ^ (EPSEED(p) + (uint32_t)s * 977u); x ^= x >> 15; x *= 2246822519u; x ^= x >> 13; if ((float)(x & 1023u) * (1.0f / 1024.0f) >= pr) continue; }
                 else if (wrnd(W) >= pr) continue;
+            }
+            if (kk && !frz && tk % (uint32_t)TPB < 12u) {   /* (4X4: the beat's the kick's: the low one waits for the off-beat, the others now and then stand back) */
+                if (s == 2) { W->low = 1; continue; }
+                if (kick_hash(p, tk % (uint32_t)(4 * TPB) / (uint32_t)TPB, 17u + (uint32_t)s) % 100u < 40u) continue;
             }
             if (frz) web_note(e, s, tk, W->ldeg[s], W->lvel[s], W->ldec[s]); else web_fire(e, s, tk);
         }
+        if (W->low && tr & WB(WT_CK) && tk % (uint32_t)TPB >= (uint32_t)(TPB / 2)) { W->low = 0; web_fire(e, 2, tk); }
         if (W->ratch && tr & WB(WT_HALF) && lv[1] > 0.45f && wrnd(W) * 100.0f < (float)p->q[1].accent * busy) web_note(e, W->last & 1, tk, W->ldeg[W->last & 1] + 5, 0.4f, -2.0f);
         if (k == WEB_KRELL) {                     /* the chain: A's end starts B (or A again), B's end A, now and then C under them */
             if (tr & WB(WT_E0)) { if (wrnd(W) * 100.0f < (float)W->v[1].odds) W->wait[1] = 0.001f; else W->wait[0] = 0.02f; }
             if (tr & WB(WT_E1)) { W->wait[0] = 0.03f + (busy < 1.0f ? (1.0f - busy) * 1.5f * wrnd(W) : 0.0f) + (lv[1] > 0.55f ? 0.5f * wrnd(W) : 0.0f); if (g >> WG_L2 & 1u && e->V[e->grp[2]].env < 0.1f) W->wait[2] = 0.001f; }
-            for (int s = 0; s < 3; s++) if (W->wait[s] > 0.0f && (W->wait[s] -= dt) <= 0.0f) { W->wait[s] = 0.0f; web_fire(e, s, tk); }
+            for (int s = 0; s < 3; s++) if (W->wait[s] > 0.0f && (W->wait[s] -= dt) <= 0.0f) { if (kk && !(tr & WB(WT_CK))) { W->wait[s] = 1e-6f; continue; } W->wait[s] = 0.0f; if (kk && s == 2 && tk % (uint32_t)TPB < 12u) W->low = 1; else web_fire(e, s, tk); }   /* (4X4: on the next sixteenth) */
         }
         for (int s = 0; s < 3; s++) {
-            WBurst *b = &W->b[s]; if (b->left <= 0 || (b->wait -= dt) > 0.0f) continue;
+            WBurst *b = &W->b[s]; if (b->left <= 0 || (kk ? !(tr & WB(WT_CK)) && !(tr & WB(WT_HALF) && W->v[s].bgap < 26) : (b->wait -= dt) > 0.0f)) continue;   /* (4X4: in sixteenths, or thirty-seconds) */
             web_note(e, s, tk, b->deg, b->vel, b->dec); b->deg = (int8_t)(b->deg + b->st); if (b->deg > 14 || b->deg < -5) b->st = (int8_t)-b->st;
             b->vel = fm_maxf(0.25f, b->vel * 0.93f); b->wait += b->gap; b->gap = clampf(b->gap * b->k, 0.018f, 0.4f); b->left--;
         }
-        if (!hold && W->quiet > (k == WEB_KRELL ? 1.2f : 2.2f) && e->V[e->grp[W->last]].env < 0.05f) { W->reg ^= 0x29u; int s = 0; while (s < 3 && (!audible(e, s) || (!W->v[s].tk && !hold))) s++; if (s < 3) web_fire(e, s, tk); W->quiet = 0.0f; }   /* (never stuck silent) */
+        if ((!kk || tr & WB(WT_CK)) && !hold && W->quiet > (k == WEB_KRELL ? 1.2f : 2.2f) && e->V[e->grp[W->last]].env < 0.05f) { W->reg ^= 0x29u; int s = 0; while (s < 3 && (!audible(e, s) || (!W->v[s].tk && !hold))) s++; if (s < 3) web_fire(e, s, tk); W->quiet = 0.0f; }   /* (never stuck silent) */
         if (k == WEB_SHORT) { if (W->reg & (1u | 8u | 32u | 64u)) W->quiet = 0.0f; else if (W->quiet > 0.35f) { W->reg ^= 0x29u; W->wild = wrnd(W); W->wild2 = wrnd(W); W->quiet = 0.0f; } }
         /* EVOLVE: every two bars, now and then, a cable plugged in somewhere else (kept: SAVE keeps how far it got) */
         const uint32_t sec = tk / (uint32_t)(8 * TPB);
@@ -341,7 +374,7 @@ static SMALL void web_step(Engine *e, uint32_t tk, float fr)
         W->jes[s] = v->ta && g >> v->ta & g >> v->tb & 1u ? (raw ? 0.5f : 0.35f) : 0.0f;
         float lv = 1.0f;
         if (hold) {
-            lv = run ? (v->gate >= WG_R0 ? (float)W->lg[s] : (float)(g >> v->gate & 1u)) : e->keys_down ? 1.0f : 0.0f;
+            lv = run ? (kk && s == 2 && !W->nk ? 0.0f : v->gate >= WG_R0 ? (float)W->lg[s] : (float)(g >> v->gate & 1u)) : e->keys_down ? 1.0f : 0.0f;
             if (run && k == WEB_RIPPED) { const float chp = W->lph[3] * (float)(4 << (W->mode & 1)); if (W->gap || (W->mode >= 2 && s != 2 && chp - fm_floorf(chp) > 0.5f)) lv = 0.0f; }
             if (run && k == WEB_SHORT && W->wild > 0.85f && s != 2) { const float chp = (float)(tk % 96u) * (0.12f + 0.05f * (float)s); if (chp - fm_floorf(chp) > 0.5f) lv = 0.0f; }
         }
@@ -390,10 +423,8 @@ static void web_block(Engine *e)
     uint32_t h = EPSEED(p) * 2654435761u ^ (uint32_t)p->q[0].gen << 3; for (int i = 0; i < NCAB; i++) { const Cable *c = pcab_c(p, i); h = (h ^ (uint32_t)c->from ^ (uint32_t)c->to << 8) * 16777619u; }
     h |= 1u;
     if (!W->sig) {                                /* (begun: every module from rest) */
-        const uint32_t st = W->start; memset(W, 0, sizeof *W); W->start = st; W->r = p->pseed | 1u; W->reg = 0x9Du ^ (p->pseed & 0xFFu); if (!W->reg) W->reg = 0x9D; W->n = 0xFFFFFFFFu; W->wild = 0.5f; W->wild2 = 0.5f; W->fx = 3.0f; W->to = 8.0f; W->hold = 1.0f;
-        for (int i = 0; i < 8; i++) W->mem[i] = wrnd(W);
-        for (int i = 0; i < NCAB; i++) W->rq[i] = 0.5f * wrnd(W);
-        for (int i = 0; i < 4; i++) { W->lph[i] = wrnd(W); W->r_[i] = wrnd(W); }
+        const uint32_t st = W->start; memset(W, 0, sizeof *W); W->start = st; W->n = 0xFFFFFFFFu; web_rest(W, p, 0, 0);
+        W->bars = (uint8_t)(1u << (p->pseed >> 9 & 1u)); W->sec4 = 0xFFFFFFFFu;
         W->wait[0] = 0.05f; W->lg[0] = 1;
         if (web_hold(p)) for (int s = 0; s < NSRC; s++) { e->S[s].note = e->S[s].note_t = (float)root_note(p); e->S[s].glide_k = 1.0f; }
     }

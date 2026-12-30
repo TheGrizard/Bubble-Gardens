@@ -1199,6 +1199,7 @@ static void temple_calm(Patch *p, int all)
  * envelope and filter), 2 the sequencers, 4 the LFOs and lanes, 8 the effects. Rolls before v2.1 (saved patches) are
  * untouched: these only deal */
 static void lfo(Patch *p, int i, int shape, int rate, int to, int depth);
+int patch_4x4 = 1;                        /* (v3.2: every roll on 4X4; the renderer's FREE=1 as before, for comparing) */
 int patch_new = 15;                       /* (the personalities remade, a bit each: the renderer's NEW=0 the old, for comparing) */
 static int is_new(const Patch *p) { return (patch_new >> (p->pers % NUM_PERS)) & 1; }
 
@@ -1265,11 +1266,13 @@ static void new_fizz(Patch *p, Rng *z, int what)
         static const uint8_t AG[6] = { G_GLITCH, G_MUTANT, G_PHASE, G_EUCLID, G_TURING, G_RATCHET }, AW[6] = { 3, 3, 2, 2, 2, 1 };
         static const uint8_t OL[7] = { 12, 16, 10, 14, 9, 11, 16 };   /* (a loop to hear, a little against the bar) */
         a->gen = AG[pick(z, AW, 6)]; a->len = OL[rng_int(z, 7)]; a->rate = (uint8_t)(rng_chance(z, 0.85f) ? R_16 : R_8T);
+        if (patch_4x4) a->rate = R_16;           /* (v3.2: straight; its odd lengths start again with the bar) */
         a->density = (uint8_t)rr(z, 40, 60); a->range = (uint8_t)(RANGE_OCT | (rng_chance(z, 0.5f) ? 1 : 2)); a->root = 0;
         a->accent = (uint8_t)rr(z, 20, 40); a->slide = (uint8_t)rr(z, 0, 8);
         a->voicing = (uint8_t)(rng_chance(z, 0.5f) ? VO_RANDOM : VO_CYCLE);
         static const uint8_t BG2[4] = { G_EUCLID, G_TURING, G_MARKOV, G_PHASE }, BW2[4] = { 4, 2, 2, 1 };
         b->gen = BG2[pick(z, BW2, 4)]; b->len = (uint8_t)poly_len(z, a->len < 8 ? 16 : a->len); b->rate = (uint8_t)(rng_chance(z, 0.5f) ? R_8 : R_16);
+        if (patch_4x4) b->rate = R_16;           /* (v3.2: eighths off the beat were every techno bassline) */
         b->density = (uint8_t)rr(z, 20, 35); b->range = (uint8_t)(RANGE_OCT | 1); b->root = 0; b->voicing = VO_UNISON;
         b->accent = (uint8_t)rr(z, 10, 25); b->slide = (uint8_t)rr(z, 0, 15);
     }
@@ -1656,7 +1659,27 @@ static void web_key(Patch *p, uint32_t seed)
     p->key = (uint8_t)((p->key + (x < 35 ? 7 : x < 65 ? 5 : x < 80 ? 3 : x < 90 ? 10 : 0)) % 12);
 }
 
-void patch_roll(Patch *p, uint32_t seed, int all)
+/* 4X4 (v3.2, the owner's: FIZZ and DIMENSIONS "too all over the place sound swung and the rhythms are just bonkers"; "all the personalities should
+ * be able to work against a simple 4x4 kick drum"): the engine's rules (SX_KICK), and here what would pull against the beat set straight:
+ * triplet and 3/32 steps, triplet echoes, the swing (SWAMP's kept light, hip hop's). The knobs show it, and can be turned back by hand */
+static void kick_echo(Patch *p)
+{
+    static const uint8_t ST[NUM_ETIMES] = { 0, 1, 2, 5, 5, 5, 8, 8, 8, 10, 10, 11, 11, 14, 14, 15 };   /* (1/32, 1/16T -> 1/16; 1/8T, 3/32 -> 1/8; 1/4T -> 3/16 ...) */
+    const int e = spc_get(p, SPC_ETIME); if (ST[e] != e) spc_set(p, SPC_ETIME, ST[e]);
+    for (int i = 0; i < NLFO; i++) if (p->l[i].to == DST_ETIME && p->l[i].shape == LS_RANDOM) p->l[i].depth = 0;   /* (the echo's time thrown about) */
+}
+void patch_kick(Patch *p, int on)
+{
+    p->s[1].sflags = (uint8_t)((p->s[1].sflags & ~SX_KICK) | (on ? SX_KICK : 0u));
+    if (!on) return;
+    for (int q = 0; q < NSEQ; q++) { uint8_t *r = &p->q[q].rate; *r = (uint8_t)(*r == R_4T ? R_4 : *r == R_8T ? R_8 : *r == R_8D || *r == R_16T ? R_16 : *r); }
+    const int most = p->pers == PERS_SWAMP ? 25 : 0; if (p->swing > most) p->swing = (uint8_t)(p->swing > 50 && most ? most - 10 + (p->swing - 50) / 5 : most);
+    kick_echo(p);
+}
+
+static void roll_all(Patch *p, uint32_t seed, int all);
+void patch_roll(Patch *p, uint32_t seed, int all) { roll_all(p, seed, all); if (patch_4x4) patch_kick(p, 1); }
+static void roll_all(Patch *p, uint32_t seed, int all)
 {
     if (PERS_WEB(p)) {                           /* (v2.9: DIMENSIONS, ENTITY: the web) */
         p->seed = seed; patch_temper = 0; if (all) web_key(p, seed);
@@ -1701,7 +1724,7 @@ void patch_roll(Patch *p, uint32_t seed, int all)
 
 /* FX held + REC (the owner's): new effects for the patch playing, all else as it is: the CHORUS, LO-FI and COMP, their
  * kinds, PANNING; dealt as a roll of its personality would, but on a seed of their own; the swing (the groove) kept */
-void patch_roll_fx(Patch *p, uint32_t seed)
+static void roll_fx(Patch *p, uint32_t seed)
 {
     if (PERS_WEB(p)) { web_deal(p, seed ^ 0xEFFu, 8); return; }
     Patch q = *p; q.seed = seed;
@@ -1730,7 +1753,7 @@ void patch_roll_env(Patch *p, uint32_t seed)
 /* LFO held + REC (the owner's): the six LFOs dealt anew, their shapes, rates, destinations and depths, as this
  * personality's rolls deal them (FIZZ and BLOOM's slow and clean, TEMPLE's and SWAMP's gentle, never a pitch); the
  * cables, lanes and everything else kept. (HOME held + REC rewires the cables, and moves the LFOs, as before) */
-void patch_roll_lfos(Patch *p, uint32_t seed)
+static void roll_lfos(Patch *p, uint32_t seed)
 {
     if (PERS_WEB(p)) { web_deal(p, seed ^ 0x1F05u, 4); return; }
     Rng r; rng_seed(&r, seed ^ 0x1F05u);
@@ -1840,7 +1863,7 @@ void patch_style(Patch *p, uint32_t seed, int style)
     if (rng_chance(r, 0.5f)) lfo(p, 3, LS_SMOOTH, 21, DST_VECY, rr(r, 20, 40));   /* (the pulse and the texture leaning one way, then the other) */
 }
 
-void patch_roll_patterns(Patch *p, uint32_t seed)
+static void roll_patterns(Patch *p, uint32_t seed)
 {
     if (PERS_WEB(p)) { web_deal(p, seed ^ 0x5EEDu, 2); return; }
     p->ext[0] &= (uint8_t)~EXT_WEB;
@@ -1864,7 +1887,7 @@ void patch_roll_patterns(Patch *p, uint32_t seed)
 
 }
 
-void patch_roll_instrument(Patch *p, uint32_t seed)
+static void roll_instrument(Patch *p, uint32_t seed)
 {
     if (PERS_WEB(p)) { p->seed = seed; web_deal(p, seed ^ 0x1257u, 1); return; }
     Rng r; rng_seed(&r, seed ^ 0x1257u);
@@ -1909,6 +1932,12 @@ void patch_roll_cables(Patch *p, uint32_t seed)
     if (p->pers == PERS_SWAMP && swamp_dyads(p) == 2) swamp_fresh(p, 0);
     new_part(p, seed ^ 0xCAB1Eu, 4);
 }
+
+/* the rolls of a part: new sequencers on 4X4, as a whole roll; the rest leave it as it is (a new instrument deals its flags anew) */
+void patch_roll_patterns(Patch *p, uint32_t seed) { roll_patterns(p, seed); if (patch_4x4) patch_kick(p, 1); }
+void patch_roll_instrument(Patch *p, uint32_t seed) { const uint8_t k = p->s[1].sflags & SX_KICK; roll_instrument(p, seed); p->s[1].sflags = (uint8_t)((p->s[1].sflags & ~SX_KICK) | k); }
+void patch_roll_fx(Patch *p, uint32_t seed) { roll_fx(p, seed); if (p->s[1].sflags & SX_KICK) kick_echo(p); }
+void patch_roll_lfos(Patch *p, uint32_t seed) { roll_lfos(p, seed); if (p->s[1].sflags & SX_KICK) kick_echo(p); }
 
 void patch_type_changed(Patch *p, int src) { p->s[src].var = (uint8_t)((p->seed >> (src * 3)) & 7u); }
 

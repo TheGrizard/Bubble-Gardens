@@ -433,3 +433,17 @@ effects) shared by all four oscillators: one voice.
   LO-FI's DISTORTION and FOLD ticked under anything smooth (their level follower jumped at each step's rise): only a real attack jumps now (fx.c, df_env).
   Then ("I wanted the side chaining to be when freeze is on its own as an option"): MODE PLAIN, PUMP (`frz_ghost`: all stops, each note's start, `VStep.hit`,
   still ducks the drone), UNDER (`frz_under`), BOTH (held plain, latched for good under). He said to build and try it on the FM-1 for the load.
+- v3.2 (the owner's, 30 December 2026). CLEAR CHANGES goes back to the last WHOLE roll ("the full roll where I press rec to be the save point"): `point` in app.c
+  (PT_NEW / PT_STAY / PT_KEPT): part rolls (PEND_PART) are changes; the history's entries know their roll (`hist_f`, `fam`). tests/clearparts.txt.
+  4X4 ("sort out fizz I need it to always work with a 4x4 kick drum"; "Dimensions and braindance are too all over the place sound swung and the rhythms are
+  just bonkers"; "all the personalities should be able to work against a simple 4x4 kick drum at the least"; "it sounds great on its own but as soon as I try
+  and lock it to a beat it sounds weird as hell"): SX_KICK (s[1].sflags; 0 in every patch before: they play bit for bit as they did), on for every roll
+  unless the knob (CLIPS' K4) is OFF (`ROLL_FREE`, vis's bit 6; `patch_4x4`). In the engine: `kick_cyc` (loops start again with the bar), the beat left to the
+  kick, rolls on two bars' last beat, `kick_hash` in place of dice (VOICING RANDOM, tied RANDOM LFOs); in web.h `web_rest` each bar or two from the same dice,
+  free clocks and envelopes striking on the sixteenth, the low voice off the beat; in patch.c `patch_kick` (triplet rates and echoes, swing: straightened).
+  Measured, a bar's likeness to those after it (0 to 1; BLOOM, which he likes, was 0.57): FIZZ 0.31 -> 0.76, DIMENSIONS 0.18 -> 0.86, ENTITY 0.06 -> 0.71.
+  ANY NEW PERSONALITY OR DEALING HAS TO PASS THIS: render FREE=1 compares, NOTELOG the notes' ticks. No reference audio of his is in Expectation Reality's repo,
+  only what was measured from it (its CLAUDE.md).
+  THE CLOCK: following (CLOCK IN), it had always been a twenty-fourth of a beat early (~20 ms): the leader's first clock after START is the beat itself, so
+  the n-th is (n - 1) / 24; and clocks were only counted while playing, so PLAY pressed by hand beside a running leader locked on anywhere up to half a
+  beat out (`clk_beat`, `sync_tick`; tests/sync.txt). EXPECTATION REALITY HAS THE SAME TWO FAULTS (its app.c, midi_in and play_toggle): tell him, fix there.

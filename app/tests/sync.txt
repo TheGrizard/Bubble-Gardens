@@ -10,22 +10,48 @@ wait 100
 expect sync 1
 midi FA 00 00
 clock 240 21
-expect beatlag >-9
-expect beatlag <9
+expect beatlag >-5
+expect beatlag <3
 tap REC
 clock 480 21
-expect beatlag >-9
-expect beatlag <9
+expect beatlag >-5
+expect beatlag <3
 clock 480 18
 expect clockbpm >136
 expect clockbpm <142
-expect beatlag >-9
-expect beatlag <9
+expect beatlag >-5
+expect beatlag <3
 clock 480 22
 expect clockbpm >111
 expect clockbpm <116
-expect beatlag >-9
-expect beatlag <9
+expect beatlag >-5
+expect beatlag <3
 midi FC 00 00
 wait 100
 expect playing 0
+# v3.2: the leader's first clock after its Start is the beat itself (we played a twenty-fourth of a beat early on it: 20 ms); and stopped and
+# started by hand while it runs, we come in where it is, not on whatever part of a beat PLAY was pressed
+wait 900
+midi FA 00 00
+clock 97 20
+expect clkpos 1
+expect beatlag >-4
+expect beatlag <3
+press PLAY
+clock 5 20
+release PLAY
+expect playing 0
+clock 32 20
+expect clkpos 38
+press PLAY
+clock 5 20
+release PLAY
+expect playing 1
+expect clkpos 43
+expect beatlag >-5
+expect beatlag <3
+clock 53 20
+expect clkpos 0
+expect beatlag >-5
+expect beatlag <3
+expect played 1

@@ -163,6 +163,8 @@ typedef struct { float semi[NSRC], lp[NSRC], shp[NSRC], pan[NSRC], es[NSRC], lvl
 typedef struct {
     WVoice v[NSRC]; WCable c[NCAB]; WLfo l[4]; float slow_hz, ohz[2]; uint8_t st_w[5], tap[2][3], loop, regdiv, ratch; uint32_t muts, sig;
     uint32_t start, n, h, ck, was, sec, r, reg; uint16_t t2; uint8_t at, coin, nk, last, mode, gap, lg[NSRC], ty[NSRC]; int8_t left, ldeg[NSRC];
+    uint32_t late, sec4; uint8_t bars, forgot, low;   /* (4X4: triggers waiting for their sixteenth; which time round; how many bars it is; how much of the
+                                                  * loop has been written over; the low voice waiting for the off-beat) */
     float lph[4], sph, oph[2], fx, to, hold, hot, wild, wild2, range, quiet, mem[8], r_[NSRC], rq[NCAB], cv[NWV], cs[NWV], bl[NSRC], pg[NSRC], wait[NSRC], fake[NSRC], lvel[NSRC], ldec[NSRC];
     WBurst b[3];
     float jsemi[NSRC], jlp[NSRC], jshp[NSRC], jpan[NSRC], jes[NSRC], jlvl[NSRC], jdec[NSRC], jcab[NCAB];   /* what comes out of it */
@@ -179,6 +181,7 @@ struct Engine {
     /* the clock */
     uint32_t tick; float frac, rate, bpm, ext_bpm, beat;
     volatile float beat_adj;             /* following a clock: how far our beat is off the leader's */
+    volatile uint32_t sync_tick;         /* (where a Start begins: 0, or the leader's place, started by hand while it runs) */
     volatile int sync_req;               /* a Start: the top of the bar, both sequencers from their first steps */
     int playing;
     uint32_t clk_tick, last_bar;

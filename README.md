@@ -27,7 +27,8 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   DX100's four FM operators in one of its eight ALGORITHMS. VECTOR morphs round the four, Prophet VS-style. Their mix goes through one low-pass and high-pass
   filter and one envelope: one voice, mutant FM.
 - **Riffs, chords and form.** RIFF and BASSLINE sequencers (the bass kept off the kick), chord PROGRESSIONS, ARRANGE
-  (the track playing through its sixteen clips by itself) and TAKE TURNS (call and response between the two sequencers).
+  (the track playing through its sixteen clips by itself) and TAKE TURNS (call and response between the two sequencers). Every roll works against a plain 4x4 kick (4X4, since v3.2: loops that start again
+  with the bar, the bass off the beat, straight time), or, turned OFF, slides about as it likes.
 - **REC re-patches it**, each roll TAME, ALIVE or FERAL. Tapped: everything new. Held: new sequencers on the same instrument. SEL held: a new
   instrument playing the same sequences. HOME held: the cables and LFOs rewired. FX, ENV, LFO or EDIT held: new effects,
   envelopes, LFOs, or the same oscillators with their sounds moved.

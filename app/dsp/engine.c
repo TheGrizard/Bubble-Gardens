@@ -71,12 +71,13 @@ static int audible(const Engine *e, int s)
 int engine_audible(const Engine *e) { int n = 0; for (int s = 0; s < NSRC; s++) n += audible(e, s); return n; }   /* (the tests': 0, nothing
                                                   * can be heard whatever's played) */
 #define EPSEED(p) ((p)->pseed ^ cl_salt)
+static inline int kick_on(const Patch *p) { return (p->s[1].sflags & SX_KICK) != 0; }   /* (4X4) */
 static uint32_t sig_of(const Patch *p, int q)
 {
     const SeqP *s = &p->q[q];
     uint32_t h = EPSEED(p) * 2654435761u ^ (uint32_t)q * 0x85EBCA6Bu;
     h ^= (uint32_t)s->gen << 3 ^ (uint32_t)s->len << 8 ^ (uint32_t)s->rate << 14 ^ (uint32_t)s->range << 18 ^ (uint32_t)s->density << 23;
-    h ^= (uint32_t)(uint8_t)cl_dens * 0x165667B1u;
+    h ^= (uint32_t)(uint8_t)cl_dens * 0x165667B1u; if (kick_on(p)) h ^= 0x4B1C4B1Cu;
     h ^= (uint32_t)s->muts * 0xC2B2AE35u ^ (uint32_t)SCALES[p->scale % NUM_SCALES].n * 0x27D4EB2Fu;
     return h | 1u;
 }
@@ -84,7 +85,7 @@ static PatSpec spec_of(const Patch *p, int q)
 {
     const SeqP *s = &p->q[q];
     PatSpec ps = { s->gen, s->len, (uint8_t)clampi((int)s->density + cl_dens, 0, 100), s->rate, (uint8_t)seq_range(s->range, SCALES[p->scale % NUM_SCALES].n), p->scale,
-                   (uint8_t)(p->pers == PERS_FIZZ) };   /* (FIZZ beside Expectation Reality's braindance: its kick on 1 and 3) */
+                   (uint8_t)(p->pers == PERS_FIZZ && !kick_on(p)) };   /* (FIZZ beside Expectation Reality's braindance: its kick on 1 and 3) */
     return ps;
 }
 static uint32_t pat_seed(const Patch *p, int q) { return EPSEED(p) ^ (uint32_t)(q + 1) * 0x9E3779B9u; }
@@ -227,6 +228,17 @@ static void push_ev(Engine *e, uint32_t tick, float sub, int src, int deg, int v
     v->gate = (uint16_t)clampi(gate, 1, 4000); v->flags = (uint8_t)flags; v->qv = 0; v->q = e->cur_q;
 }
 
+/* 4X4: how long before a sequencer starts its loop again, in ticks (0: as it always ran): a loop that fits the bars as it is; any other
+ * length cut off at the end of a bar or two (BLOOM four, hypnotic: a length against the bar), so nine steps are nine and seven */
+static SMALL uint32_t kick_cyc(const Patch *p, int q, int len, uint32_t tps)
+{
+    if (!kick_on(p) || tps > (uint32_t)TPB || (uint32_t)(4 * TPB) % tps) return 0;
+    uint32_t b = (uint32_t)(4 * TPB), span = (uint32_t)len * tps; while (b < span) b *= 2u;
+    if (b % span) { const uint32_t least = p->pers == PERS_BLOOM ? 4u : 1u + (EPSEED(p) >> (5 + q) & 1u); if (b < least * (uint32_t)(4 * TPB)) b = least * (uint32_t)(4 * TPB); }
+    return b;
+}
+static SMALL uint32_t kick_hash(const Patch *p, uint32_t a, uint32_t b) { uint32_t h = (a + 1u) * 2654435761u ^ (EPSEED(p) + b * 977u); h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; return h * 3266489917u >> 8; }
+
 /* a step's note given to the sequencer's two oscillators (dealt at random), as its VOICING says (a hidden modulator
  * always follows every note, so its FM keeps to its partner's pitch) */
 static void voice_note(Engine *e, int q, uint32_t t, float sub, int deg, int vel, int gate, int flags, int step_i, uint32_t tps)
@@ -234,9 +246,9 @@ static void voice_note(Engine *e, int q, uint32_t t, float sub, int deg, int vel
     const Patch *p = e->p; const SeqP *sp = &p->q[q]; SeqS *Q = &e->Q[q];
     e->cur_q = (uint8_t)q;                       /* (its events marked as this sequencer's) */
     int a = sp->to[0] % NSRC, b = sp->to[1] % NSRC, bh = e->lvl[b] == 0, ah = e->lvl[a] == 0;
-    int to_a = 1, to_b = 1, deg_b = deg; uint32_t tb = t;
+    int to_a = 1, to_b = 1, deg_b = deg; uint32_t tb = t; const uint32_t kc = kick_cyc(p, q, Q->pat.len, tps);   /* (4X4: which one plays, the same each time round) */
     switch (sp->voicing) {
-    case VO_HOCKET: to_a = !(Q->count & 1u); to_b = !to_a; break;
+    case VO_HOCKET: to_a = !((kc ? t % kc / tps : Q->count) & 1u); to_b = !to_a; break;
     case VO_HARMONY: deg_b = deg + sp->interval; break;
     case VO_DRONE: to_b = step_i == 0; deg_b = 0; if (to_b) gate = (int)(tps * (uint32_t)Q->pat.len); break;
     case VO_CANON: tb = t + (uint32_t)sp->interval * tps; break;
@@ -254,7 +266,12 @@ static void voice_note(Engine *e, int q, uint32_t t, float sub, int deg, int vel
     if (sp->voicing == VO_RANDOM) {             /* RANDOM: the note to one of the four, any that's heard, a new one each time */
         int cand[NSRC], nc = 0;
         for (int s = 0; s < NSRC; s++) if (e->lvl[s] > 0 && !MUTED(e, s) && !algo_is_mod(al, s)) cand[nc++] = s;
-        if (nc) { a = cand[rng_int(&e->rng, nc)]; to_a = 1; to_b = 0; }
+        if (nc) { 
+            int k = 0;
+            if (!kc) k = rng_int(&e->rng, nc);
+            else { const int at = Q->cyc++ % nc; const uint32_t h = kick_hash(p, (uint32_t)(Q->cyc - 1) / (uint32_t)nc, 7u + (uint32_t)q); k = (int)((h + (uint32_t)(h & 256u ? at : nc - at)) % (uint32_t)nc); }   /* (4X4: a
+                                                  * shuffled hand at a time, the same every two bars: all of them heard) */
+            a = cand[k]; to_a = 1; to_b = 0; }
     }
     if (sp->voicing == VO_CYCLE) {              /* CYCLE: each note to the next heard oscillator, A B C D in turn */
         int cand[NSRC], nc = 0;
@@ -299,7 +316,8 @@ static uint32_t step_tps(const Engine *e, int q)
     if (e->pu_eff != e->pu && tps >= (uint32_t)BAR) { }   /* (v2.6: BREAKS leave a sequencer of chords or drones, a bar a step or more, at its own
                                                   * speed: thrown off it for a beat, it missed its chord and was silent for bars) */
     else if (e->pu_eff == PU_HALF) tps *= 2u; else if (e->pu_eff == PU_DOUBLE) tps = tps / 2u < 6u ? 6u : tps / 2u;
-    if (e->clip_rate < 0) tps *= 2u; else if (e->clip_rate > 0) tps = tps / 2u < 6u ? 6u : tps / 2u;   /* (a clip's HALF, its FILL) */
+    if (e->clip_rate < 0) tps *= 2u; else if (e->clip_rate > 0 && !(kick_on(e->p) && tps <= 24u)) tps = tps / 2u < 6u ? 6u : tps / 2u;   /* (a clip's HALF, its FILL; 4X4: a
+                                                  * fill of sixteenths only busier, never a run of thirty-seconds) */
     return tps;
 }
 
@@ -543,6 +561,9 @@ static void clip_step(Engine *e)
 static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
 {
     Patch *p = e->p; SeqS *Q = &e->Q[q]; Q->last_t = t;
+    const uint32_t kc = kick_cyc(p, q, Q->pat.len ? Q->pat.len : 16, tps_i), ka = kc ? t % kc / tps_i : 0u; const int kk = kick_on(p);
+    if (kc && !ka && e->pu_eff != PU_REVERSE) { Q->pos = 0; if (t % (uint32_t)(8 * TPB) == 0) Q->cyc = 0; }   /* (4X4: the loop from its first step, with the bar; who plays it over
+                                                  * two) */
     if (seq_rests(e, q, t)) return;
     const SeqP *sp = &p->q[q];
     int len = Q->pat.len ? Q->pat.len : 16;
@@ -551,12 +572,12 @@ static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
     int i = (Q->pos % len + len) % len;
     if (pu == PU_FREEZE) i = (e->frozen_pos[q] % len + len) % len;
     const Step *st = &Q->pat.s[i];
-    float E = (float)p->evolve * 0.01f, C = (float)p->chaos * 0.01f, W = (float)p->chaos * 0.003f, L = (float)p->link * 0.01f;   /* (CHAOS
+    float E = (float)p->evolve * 0.01f, C = (float)p->chaos * 0.01f, W = kk ? 0.0f : (float)p->chaos * 0.003f, L = (float)p->link * 0.01f;   /* (CHAOS
                                                   * loosens the time a little too) */
     Q->lane_t = (float)st->mod / 127.5f - 1.0f;
     /* the loop's end: EVOLVE's rewrites (kept: SAVE keeps how far it got), and past 60 the pair wandering a degree */
-    if (i == 0 && Q->count > 0 && pu != PU_FREEZE) {
-        if (E > 0.0f && rng_chance(&e->rng, E * 0.9f) && p->q[q].muts < 999u) {
+    if ((kc ? !ka : i == 0) && Q->count > 0 && pu != PU_FREEZE) {
+        if (E > 0.0f && rng_chance(&e->rng, E * (kk ? 0.4f : 0.9f)) && p->q[q].muts < 999u) {
             PatSpec ps = spec_of(p, q); int sn = SCALES[p->scale % NUM_SCALES].n;
             pattern_mutate(&Q->pat, &ps, sn, pat_seed(p, q), p->q[q].muts);
             p->q[q].muts = ++e->base->q[q].muts; Q->sig = sig_of(p, q); e->mutated++;
@@ -569,6 +590,16 @@ static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
     int plays = st->lvl && st->lvl >= Q->thr;
     if (plays && st->prob < 100 && E >= 0.25f && !rng_chance(&e->rng, (float)st->prob * 0.01f)) plays = 0;
     int stut = pu == PU_STUTTER || pu == PU_RATCHET || pu == PU_SCATST;
+    /* 4X4: on the beat it's the kick's: the bass moves to the off-beat after it (or leaves it out, if there's a note there already), FIZZ's lead
+     * more often than not a sixteenth or two on. Never the written basslines and riffs, chords, or anything slow */
+    uint32_t late = 0;
+    if (kc && plays && !stut && pu != PU_FREEZE && t % (uint32_t)TPB == 0 && tps_i <= 48u && st->gate < GATE_HOLD && sp->gen != G_BASS && sp->gen != G_RIFF && sp->gen != G_CHORDS && sp->gen != G_FALL) {
+        const uint32_t h = kick_hash(p, ka, 31u + (uint32_t)q); const int bass = q == bass_seq(p) && p->s[sp->to[0] % NSRC].octave < 0;
+        if ((int)(h % 100u) < (bass ? 100 : p->pers != PERS_FIZZ ? 0 : t % (uint32_t)(4 * TPB) ? 65 : 35)) {
+            const int n = tps_i == 48u ? 1 : tps_i == 24u ? (bass ? 2 : 1 + (int)(h >> 9 & 1u)) : 4; const Step *nx = &Q->pat.s[(i + n) % len];
+            if (nx->lvl && nx->lvl >= Q->thr) plays = 0; else late = (uint32_t)n * tps_i;
+        }
+    }
     if (!plays && !stut) return;
     if (plays && pu != PU_FREEZE) Q->last_i = i;
     int deg = plays ? st->deg : Q->last_deg, vel = plays ? st->vel : 70, gate = st->gate ? st->gate : 4, rat = st->rat ? st->rat : 1, flags = st->flags & (pu == PU_FREEZE ? SF_ACCENT : SF_SLIDE | SF_ACCENT);   /* (FREEZE: struck
@@ -582,6 +613,7 @@ static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
         if (rng_chance(&e->rng, C * 0.1f)) deg = Q->last_deg;
         if (rng_chance(&e->rng, C * 0.07f)) deg = rng_int(&e->rng, seq_range(sp->range, sn));
     }
+    if (kk && rat > 1 && t % (uint32_t)(8 * TPB) < (uint32_t)(7 * TPB)) rat = 1;   /* (4X4: rolls on the last beat of two bars) */
     if (pu == PU_SCATTER || pu == PU_SCATST) deg = rng_int(&e->rng, seq_range(sp->range, sn) + sn) - sn / 2;
     if (pu == PU_OCTDN) deg -= sn; else if (pu == PU_OCTUP) deg += sn;   /* (the black keys' octaves) */
     if (pu == PU_SLIDE) flags |= SF_SLIDE;      /* (every note sliding into the next: a 303's) */
@@ -600,12 +632,13 @@ static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
         float D = (float)p->dyn * 0.01f;
         uint32_t h = ((uint32_t)i * 2246822519u) ^ (EPSEED(p) * 3266489917u + (uint32_t)q * 668265263u); h ^= h >> 13; h *= 2654435761u; h ^= h >> 16;
         float fixed = (float)(h & 1023u) * (1.0f / 511.5f) - 1.0f;
-        float metric = (i & 3) == 0 ? 1.0f : (i & 1) ? -0.7f : 0.1f;
+        float metric = (i & 3) == 0 ? 1.0f : (i & 1) ? -0.7f : 0.1f; if (kc && p->pers == PERS_FIZZ) metric = late || (ka & 3u) == 2u ? 0.9f : (ka & 3u) == 0 ? -0.3f : -0.2f;   /* (4X4: leaning on the off-beat) */
         float swell = sine_c((float)(t % 768u) * (1.0f / 768.0f) + (float)q * 0.37f);
         float dv = D * (0.13f * metric + 0.16f * fixed + 0.12f * swell + 0.05f * rng_bi(&e->rng));
         vel = clampi(vel + (int)(dv * 127.0f), 10, 127);
     }
     if (off < 0) off = 0;
+    off += (float)late;
     uint32_t t0 = t + (uint32_t)off; float sub = off - fm_floorf(off);
     /* ACCENT and SLIDE (the sequencer's, beside its type's own: a 303's): which steps, fixed for the step, so the line
      * repeats as written; a sliding step held over into the next, which glides in */
@@ -729,8 +762,12 @@ SMALL void engine_block_begin(Engine *e, int nsub)
     e->rate = r;
     if (e->shed != e->shed_seen) { e->shed_seen = e->shed; e->gov = fm_maxf(0.3f, e->gov * 0.8f); }
     if (e->sync_req) {
-        e->sync_req = 0; e->tick = 0; e->frac = 0; e->clk_tick = 0; e->last_bar = 0;
-        for (int q = 0; q < NSEQ; q++) { e->Q[q].next_tick = 0; e->Q[q].pos = 0; e->Q[q].count = 0; }
+        const uint32_t at = e->sync_tick;        /* (v3.2: 0, the top; or where the leader's got to) */
+        e->sync_req = 0; e->sync_tick = 0; e->tick = at; e->frac = 0; e->clk_tick = (at + 3u) & ~3u; e->last_bar = at / (uint32_t)BAR; if (at) e->clip_seed = p->seed + 1u;
+        for (int q = 0; q < NSEQ; q++) {
+            SeqS *Q = &e->Q[q]; const uint32_t tps = step_tps(e, q), st = (at + tps - 1u) / tps, kc = kick_cyc(p, q, Q->pat.len, tps);
+            Q->next_tick = st * tps; Q->pos = (int)(kc ? st * tps % kc / tps : st); Q->count = st; Q->eff_tps = tps;
+        }
         e->nq = 0; e->W.sig = 0; e->W.start = 0;
     }
     if (e->pend_on && !e->playing) patch_switch(e, e->tick);   /* (stopped: at once) */
@@ -1027,7 +1064,12 @@ static float lfo_value(Engine *e, int i, float beat, float dts)
     case LS_RAMP: return 2.0f * ph - 1.0f;
     case LS_SAW: return 1.0f - 2.0f * ph;
     case LS_SQUARE: return ph < 0.5f ? 1.0f : -1.0f;
-    case LS_RANDOM: if (wrapped) e->lrnd[i] = rng_bi(&e->rng); return e->lrnd[i];   /* sample and hold */
+    case LS_RANDOM:                              /* sample and hold (4X4: tied to the tempo, the same ones every two bars) */
+        if (wrapped) {
+            if (kick_on(e->p) && LR_TIED(r) && !lt && LRATE_VAL[r] <= 4.0f) { const uint32_t n = (uint32_t)(beat / LRATE_VAL[r] + 0.25f), m = (uint32_t)(8.0f / LRATE_VAL[r] + 0.5f); e->lrnd[i] = (float)(kick_hash(e->p, n % (m ? m : 1u), 60u + (uint32_t)i) & 0xFFFFu) * (1.0f / 32767.5f) - 1.0f; }
+            else e->lrnd[i] = rng_bi(&e->rng);
+        }
+        return e->lrnd[i];
     case LS_SEQ1: case LS_SEQ2: return e->qv[l->shape - LS_SEQ1];   /* a sequencer's melody, stepping with its notes */
     case LS_VEL1: case LS_VEL2: return e->vv_s[l->shape - LS_VEL1];   /* (v2.2: a sequencer's last velocity, slid to over ~10 ms) */
     case LS_FUNC1: case LS_FUNC2: {              /* FUNC: a Maths-like function, each of its sequencer's notes starting a rise
