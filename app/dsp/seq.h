@@ -59,7 +59,7 @@ typedef struct {
     uint8_t gen, len, density, rate;     /* SEQ: TYPE, LENGTH, DENSITY (0..100), RATE */
     uint8_t range;                       /* degrees its notes span (3..14) */
     uint8_t scale;                       /* the scale (FALL keeps to its chord's notes) */
-    uint8_t kick;                        /* BASSLINE's kick: 0 four on the floor, 1 on 1 and 3 (braindance's) */
+    uint8_t kick;                        /* BASSLINE's kick: 0 four on the floor, 1 on 1 and 3 (braindance's); 2: BASSLINE rolling, RIFF a polyrhythm (SX_ROLL) */
 } PatSpec;
 
 void pattern_write(Pattern *pt, const PatSpec *ps, int scale_n, uint32_t seed);

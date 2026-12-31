@@ -42,8 +42,8 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   even stopped). A filter envelope wired
   to the low-pass, opened further by higher and harder notes (KEY).
 - **Personalities.** FIZZ (since v2.1, after Autechre and Richard Devine: bright, grainy and detailed, every sound its own
-  filter, a metallic lead hopping onto small struck details, a bass line, and a churning bed that never falls silent), BLOOM (peak-time hypnotic
-  techno: a rolling bassline under stabs on lengths against the bar, the filter swept over bars), TEMPLE (modern ambient
+  filter, a metallic lead hopping onto small struck details, a bass line, and short notes in the gaps of the kick), BLOOM (warehouse
+  techno: a bass rolling in sixteenths, stabs turning against it in threes, fives and sevens, the filter swept over bars), TEMPLE (modern ambient
   drone after Tim Hecker and Oneohtrix Point Never: saturated swelling drones under glassy arpeggios) and SWAMP (lo-fi hip
   hop and Burial: e-piano 7th chords, a sub, a sliding voice, record crackle, worn tape, swung), and two with no sequencers
   at all: DIMENSIONS (clocks, dividers, LFOs, gates, chance and sample and holds patched into each other and into the

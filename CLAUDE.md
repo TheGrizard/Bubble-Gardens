@@ -447,3 +447,12 @@ effects) shared by all four oscillators: one voice.
   THE CLOCK: following (CLOCK IN), it had always been a twenty-fourth of a beat early (~20 ms): the leader's first clock after START is the beat itself, so
   the n-th is (n - 1) / 24; and clocks were only counted while playing, so PLAY pressed by hand beside a running leader locked on anywhere up to half a
   beat out (`clk_beat`, `sync_tick`; tests/sync.txt). EXPECTATION REALITY HAS THE SAME TWO FAULTS (its app.c, midi_in and play_toggle): tell him, fix there.
+- v3.3 (the owner's, 31 December 2026, testing v3.2 in AUM on an iPad, FM-1 over USB, with Hammerhead). FIZZ: "vca env max decay 30 and voices single or pair",
+  then "just take the drone out or add it to the env and we can keep each ... some variety": ENV, DECAY 16-30, VOICES any of the three, no SX_HOLD (`patch_stac`;
+  render STAC=0 as v3.2). He likes it staccato, and doesn't like a drone behind it. BLOOM "hasn't got that warehouse techno driving polyrhythm hypnotic
+  feeling": measured, its bass was one note between each pair of kicks on 33 rolls of 40, since gen_riff's weak notes only play with ACTIVITY up (default 0:
+  only a pattern's strongest notes; CHECK ANY NEW GENERATOR AT ACTIVITY 0, /tmp grid.py-style, NOTELOG). Now `warehouse` (patch.c) with SX_ROLL (s[1].sflags):
+  BASSLINE = gen_drive, RIFF = gen_poly, both full at ACTIVITY 0; CYCLE keeps to its own pair. Patches from before play as they did.
+  THE TIMING ("can't tell if it's a tiny bit early or late"): his recording, measured: 86 ms LATE on AUM's own drums, steady to 2-3 ms, nearly all of it the
+  sound's way back into the iPad: CLK OFFSET (CHANNELS K3, `clk_off`, in LkStore's spare byte). To measure one: the drums repeat each beat; onsets above
+  1.5 kHz folded on the beat; 4X4 leaves beats 2, 3 and 4 empty, which tells late from early. Analog out not measured yet.

@@ -223,7 +223,10 @@ static void settings_load(void)
  * those places: theirs are left alone, never laid over them) */
 #define LK_MAGIC 0x4B4C4742u
 typedef struct { uint32_t tag; Locks k; } LkSlot;
-typedef struct { uint32_t magic; uint8_t ver, n, slots, pad; LkSlot s[1 + NSAVED]; } LkStore;
+typedef struct { uint32_t magic; uint8_t ver, n, slots, coff; LkSlot s[1 + NSAVED]; } LkStore;   /* (coff, v3.3: CLK OFFSET, in the byte that was spare and 0) */
+static int clk_off;                      /* CLK OFFSET, ms: under 0 early (kept with the locks, 0 to 50 or 256 less: the settings have no byte left) */
+#define COFF_MIN (-200)
+#define COFF_MAX 50
 _Static_assert(sizeof(LkStore) <= sizeof(settings_t) && sizeof(LkStore) <= PLAT_STORE_MAX, "the locks fit the buffer and a stored object");
 static uint32_t lk_tag(const Patch *p) { return (p->seed ^ (p->pseed << 7 | p->pseed >> 25) ^ (uint32_t)p->pers << 13) | 1u; }
 static LkStore *lk_read(void)
@@ -231,14 +234,14 @@ static LkStore *lk_read(void)
     LkStore *S = (LkStore *)(void *)store_buf;
     int n = plat_store_load(OBJ_LOCKS, S, sizeof *S);
     if (n != (int)sizeof *S || S->magic != LK_MAGIC || S->ver != 1 || S->n != NLOCK || S->slots != 1 + NSAVED) {   /* (none, or another firmware's) */
-        S->magic = LK_MAGIC; S->ver = 1; S->n = NLOCK; S->slots = 1 + NSAVED; S->pad = 0;
+        S->magic = LK_MAGIC; S->ver = 1; S->n = NLOCK; S->slots = 1 + NSAVED; S->coff = 0;
         for (int i = 0; i < 1 + NSAVED; i++) { S->s[i].tag = 0; for (int j = 0; j < NLOCK; j++) S->s[i].k.l[j].off = S->s[i].k.l[j].val = 0; locks_clear(&S->s[i].k); }
     }
     return S;
 }
 static void lk_load(int i, const Patch *p, Locks *out)   /* i: 0 the playing patch's, 1 on a saved one's */
 {
-    const LkStore *S = lk_read();
+    const LkStore *S = lk_read(); if (!i) { clk_off = S->coff <= COFF_MAX ? S->coff : (int)S->coff - 256; if (clk_off < COFF_MIN) clk_off = 0; }
     if (S->s[i].tag == lk_tag(p)) *out = S->s[i].k; else locks_clear(out);
     if (out->nchain > NCHAIN) out->nchain = 0;
 }
@@ -251,7 +254,7 @@ static int lk_same(const LkSlot *a, uint32_t tag, const Locks *k)
 }
 static int lk_save(int slot)                     /* the playing patch's, and into a saved place (-1 none); written only if they've changed */
 {
-    LkStore *S = lk_read(); int moved = 0;
+    LkStore *S = lk_read(); int moved = S->coff != (uint8_t)clk_off; S->coff = (uint8_t)clk_off;
     for (int i = 0; i < 2; i++) {
         const int at = i ? 1 + slot : 0; const uint32_t tag = lk_tag(i && slot >= 0 ? &set.saved[slot] : &set.cur);
         if (at < 0 || (i && slot < 0) || lk_same(&S->s[at], tag, &lk)) continue;
@@ -317,6 +320,9 @@ static uint32_t clk_n; static uint8_t clk_go;   /* (the leader's clocks since it
 /* where the leader is, in beats: its first clock after START is the beat itself, so the n-th is (n - 1) / 24 (v3.2: it was n / 24, and everything a
  * twenty-fourth of a beat early on whatever led, ~20 ms) and the time since */
 static float clk_beat(void) { const uint32_t ms = plat_ms() - ext_last; return ((float)((clk_n ? clk_n - 1u : 0u) % (96u * 64u))) * (1.0f / 24.0f) + (float)(ms > 60u ? 60u : ms) * eng.bpm * (1.0f / 60000.0f); }
+/* CLK OFFSET (v3.3, the owner's recording of it in AUM on an iPad, the FM-1's sound coming back over USB 86 ms after AUM's own drums): how far ahead of
+ * the leader we play, in beats, over what we allow for ourselves */
+static float off_beats(void) { return (float)-clk_off * eng.bpm * (1.0f / 60000.0f); }
 static int shown_bpm(void) { return eng.ext_bpm > 20.0f ? (int)(eng.ext_bpm + 0.5f) : 40 + set.cur.tempo; }
 
 static void midi_in(void)
@@ -353,14 +359,14 @@ static void midi_in(void)
             }
             if (++clk_n % 24u == 1u && CLK_IN && set.playing) {
                 float err = (float)(clk_n / 24u) + (float)age * eng.bpm * (1.0f / 60000.0f) - eng.beat;
-                err += LATE_BEATS(eng.bpm);
+                err += LATE_BEATS(eng.bpm) + off_beats();
                 err -= 4.0f * fm_floorf(err * 0.25f + 0.5f);
                 eng.beat_adj = err;
             }
             if (CLK_IN) ext_at = now;
         } else if ((st == 0xFAu || st == 0xFBu) && CLK_IN) {
             eng.playing = set.playing = 1; clk_go = 1;
-            if (st == 0xFAu) { eng.sync_tick = 0; eng.sync_req = 1; clk_n = 0; }
+            if (st == 0xFAu) { eng.sync_tick = clk_off < 0 ? (uint32_t)(off_beats() * (float)TPB) : 0u; eng.sync_req = 1; clk_n = 0; }
             else clk_n = (uint32_t)(eng.beat + 0.5f) * 24u;
         }
         else if (st == 0xFCu && CLK_IN) { eng.playing = set.playing = 0; engine_all_off(&eng); stopped_at = plat_ms(); }   /* (the
@@ -485,7 +491,7 @@ static int page_dots(int pg, int *at)
 }
 enum { K_NONE, K_PCT, K_TYPE, K_RATIO, K_OCT, K_PAN, K_GEN, K_LEN, K_RATE, K_VOICING, K_RANGE, K_LDST, K_OSCS, K_VCA,
        K_LOWCUT, K_SLOT, K_FROM, K_TO, K_AMT, K_LFO, K_LSHAPE, K_LRATE, K_PERS, K_ALGO, K_PROG, K_PBARS, K_ARR, K_CR, K_STYLE, K_KEY, K_SCALE, K_TEMPO, K_ONOFF,
-       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING, K_VMODE, K_SHIFT, K_LTRIG, K_SPC, K_ZOOM, K_CLIP, K_SEND, K_WEB, K_FRZ, K_KICK,
+       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING, K_VMODE, K_SHIFT, K_LTRIG, K_SPC, K_ZOOM, K_CLIP, K_SEND, K_WEB, K_FRZ, K_KICK, K_COFF,
        K_BT, K_BTDEV, K_BTLINK };   /* (Bluetooth's last: from K_BT on, knob_turn treats a knob as Bluetooth's) */
 /* where: 0 the patch, 1 the chosen oscillator, 2 the settings, 3 sequencer 1, 4 sequencer 2, 5 the matrix's slot,
  * 6 the chosen LFO */
@@ -521,7 +527,7 @@ static const Knob PAGES[NPAGES][4] = {
     { { "KEY", K_KEY, 0, PO(key) }, { "SCALE", K_SCALE, 0, PO(scale) }, { "SWING", K_PCT, 0, PO(swing) }, { "TEMPO", K_TEMPO, 0, PO(tempo) } },
     { { "CHORD PROG", K_PROG, 0, PO(prog) }, { "EACH CHORD", K_PBARS, 0, PO(prog_bars) }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 } },
     { { "CLOCK", K_CLOCK, 2, SO(sync) }, { "NOTES OUT", K_ONOFF, 2, SO(midi_on) }, { "LISTEN", K_ONOFF, 2, SO(listen) }, { "CC IN", K_ONOFF, 2, SO(cc_in) } },
-    { { "LISTEN CH", K_LCH, 2, SO(listen_ch) }, { "OUT CH", K_CH, 2, SO(out_ch) }, { "", K_NONE, 2, 0 }, { "", K_NONE, 2, 0 } },
+    { { "LISTEN CH", K_LCH, 2, SO(listen_ch) }, { "OUT CH", K_CH, 2, SO(out_ch) }, { "CLK OFFSET", K_COFF, 5, 0 }, { "", K_NONE, 2, 0 } },
     { { "OUTPUT", K_ROUTE, 2, SO(usb_full) }, { "", K_NONE, 2, 0 }, { "CONTROL", K_REC, 2, SO(usb_full) }, { "GAIN", K_ULVL, 2, SO(usb_lvl) } },
     { { "BT MIDI", K_BT, 2, SO(bt_on) }, { "DEVICE", K_BTDEV, 2, 0 }, { "", K_NONE, 2, 0 }, { "CONNECT", K_BTLINK, 2, 0 } },
     /* (K_SPC: off the setting, SPC_*, kept in the patch's spare bits; K_SEND: how much of all four, off 0 the REVERB, 1 the ECHO) */
@@ -795,6 +801,7 @@ static void knob_text(int pg, int k, char *s)
     case K_ARR: text_cat(s, engine_chained(&eng) ? "CHAIN" : !v && eng.arr_latch ? "LATCHED" : ARR_NAME[v % NUM_ARR]); break;   /* (LATCHED: from the keys, OCT+ + a white key) */
     case K_CLIP: text_cat(s, CLIP_NAME[clip_shown()]); break;
     case K_KICK: text_cat(s, CUR.s[1].sflags & SX_KICK ? "ON" : "OFF"); break;
+    case K_COFF: { char m[12]; if (clk_off > 0) text_cat(s, "+"); int_text(clk_off, m); text_cat(s, m); text_cat(s, " MS"); break; }
     case K_FRZ: {
         static const char *const FM[4] = { "PLAIN", "PUMP", "UNDER", "BOTH" }, *const FL[4] = { "STILL", "CALM", "ALIVE", "WILD" }; const int f = frz_get(kn->off);
         if (kn->off == FRZ_MODE) text_cat(s, FM[f]); else if (kn->off == FRZ_LIFE) text_cat(s, FL[f]); else int_text(FRZ_PCT[f], s);
@@ -845,6 +852,7 @@ static float knob_frac(int pg, int k)
     case K_NONE: return 0.0f;
     case K_CLIP: return (float)clip_shown() / 15.0f;
     case K_KICK: return CUR.s[1].sflags & SX_KICK ? 1.0f : 0.0f;
+    case K_COFF: return (float)(clk_off - COFF_MIN) / (float)(COFF_MAX - COFF_MIN);
     case K_FRZ: return (float)frz_get(kn->off) / (float)(FRZ[kn->off].n - 1);
     case K_SEND: return (float)send_amount(&CUR, kn->off) * 0.01f;
     case K_ZOOM: return zoomable() ? (float)set.zoom / (float)ZOOM_MAX : 0.0f;
@@ -1153,7 +1161,7 @@ static void play_toggle(void)
     set.playing = (uint8_t)!set.playing;
     if (!set.playing) stopped_at = plat_ms();
     if (set.playing) {                           /* (v3.2: started by hand with the leader already running: where it is, not from the top on whatever beat you pressed) */
-        eng.sync_tick = CLK_IN && ext_bpm > 0 ? (uint32_t)((clk_beat() + LATE_BEATS(eng.bpm)) * (float)TPB + 0.5f) : 0u;
+        eng.sync_tick = CLK_IN && ext_bpm > 0 ? (uint32_t)(fm_maxf(clk_beat() + LATE_BEATS(eng.bpm) + off_beats(), 0.0f) * (float)TPB + 0.5f) : 0u;
         __asm__ volatile("" ::: "memory"); eng.sync_req = 1;
     }
     eng.playing = set.playing;
@@ -1245,6 +1253,11 @@ static void knob_turn(int k, int d)
         patch_kick(&CUR, d > 0); if (PENDING) patch_kick(&eng.pend, d > 0);
         changed(); ui.last_knob = k; ui.knob_at = plat_ms(); ui.pop_until = 0;
         if (ann_on()) say_text(kn->name, d > 0 ? "ON" : "OFF");
+        return;
+    }
+    if (kn->kind == K_COFF) {
+        clk_off += d; clk_off = clk_off < COFF_MIN ? COFF_MIN : clk_off > COFF_MAX ? COFF_MAX : clk_off; autosave_at = plat_ms() + AUTOSAVE_MS; ui.last_knob = k; ui.knob_at = plat_ms(); ui.pop_until = 0;
+        if (ann_on()) { char s[24]; knob_text(ui.page, k, s); say_text(kn->name, s); }
         return;
     }
     if (kn->kind == K_FRZ) {
@@ -1423,7 +1436,7 @@ static int lockable(int pg, int k)
 {
     if (pg == PG_HOME) return 1;
     const Knob *kn = knob_of(pg, k); const int kd = kn->kind;
-    return kn->where != 2 && kd != K_NONE && kd != K_PERS && kd != K_TEMPO && kd != K_ARR && kd != K_CLIP && kd != K_FRZ && kd != K_KICK && kd != K_LOWCUT && kd != K_VMODE &&   /* (VOICES: the envelopes themselves change hands, never cleanly mid-note) */
+    return kn->where != 2 && kd != K_NONE && kd != K_PERS && kd != K_TEMPO && kd != K_ARR && kd != K_CLIP && kd != K_FRZ && kd != K_KICK && kd != K_COFF && kd != K_LOWCUT && kd != K_VMODE &&   /* (VOICES: the envelopes themselves change hands, never cleanly mid-note) */
             kd < K_BT;
 }
 static void turn(int pg, int k, int d, int home)
@@ -2712,7 +2725,7 @@ static int text_check(void)
                     __builtin_printf("OVERLAP %s K%d: the name \"%s\" (%d px; 58 fit)\n", PAGE_NAME[pg], k + 1, nm, w); n++; }
             }
             if (kn->kind == K_NONE || kn->kind >= K_BT || kn->kind == K_REC) continue;
-            int room = k < 3 && knob_of(pg, k + 1)->kind == K_NONE ? 112 : 56, worst = 0, slots = kn->where == 5 && kn->kind != K_SPC && kn->kind != K_CLIP && kn->kind != K_SEND && kn->kind != K_FRZ && kn->kind != K_KICK ? NCAB + NLFO + 2 : 1;
+            int room = k < 3 && knob_of(pg, k + 1)->kind == K_NONE ? 112 : 56, worst = 0, slots = kn->where == 5 && kn->kind != K_SPC && kn->kind != K_CLIP && kn->kind != K_SEND && kn->kind != K_FRZ && kn->kind != K_KICK && kn->kind != K_COFF ? NCAB + NLFO + 2 : 1;
             char wv[24] = "", fv[24] = "";
             int fworst = 0;
             for (int sl = 0; sl < slots; sl++) {
@@ -2872,6 +2885,7 @@ int app_expect(const char *what, int *got)
         *got = (int)(err * 100.0f + (err < 0 ? -0.5f : 0.5f));
     }
     else if (!strcmp(what, "kick4")) *got = (set.cur.s[1].sflags & SX_KICK) != 0;
+    else if (!strcmp(what, "clkoff")) *got = clk_off;
     else if (!strcmp(what, "clkpos")) *got = (int)(clk_n % 96u);
     else if (!strcmp(what, "type")) *got = set.cur.s[ui.sel].type;
     else if (!strcmp(what, "setver")) *got = set.ver;

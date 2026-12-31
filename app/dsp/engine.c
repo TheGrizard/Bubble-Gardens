@@ -77,7 +77,7 @@ static uint32_t sig_of(const Patch *p, int q)
     const SeqP *s = &p->q[q];
     uint32_t h = EPSEED(p) * 2654435761u ^ (uint32_t)q * 0x85EBCA6Bu;
     h ^= (uint32_t)s->gen << 3 ^ (uint32_t)s->len << 8 ^ (uint32_t)s->rate << 14 ^ (uint32_t)s->range << 18 ^ (uint32_t)s->density << 23;
-    h ^= (uint32_t)(uint8_t)cl_dens * 0x165667B1u; if (kick_on(p)) h ^= 0x4B1C4B1Cu;
+    h ^= (uint32_t)(uint8_t)cl_dens * 0x165667B1u; if (kick_on(p)) h ^= 0x4B1C4B1Cu; if (p->s[1].sflags & SX_ROLL) h ^= 0x2D91A6F3u;
     h ^= (uint32_t)s->muts * 0xC2B2AE35u ^ (uint32_t)SCALES[p->scale % NUM_SCALES].n * 0x27D4EB2Fu;
     return h | 1u;
 }
@@ -85,7 +85,7 @@ static PatSpec spec_of(const Patch *p, int q)
 {
     const SeqP *s = &p->q[q];
     PatSpec ps = { s->gen, s->len, (uint8_t)clampi((int)s->density + cl_dens, 0, 100), s->rate, (uint8_t)seq_range(s->range, SCALES[p->scale % NUM_SCALES].n), p->scale,
-                   (uint8_t)(p->pers == PERS_FIZZ && !kick_on(p)) };   /* (FIZZ beside Expectation Reality's braindance: its kick on 1 and 3) */
+                   (uint8_t)(p->s[1].sflags & SX_ROLL ? 2 : p->pers == PERS_FIZZ && !kick_on(p)) };   /* (FIZZ beside Expectation Reality's braindance: its kick on 1 and 3) */
     return ps;
 }
 static uint32_t pat_seed(const Patch *p, int q) { return EPSEED(p) ^ (uint32_t)(q + 1) * 0x9E3779B9u; }
@@ -275,7 +275,8 @@ static void voice_note(Engine *e, int q, uint32_t t, float sub, int deg, int vel
     }
     if (sp->voicing == VO_CYCLE) {              /* CYCLE: each note to the next heard oscillator, A B C D in turn */
         int cand[NSRC], nc = 0;
-        for (int s = 0; s < NSRC; s++) if (e->lvl[s] > 0 && !MUTED(e, s) && !algo_is_mod(al, s)) cand[nc++] = s;
+        const int own = p->s[1].sflags & SX_ROLL;   /* (SX_ROLL: between its own two, the bass left alone) */
+        for (int s = 0; s < NSRC; s++) if (e->lvl[s] > 0 && !MUTED(e, s) && !algo_is_mod(al, s) && (!own || s == p->q[q].to[0] || s == p->q[q].to[1])) cand[nc++] = s;
         if (nc) { a = cand[Q->cyc++ % nc]; to_a = 1; to_b = 0; }
     }
     int n0 = e->nq;
@@ -765,7 +766,7 @@ SMALL void engine_block_begin(Engine *e, int nsub)
         const uint32_t at = e->sync_tick;        /* (v3.2: 0, the top; or where the leader's got to) */
         e->sync_req = 0; e->sync_tick = 0; e->tick = at; e->frac = 0; e->clk_tick = (at + 3u) & ~3u; e->last_bar = at / (uint32_t)BAR; if (at) e->clip_seed = p->seed + 1u;
         for (int q = 0; q < NSEQ; q++) {
-            SeqS *Q = &e->Q[q]; const uint32_t tps = step_tps(e, q), st = (at + tps - 1u) / tps, kc = kick_cyc(p, q, Q->pat.len, tps);
+            SeqS *Q = &e->Q[q]; const uint32_t tps = step_tps(e, q), st = at < tps && at < (uint32_t)TPB / 2u ? 0u : (at + tps - 1u) / tps, kc = kick_cyc(p, q, Q->pat.len, tps);
             Q->next_tick = st * tps; Q->pos = (int)(kc ? st * tps % kc / tps : st); Q->count = st; Q->eff_tps = tps;
         }
         e->nq = 0; e->W.sig = 0; e->W.start = 0;

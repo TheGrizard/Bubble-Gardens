@@ -194,6 +194,7 @@ int algo_is_mod(int algo, int s);                  /* s modulates another (so is
 int algo_root(int algo, int s);                    /* the carrier at the end of s's chain (s itself, a carrier) */
 extern const uint8_t PERS_TEMPO[NUM_PERS];
 extern int patch_web_force;              /* (the tools': the web's kind, -1 as dealt) */
+extern int patch_stac;                   /* (v3.3: FIZZ's notes short, no drone) */
 extern int patch_4x4;                    /* (v3.2: rolls on 4X4) */
 extern int patch_new;                    /* (v2.1: the personalities remade, a bit each: 15 all) */
 
@@ -229,6 +230,8 @@ extern const char *const WEB_NAME[NUM_WEBS];
 #define SX_KICK 4u                       /* (v3.2, s[1].sflags, for the patch: 4X4 (the owner's: "all the personalities should be able to work against a
                                           * simple 4x4 kick drum"): every loop starts again with the bar, the bass keeps off the beat, rolls only at a phrase's end,
                                           * a web's own clocks land on the sixteenths and its tangle comes round every bar or two. 0 in patches from before) */
+#define SX_ROLL 8u                       /* (v3.3, s[1].sflags: BASSLINE and RIFF played as warehouse techno's (the owner's: BLOOM "hasn't got that warehouse techno
+                                          * driving polyrhythm hypnotic feeling"): seq.c gen_drive, gen_poly. 0 in patches from before: they play as they did) */
 #define SX_AIR 2u                        /* (the first oscillator's only, for the patch: the top left open to ~12 kHz, FIZZ's air) */
 
 

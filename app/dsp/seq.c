@@ -453,6 +453,40 @@ static void gen_riff(Pattern *pt, Rng *r, int range, int sn, float dens, int bas
     }
 }
 
+/* v3.3, warehouse techno (SX_ROLL). Everything in them plays with ACTIVITY at 0 (gen_riff's weak notes don't: its basslines were one note between
+ * kicks, "oom-pah", in four rolls of five), and nothing's left to dice from note to note: the same few things turning against each other.
+ * gen_drive: the bass rolling in sixteenths between the kicks, on one note, another now and then; its accents every third, fifth or sixth step
+ * (or on the off-beat), against the four */
+static const char *const DRIVE_RH[7] = {
+    "0111011101110111", "0111011101110111", "0011011100110111", "0110011101100111", "0111001101110011", "0101011101010111", "0111011001110110" };
+static void lit(Pattern *pt, int i, int lvl) { pt->s[i].lvl = (uint8_t)lvl; }
+static void gen_drive(Pattern *pt, Rng *r, int range, int sn)
+{
+    static const uint8_t AC[6] = { 3, 3, 5, 6, 4, 4 }; static const int8_t OT[6] = { 7, 7, 4, 6, 2, 3 };
+    const char *rh = DRIVE_RH[rng_int(r, 7)]; const int acc = AC[rng_int(r, 6)], at = acc == 4 ? 2 : rng_int(r, acc), x = OT[rng_int(r, 6)], other = x == 7 ? sn : x % sn;
+    const int turn = 3 + rng_int(r, 5), one = rng_chance(r, 0.35f), last = rng_int(r, 3);   /* (which note's the other one, in how many; or none is) */
+    int k = 0;
+    for (int i = 0; i < pt->len; i++) {
+        const int j = i % 16, a = i % acc == at;
+        if (rh[j] == '0') { if (j & 3) { put(pt, i, 0, 0.5f, 0.4f, 0.3f, range); lit(pt, i, 60 + (j & 3) * 10); } continue; }   /* (the gaps' ghosts: ACTIVITY's) */
+        int d = !one && k % turn == turn - 1 ? other : 0; k++;
+        if (i >= 28 && last) d = last == 1 ? other : (i & 1) ? other : 0;   /* (the second bar's last beat answers) */
+        put(pt, i, d, a ? 0.95f : 0.68f, a ? 0.6f : 0.42f, a ? 1.0f : (float)(i % acc) / (float)(acc * 2), range); lit(pt, i, a ? 240 : 212);
+    }
+}
+/* gen_poly: a short figure of a length of its own, one to three notes, turning over the four (three, five, seven steps against sixteen) */
+static void gen_poly(Pattern *pt, Rng *r, int range, int sn, float dens)
+{
+    const int len = pt->len, n = clampi((int)((float)len * (0.26f + 0.3f * dens) + 0.5f), 1, len < 4 ? 1 : len), rot = rng_int(r, len), m = 1 + (rng_int(r, 5) + 1) / 2;
+    int mot[3] = { 0, 0, 0 }, k = 0; static const int8_t PT[6] = { 2, 4, 1, 6, 7, 3 };
+    for (int i = 1; i < 3; i++) { const int x = PT[rng_int(r, 6)]; mot[i] = x == 7 ? sn : x % sn; }
+    for (int i = 0; i < len; i++) {
+        const int e = (i + rot) % len;
+        if ((e + 1) * n / len == e * n / len) { if (rng_chance(r, 0.4f)) { put(pt, i, mot[rng_int(r, m)], 0.5f, 0.3f, 0.4f, range); lit(pt, i, 20 + rng_int(r, 70)); } continue; }
+        put(pt, i, mot[k % m], k == 0 ? 0.95f : 0.76f, 0.5f, n > 1 ? (float)k / (float)(n - 1) : 0.5f, range); lit(pt, i, k == 0 ? 240 : 214); k++;
+    }
+}
+
 void pattern_write(Pattern *pt, const PatSpec *ps, int scale_n, uint32_t seed)
 {
     memset(pt, 0, sizeof *pt);
@@ -477,8 +511,8 @@ void pattern_write(Pattern *pt, const PatSpec *ps, int scale_n, uint32_t seed)
         case G_GLITCH: gen_glitch(pt, &r, range, sn, dens); break;
         case G_CHORDS: gen_chords(pt, &r, range, sn, dens); break;
         case G_FALL: gen_fall(pt, &r, range, sn, dens, ps->scale); break;
-        case G_RIFF: gen_riff(pt, &r, range, sn, dens, 0, ps->kick); break;
-        case G_BASS: gen_riff(pt, &r, range, sn, dens, 1, ps->kick); break;
+        case G_RIFF: if (ps->kick == 2) gen_poly(pt, &r, range, sn, dens); else gen_riff(pt, &r, range, sn, dens, 0, ps->kick); break;
+        case G_BASS: if (ps->kick == 2) gen_drive(pt, &r, range, sn); else gen_riff(pt, &r, range, sn, dens, 1, ps->kick); break;
         default: gen_mutant(pt, &r, range, sn, dens); break;
     }
     /* never silent: at least one note (two, a pattern of six or more), the first on the downbeat */

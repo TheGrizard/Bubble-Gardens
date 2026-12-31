@@ -55,3 +55,26 @@ expect clkpos 0
 expect beatlag >-5
 expect beatlag <3
 expect played 1
+# v3.3, CLK OFFSET (MIDI's CHANNELS page): the sound getting to the mix late (over USB into an iPad: 86 ms), so played that much early
+expect clkoff 0
+tap ARP
+wait 200
+expect page 24
+turn K3 -86
+wait 200
+expect clkoff -86
+shot channels_offset.png
+midi FA 00 00
+clock 97 20
+expect clkpos 1
+# (120-ish BPM: 86 ms is 17-18 hundredths of a beat, and what it allows for itself)
+expect beatlag >-24
+expect beatlag <-15
+clock 480 20
+expect beatlag >-24
+expect beatlag <-15
+midi FC 00 00
+wait 12000
+reboot
+wait 2500
+expect clkoff -86

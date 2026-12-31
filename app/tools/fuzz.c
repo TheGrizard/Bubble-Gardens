@@ -83,7 +83,7 @@ int main(int argc, char **argv)
         long blocks = (long)(secs * 44100.0 / BLKN); double pk = 0; long quiet = 0, none = 0; int nan = 0;
         for (long b = 0; b < blocks; b++) {
             if (ri(40) == 0) eng.pu = ri(3) ? 0 : ri(NUM_PU);              /* (black keys mashed) */
-            if (ri(200) == 0) pt.s[1].sflags ^= SX_KICK;                 /* (4X4 on and off) */
+            if (ri(200) == 0) pt.s[1].sflags ^= ri(2) ? SX_KICK : SX_ROLL;                 /* (4X4 on and off) */
             if (ri(300) == 0) { eng.sync_tick = rnd() % 24576u; eng.sync_req = 1; }   /* (a start by hand, the leader somewhere in its song) */
             if (ri(60) == 0) { eng.frz_lat = (uint8_t)(ri(3) == 0); eng.frz_under = (uint8_t)(ri(2)); eng.frz_ghost = (uint8_t)(ri(2)); eng.frz_life = (float)ri(4) * 0.5f; }          /* (FREEZE held under them) */
             if (ri(60) == 0) engine_key(&eng, ri(2), ri(30) - 10, 1 + ri(127));   /* (keys) */
