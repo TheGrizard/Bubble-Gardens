@@ -55,6 +55,12 @@ static NOINL_SMALL void drone_work(void)
             const float tr = or_ * c + oi * s, ti = oi * c - or_ * s;
             b[0] = er - tr; b[1] = ti - ei; a[0] = er + tr; a[1] = ei + ti;
         }
+        {   /* (as loud as what could be heard of it, v3.4: a still or a very slow wave under it, which LOW CUT takes out of the voices, counted as
+             * loudness once, and a FREEZE came in 8 dB over the music) */
+            const float d0 = u.f[0] + u.f[1]; float low = 0.5f * d0 * d0 + dr_pw(u.f, 1) + dr_pw(u.f, 2), all = low + 1e-12f;
+            for (int k = 3; k < DR_M; k++) all += dr_pw(u.f, k);
+            dr.rms *= fm_sqrtf(fm_maxf(1.0f - low / all, 0.0f));
+        }
         float w[DR_P], mx = 1e-12f, sum = 0.0f; int n = 0, lo = 0;
         for (int k = 3; k < 860; k++) { const float p = dr_pw(u.f, k); if (p > mx) mx = p; }
         float p0 = dr_pw(u.f, 2), p1 = dr_pw(u.f, 3);
@@ -116,9 +122,9 @@ static NOINL_SMALL void drone_keys(Engine *e, int nsub)
         dr.slot = slot;
     }
     if (!sc) dr.hop += (0.0f - dr.hop) * 0.25f;
-    dr.oct += ((pu == PU_OCTDN ? -12.0f : pu == PU_OCTUP ? 12.0f : 0.0f) - dr.oct) * 0.2f;
+    dr.oct += (12.0f * (float)mx_oct(pu, e->mx_now) - dr.oct) * 0.2f;
     dr.sf += ((st ? 0.06f : 0.3f) - dr.sf) * 0.1f;   /* (chopped, it's nearer dry: gaps, not a wash) */
-    dr.hp += ((pu == PU_HPF ? 1.0f : 0.0f) - dr.hp) * 0.03f; dr.lp += ((pu == PU_LPF ? 1.0f : 0.0f) - dr.lp) * 0.03f;
+    dr.hp += ((pu == PU_HPF || (e->mx_now >> KD_HP & 1u) ? 1.0f : 0.0f) - dr.hp) * 0.03f; dr.lp += ((pu == PU_LPF || (e->mx_now >> KD_LP & 1u) ? 1.0f : 0.0f) - dr.lp) * 0.03f;
 }
 /* each block, before the second core starts: the key, the partials found put into the sines, how each one moves */
 static NOINL_SMALL void drone_step(Engine *e, int on, int nsub)

@@ -8,6 +8,7 @@
 const char *const PU_NAME[NUM_PU] = { "", "HIGH-PASS", "REVERB, FULL", "CABLES, FULL", "FREEZE", "STUTTER", "RATCHET", "HALF TIME",
     "DOUBLE TIME", "OCTAVE DOWN", "OCTAVE UP", "SCATTER", "REVERSE", "LFOS, FULL", "SEQ MODS, FULL", "ECHO, FULL", "LOW-PASS", "SLIDE",
     "SCATTER + STUTTER", "FREEZE" };
+const uint8_t KEY_PU[NKEYD] = { PU_HPF, PU_REVERB, PU_ECHO, PU_OCTDN, PU_OCTUP, PU_CABLES, PU_LFOS, PU_DRONE, PU_STUTTER, PU_SCATTER, PU_LPF };   /* (v3.1, the owner's order) */
 
 /* the pool: the engine and the screen's canvas must fit the FM-1's RAM, with room for fm1-base's own */
 typedef char engine_fits_the_pool[sizeof(Engine) <= 200u * 1024u ? 1 : -1];
@@ -43,6 +44,18 @@ static inline float noise_bi(uint32_t *s) { return (float)(int32_t)xs(s) * (1.0f
 #endif
 #define FZ_RATE (SR * 0.5f)
 #define NOINL_SMALL SMALL
+/* the effect the notes hear: the key held under your finger, else the MATRIX's, else BREAKS's; its octaves beside it */
+#ifndef MX_SND
+#define MX_SND 0.65f
+#define MX_TRL 0.5f
+#define MX_TRH 1.0f
+#endif
+static int mx_pu(int pu, uint32_t m, int au)
+{
+    const uint32_t s = m >> KD_STUT & 3u;
+    return pu ? pu : s == 3u ? PU_SCATST : s == 1u ? PU_STUTTER : s == 2u ? PU_SCATTER : au;
+}
+static int mx_oct(int pu, uint32_t m) { return (pu == PU_OCTUP || (m >> KD_UP & 1u)) - (pu == PU_OCTDN || (m >> KD_DN & 1u)); }
 #define DR_CTL
 #include "drone.h"
 
@@ -559,17 +572,18 @@ static void clip_step(Engine *e)
     if (clip_rnd(e)) rn_plan(e);
 }
 
+static uint16_t keys_mod(Engine *e, uint32_t t, int live);
 static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
 {
     Patch *p = e->p; SeqS *Q = &e->Q[q]; Q->last_t = t;
     const uint32_t kc = kick_cyc(p, q, Q->pat.len ? Q->pat.len : 16, tps_i), ka = kc ? t % kc / tps_i : 0u; const int kk = kick_on(p);
-    if (kc && !ka && e->pu_eff != PU_REVERSE) { Q->pos = 0; if (t % (uint32_t)(8 * TPB) == 0) Q->cyc = 0; }   /* (4X4: the loop from its first step, with the bar; who plays it over
+    if (kc && !ka && e->pu_deal != PU_REVERSE) { Q->pos = 0; if (t % (uint32_t)(8 * TPB) == 0) Q->cyc = 0; }   /* (4X4: the loop from its first step, with the bar; who plays it over
                                                   * two) */
     if (seq_rests(e, q, t)) return;
     const SeqP *sp = &p->q[q];
     int len = Q->pat.len ? Q->pat.len : 16;
     float tps = (float)tps_i;                    /* (the step as it plays: its rolls and gates fit it) */
-    int pu = e->pu_eff;
+    int pu = e->pu_deal;
     int i = (Q->pos % len + len) % len;
     if (pu == PU_FREEZE) i = (e->frozen_pos[q] % len + len) % len;
     const Step *st = &Q->pat.s[i];
@@ -616,7 +630,7 @@ static void deal_step(Engine *e, int q, uint32_t t, uint32_t tps_i)
     }
     if (kk && rat > 1 && t % (uint32_t)(8 * TPB) < (uint32_t)(7 * TPB)) rat = 1;   /* (4X4: rolls on the last beat of two bars) */
     if (pu == PU_SCATTER || pu == PU_SCATST) deg = rng_int(&e->rng, seq_range(sp->range, sn) + sn) - sn / 2;
-    if (pu == PU_OCTDN) deg -= sn; else if (pu == PU_OCTUP) deg += sn;   /* (the black keys' octaves) */
+    deg += sn * mx_oct(pu, e->mx_dl);           /* (the black keys' octaves) */
     if (pu == PU_SLIDE) flags |= SF_SLIDE;      /* (every note sliding into the next: a 303's) */
     if (pu == PU_STUTTER || pu == PU_SCATST) rat = 2; else if (pu == PU_RATCHET) rat = 4;
     if (Q->poke) { Q->poke = 0; if (rng_chance(&e->rng, 0.25f * L * L)) rat = rat < 2 ? 2 : rat; }   /* (Expectation Reality's snare:
@@ -743,6 +757,8 @@ SMALL void engine_block_begin(Engine *e, int nsub)
             const float t = (float)(nsub * BLK) / SR;
             if (e->pu == (i ? PU_ECHO : PU_REVERB)) { e->trl_on[i] = 1; e->trl[i] = fm_minf(1.0f, e->trl[i] + t * 4.0f); }
             else if (e->trl_on[i]) { e->trl_on[i] = 0; e->trl[i] = 1.0f; e->trl_h[i] = 3.5f; }
+            else if (e->mx_now >> (KD_REV + i) & 1u) { e->trl[i] = fm_maxf(e->trl[i], fm_minf(MX_TRL, e->trl[i] + t * 4.0f)); e->trl_h[i] = fm_maxf(e->trl_h[i], MX_TRH); }   /* (the MATRIX's, again
+                                                  * and again: a shorter trail, or they'd pile up) */
             else if (e->trl_h[i] > 0.0f) e->trl_h[i] -= t;
             else e->trl[i] = fm_maxf(0.0f, e->trl[i] - t * 0.4f);
         }
@@ -764,7 +780,7 @@ SMALL void engine_block_begin(Engine *e, int nsub)
     if (e->shed != e->shed_seen) { e->shed_seen = e->shed; e->gov = fm_maxf(0.3f, e->gov * 0.8f); }
     if (e->sync_req) {
         const uint32_t at = e->sync_tick;        /* (v3.2: 0, the top; or where the leader's got to) */
-        e->sync_req = 0; e->sync_tick = 0; e->tick = at; e->frac = 0; e->clk_tick = (at + 3u) & ~3u; e->last_bar = at / (uint32_t)BAR; if (at) e->clip_seed = p->seed + 1u;
+        e->sync_req = 0; e->sync_tick = 0; e->mx_t = 0xFFFFFFFFu; e->tick = at; e->frac = 0; e->clk_tick = (at + 3u) & ~3u; e->last_bar = at / (uint32_t)BAR; if (at) e->clip_seed = p->seed + 1u;
         for (int q = 0; q < NSEQ; q++) {
             SeqS *Q = &e->Q[q]; const uint32_t tps = step_tps(e, q), st = at < tps && at < (uint32_t)TPB / 2u ? 0u : (at + tps - 1u) / tps, kc = kick_cyc(p, q, Q->pat.len, tps);
             Q->next_tick = st * tps; Q->pos = (int)(kc ? st * tps % kc / tps : st); Q->count = st; Q->eff_tps = tps;
@@ -827,8 +843,16 @@ SMALL void engine_block_begin(Engine *e, int nsub)
             }
         }
         if (!p->brk || !e->playing) e->pu_auto = 0;
-        e->pu_eff = e->pu ? e->pu : e->pu_auto;
-        drone_step(e, e->pu == PU_DRONE || e->frz_lat, nsub);
+        /* the MATRIX's: the sixteenth whose notes are about to be dealt */
+        if (!e->playing) { e->mx_dl = e->mx_now = e->mx_live = 0; e->mx_t = 0xFFFFFFFFu; }
+        else {
+            const uint32_t t = (end + (uint32_t)LOOK) / (uint32_t)(TPB / 4) * (uint32_t)(TPB / 4);
+            if (t != e->mx_t) { e->mx_t = t; e->mx_fix = keys_mod(e, t, 0); e->mx_dl = e->mx_fix | keys_mod(e, t, 1); e->mx_st = 0; }
+            if (!e->mx_st && (int32_t)(end - t) >= 0) { e->mx_now = e->mx_fix | e->mx_live; e->mx_st = 1; }
+            if (e->mx_st == 1 && (int32_t)(end - t) >= 2) { e->mx_live = keys_mod(e, t, 2); e->mx_now = e->mx_fix | e->mx_live; e->mx_st = 2; }
+        }
+        e->pu_deal = mx_pu(e->pu, e->mx_dl, e->pu_auto); e->pu_eff = mx_pu(e->pu, e->mx_now, e->pu_auto);
+        drone_step(e, e->pu == PU_DRONE || e->frz_lat || (e->mx_now >> KD_FRZ & 1u), nsub);
     }
     if (e->pu_eff != PU_FREEZE) {                /* (FREEZE: the step playing as it was pressed, again and again; v2.6: where
                                                   * neither sequencer's is a note, the last note each played, never a silence) */
@@ -1141,7 +1165,8 @@ static SMALL void mod_to(Engine *e, int to, float v, float d, int stepped, float
     else if (to == DST_VECY) e->l_vy += v * d * 0.5f;
     else if (to >= DST_RVS && to < DST_ECS) e->S[to - DST_RVS].l_rvs += v * d * 0.7f;   /* (v2.2: SPACE's) */
     else if (to >= DST_ECS && to < DST_RDEC) e->S[to - DST_ECS].l_ecs += v * d * 0.7f;
-    else if (to >= DST_RDEC && to < NCDST) e->fxa[6 + to - DST_RDEC] += v * d * (to == DST_ETIME ? 1.0f : 0.5f);
+    else if (to >= DST_KEY) { }                  /* (the black keys: keys_mod, a sixteenth at a time) */
+    else if (to >= DST_RDEC) e->fxa[6 + to - DST_RDEC] += v * d * (to == DST_ETIME ? 1.0f : 0.5f);
     else if (to >= DST_ENT && to < DST_ENT + NSRC) e->S[to - DST_ENT].l_ent += v * d * 0.5f;   /* (v1.7: ENTROPY, half its range
                                                   * either way at full depth) */
     else e->S[(to - DST_LEVEL) % NSRC].l_lvl *= 1.0f - fm_minf(1.0f, d) * (0.5f - 0.5f * v);
@@ -1154,12 +1179,71 @@ static inline float att_oct(int a) { return a <= 70 ? (float)a * 0.1f : 7.0f + (
 /* (what a sequencer already moves: a lane, one of its cables, an LFO with a sequencer's shape) */
 static int lfo_seq(int sh) { return sh == LS_SEQ1 || sh == LS_SEQ2 || sh == LS_FUNC1 || sh == LS_FUNC2 || sh == LS_SLEW1 || sh == LS_SLEW2 || sh == LS_VEL1 || sh == LS_VEL2; }
 static int lanes_any(const Patch *p) { return p->q[0].lane_amt || p->q[1].lane_amt; }
+
+/* the black keys pressed from the MATRIX (v3.4, the owner's: "have the punch in fx as destinations for the mod matrix ... could then automate
+ * the freeze etc"): which of them are down for the sixteenth at t. One goes down while what's patched to it is near its top, its AMOUNT how
+ * near: at 100 its whole upper half, so half the time or so, at 20 only its peaks. On the sixteenths, so what comes of it is in time; an
+ * LFO tied to the tempo as it will be at t (the notes are dealt half a sixteenth ahead), its RANDOM the same ones every two bars on 4X4 */
+static int key_known(const Patch *p, int i) { return LR_TIED(p->l[i].rate % NUM_LRATES) && p->l[i].shape <= LS_RANDOM && !(p->ltrig[i] % NUM_LTRIG); }
+static float key_lfo(const Engine *e, int i, uint32_t t)
+{
+    const LfoP *l = &e->p->l[i]; const int r = l->rate % NUM_LRATES;
+    if (!key_known(e->p, i)) return e->lfo_now[i];
+    const uint32_t M = (uint32_t)TPB * 4096u, P0 = (uint32_t)(LRATE_VAL[r] * (float)TPB + 0.5f), P = P0 == (uint32_t)(TPB / 4) && l->shape != LS_RANDOM ? 2u * P0 : P0, at = t % M; const float ph = ((float)(at % P) + 0.5f) / (float)P;   /* (every tied
+                                                  * rate's a whole number of ticks; just past t: a sine's upper half is down from the bar itself to its middle; at 1/16 every
+                                                  * other sixteenth, or it'd never come up) */
+    switch (l->shape) {
+    case LS_SINE: return sine_c(ph);
+    case LS_TRI: return ph < 0.5f ? 4.0f * ph - 1.0f : 3.0f - 4.0f * ph;
+    case LS_RAMP: return 2.0f * ph - 1.0f;
+    case LS_SAW: return 1.0f - 2.0f * ph;
+    case LS_SQUARE: return ph < 0.5f ? 1.0f : -1.0f;
+    default: {
+        uint32_t k = at / P; const uint32_t m = (uint32_t)(8.0f / LRATE_VAL[r] + 0.5f); if (kick_on(e->p) && LRATE_VAL[r] <= 4.0f && m) k %= m;
+        return (float)(kick_hash(e->p, k, 60u + (uint32_t)i) & 0xFFFFu) * (1.0f / 32767.5f) - 1.0f;
+    }
+    }
+}
+static NOINL_SMALL uint16_t keys_mod(Engine *e, uint32_t t, int live)   /* (live: those that follow what's sounding, and only those (2: how far they go
+                                                  * noted too); else the others) */
+{
+    const Patch *p = e->p; const float F = (float)p->flow * 0.02f, xc = e->pu_x[PX_CABLES], xf = e->pu_x[PX_LFOS], xq = e->pu_x[PX_LANES]; uint32_t m = 0;
+    for (int i = 0; i < NLFO + NSEQ + NCAB; i++) {
+        int to; float v, a, x;                   /* (where to, its value now -1..1, its AMOUNT, how far a black key has that at full) */
+        if ((live > 0) != (i < NLFO ? !key_known(p, i) : i >= NLFO + NSEQ)) continue;
+        if (i < NLFO) { const LfoP *l = &p->l[i]; to = l->to; if (to < DST_KEY || !l->depth) continue; v = key_lfo(e, i, t); a = (float)l->depth * F; x = lfo_seq(l->shape) ? fm_maxf(xf, xq) : xf; }
+        else if (i < NLFO + NSEQ) {
+            const int q = i - NLFO; const SeqS *Q = &e->Q[q]; to = p->q[q].lane_to; if (to < DST_KEY || !p->q[q].lane_amt || e->W.sig || seq_rests(e, q, t)) continue;
+            const int len = Q->pat.len ? Q->pat.len : 16; const uint32_t kc = kick_cyc(p, q, len, Q->eff_tps ? Q->eff_tps : 24u);
+            v = Q->next_tick == t ? (float)Q->pat.s[kc && t % kc == 0 ? 0 : (Q->pos % len + len) % len].mod / 127.5f - 1.0f : Q->lane_t;   /* (the step about to be dealt) */
+            a = (float)p->q[q].lane_amt; x = xq;
+        } else {
+            const int k = i - NLFO - NSEQ; const Cable *c = pcab_c(p, k); to = c->to; if (to < DST_KEY || !c->on || !c->amt) continue;
+            v = c->from < NSRC ? 2.0f * clamp01(e->cfol[k] * 2.5f) - 1.0f : c->from >= SRC_VEL1 ? e->vv[c->from - SRC_VEL1] : e->qv[c->from - NSRC];
+            a = (float)c->amt; x = c->from < NSRC ? xc : fm_maxf(xc, xq);
+        }
+        a = fm_minf(a * 0.01f, 1.0f); a += (1.0f - a) * x;
+        if (live) {                              /* (against its own last few bars: the hardest of these notes, the loudest this oscillator gets; one that hasn't changed for a bar
+                                                  * lets go, and starts again from there) */
+            float lo = e->mx_lo[i], hi = e->mx_hi[i]; const float mid = 0.5f * (lo + hi);
+            lo = fm_minf(v, lo + (mid - lo) * 0.01f); hi = fm_maxf(v, hi + (mid - hi) * 0.01f);
+            if (live > 1) {
+                if (fm_fabsf(v - e->mx_v[i]) > 0.02f) { e->mx_n[i] = 0; e->mx_v[i] = v; } else if (e->mx_n[i] < 16u) e->mx_n[i]++;
+                if (e->mx_n[i] >= 16u) lo = hi = v;
+                e->mx_lo[i] = lo; e->mx_hi[i] = hi;
+            } else if (e->mx_n[i] >= 16u) lo = hi = v;
+            v = hi - lo > 0.04f ? 2.0f * (v - lo) / (hi - lo) - 1.0f : -1.0f;
+        }
+        if (v > 1.0f - a) m |= 1u << (to - DST_KEY);
+    }
+    return (uint16_t)m;
+}
 static SMALL void control_mods(Engine *e, float beat, float dts)
 {
     const Patch *p = e->p;
     {   /* the black keys' sends, cables and modulation, up to full in ~25 ms while held, and back (v2.10) */
-        static const uint8_t PX[NPX] = { PU_REVERB, PU_ECHO, PU_CABLES, PU_LFOS, PU_LANES };
-        for (int k = 0; k < NPX; k++) { const int on = e->pu_eff == PX[k]; float x = e->pu_x[k]; if (!on && x == 0.0f) continue; x += ((on ? 1.0f : 0.0f) - x) * 0.03f; e->pu_x[k] = !on && x < 1e-4f ? 0.0f : x; }
+        static const uint8_t PX[NPX] = { PU_REVERB, PU_ECHO, PU_CABLES, PU_LFOS, PU_LANES }, KX[NPX] = { KD_REV, KD_ECHO, KD_CAB, KD_LFO, 15 };
+        for (int k = 0; k < NPX; k++) { const int on = e->pu_eff == PX[k] || (e->mx_now >> KX[k] & 1u); float x = e->pu_x[k]; if (!on && x == 0.0f) continue; x += ((e->pu_eff == PX[k] ? 1.0f : on ? (k <= PX_ECHO ? MX_SND : 1.0f) : 0.0f) - x) * 0.03f; e->pu_x[k] = !on && x < 1e-4f ? 0.0f : x; }
     }
     const float xc = e->pu_x[PX_CABLES], xf = e->pu_x[PX_LFOS], xq = e->pu_x[PX_LANES];
     for (int s = 0; s < NSRC; s++) { Src *S = &e->S[s]; S->l_semi = S->l_shp = S->l_pan = S->l_ent = S->l_rvs = S->l_ecs = 0; S->l_amp = S->l_lvl = 1; S->l_deg = 0; }
@@ -1411,10 +1495,10 @@ static SMALL void control_voice(Engine *e)
     float ftd = 0.015f * fm_exp2f((float)p->fdecay * 0.01f * 8.0f + mo * 3.6f + e->l_fdec);
     e->fatt_k = 1.0f - fm_expf(-1.0f / (fta * SR));
     e->fdec_k = fm_expf(-6.9f / (ftd * SR));
-    e->pu_hp += ((e->pu_eff == PU_HPF ? 5.3f : 0.0f) - e->pu_hp) * 0.04f;   /* (the black key's HIGH-PASS: up ~5 octaves, the low
+    e->pu_hp += ((e->pu_eff == PU_HPF || (e->mx_now >> KD_HP & 1u) ? 5.3f : 0.0f) - e->pu_hp) * 0.04f;   /* (the black key's HIGH-PASS: up ~5 octaves, the low
                                                   * end thinning away, back as it's let go) */
     float hc = 20.0f * fm_exp2f(hp * 7.0f + e->l_hp + e->pu_hp);
-    e->pu_lp += ((e->pu_eff == PU_LPF ? -3.0f : 0.0f) - e->pu_lp) * 0.04f;   /* (the black key's LOW-PASS: closing ~3 octaves over
+    e->pu_lp += ((e->pu_eff == PU_LPF || (e->mx_now >> KD_LP & 1u) ? -3.0f : 0.0f) - e->pu_lp) * 0.04f;   /* (the black key's LOW-PASS: closing ~3 octaves over
                                                   * ~25 ms, opening again as it's let go) */
     e->lp_open = p->lp >= 100 && e->l_lp + e->rnd_lp + e->pu_lp <= 0.0f && p->squelch == 0;
     e->hp_on = p->hp > 0 || e->l_hp > 0.05f || e->pu_hp > 0.05f;

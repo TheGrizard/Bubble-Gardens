@@ -427,7 +427,7 @@ effects) shared by all four oscillators: one voice.
   And ("in parallel to the music running over the top ... sort of side chains pump the frozen sound"; "an fx config setting to choose plain freeze or
   side chain freeze"): `frz_under`, 32 partials under the voices, ducked by their level now against lately (drone_mix's PUMP); FREEZE's page, PG_FRZ (28),
   FX's last; its four settings in spare bits of `once` and `vis` (0 the default, SET_VER still 7). STUTTER and SCATTER are the notes' alone under the
-  music (his: "work on the notes not the audio right?"). The guard's first call with a drone on is `eased_dr` (sixteen partials). ASKED FOR NEXT: the
+  music (his: "work on the notes not the audio right?"). The guard's first call with a drone on is `eased_dr` (sixteen partials). (Done in v3.4:) the
   black keys' effects as MATRIX destinations ("could then automate the freeze etc"): new numbers go after SPACE's (NCDST), and a patch using them must
   still load in older versions (as pers_pack does it).
   LO-FI's DISTORTION and FOLD ticked under anything smooth (their level follower jumped at each step's rise): only a real attack jumps now (fx.c, df_env).
@@ -456,3 +456,21 @@ effects) shared by all four oscillators: one voice.
   THE TIMING ("can't tell if it's a tiny bit early or late"): his recording, measured: 86 ms LATE on AUM's own drums, steady to 2-3 ms, nearly all of it the
   sound's way back into the iPad: CLK OFFSET (CHANNELS K3, `clk_off`, in LkStore's spare byte). To measure one: the drums repeat each beat; onsets above
   1.5 kHz folded on the beat; 4X4 leaves beats 2, 3 and 4 empty, which tells late from early. Analog out not measured yet.
+- v3.4 (the owner's: "have the punch in fx as destinations for the mod matrix ... could then automate the freeze etc"): the eleven black keys as an LFO's, a
+  lane's or a cable's TO: DST_KEY.. after SPACE's (KEY_PU: their order, the keys' too). engine.c `keys_mod`: a bit a key, looked at a sixteenth at a time:
+  `mx_fix` what's known ahead (tied LFOs worked out exactly, in ticks; lanes) as that sixteenth's notes are dealt, `mx_live` what follows the sound (VEL, SEQ,
+  FUNC, a free LFO, an oscillator's loudness) again two ticks in, against its own last few bars, let go after a bar unchanged. `mx_dl`/`pu_deal` for the notes
+  being dealt (LOOK ahead), `mx_now`/`pu_eff` for what sounds (web.h, drone.h, the filters, the sends). Several at once; a finger's wins. AMOUNT shows as
+  HOW OFTEN. HELD (fx.c) by these only once the leveller's had 3 s without, 2 s at most: held from the first note it never levelled a roll. KEPT as places
+  older versions know, a bit each in the oscillators' spare sflags (`pers_pack`, KEY_AS, KEY_BIT; 0 in RAM): v3.3 loads such a patch, saves it, and v3.4
+  has them back (checked with v3.3's own build). A PATCH FIELD'S NEW NUMBERS MUST ALWAYS BE KEPT SO. REC deals none unless KEYS IN REC. render KEYLOG=1.
+  Looking for clicks at the presses found an old one: LO-FI's DISTORTION and FOLD stepped under a soft attack (their follower took the step's peak from its
+  first sample): followed sample by sample there now (fx.c, `att`); nothing else of any roll changes (level within 0.2 dB, top within 0.06 dB).
+  Then ("Can we get a glo setting to enable or disable punch in effects mods", which came to "I just want a toggle for it to either be in the rec or not. If
+  not I can manually set it?"): KEYS IN REC (CHORDS, REC K4; `ROLL_KEYS`, vis's bit 7, 0 off; `patch_keys`): `keys_deal`, a phrase's end and one by chance, after
+  a whole roll's, an instrument's, the cables' or the LFOs'; render KEYREC=1. What's patched by hand plays either way. "can I plock them to a clip too?": yes, HOW
+  OFTEN and TO are lockable as they are (a master OFF for them, a patch's own and lockable, was built and taken out: he wanted it simpler).
+  REVERB and ECHO by the MATRIX at 0.65 of full, a shorter
+  trail (MX_*): at full FIZZ came out 5 dB up, 9 in bursts. FREEZE measured on every personality: within a few dB of the bars before, but a voice with a still or
+  very slow wave under it (BOWED) came in 8 dB up (its loudness counted what LOW CUT takes out): not counted now (drone.h).
+  In AUM he had only left the MIDI cable unplugged ("My bad"); Input mode and Pre-roll are in the manual now (section 13).

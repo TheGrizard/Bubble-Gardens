@@ -1,0 +1,177 @@
+# v3.4 (the owner's: "have the punch in fx as destinations for the mod matrix ... could then automate the freeze"): the black keys pressed by an LFO,
+# a sequencer's lane or a cable, in time; lit as they're pressed; kept, and back again (as kept, an older version can read them: pers_pack)
+wait 1500
+expect mxseen 0
+tap LFO
+wait 200
+expect page 15
+# LFO 1, a square, into FREEZE: four back round from its first place (A SHAPE: the pitch stepped over), as often as it goes
+turn SELECT 10
+expect slot 10
+turn K2 -20
+turn K2 4
+turn K3 -4
+wait 100
+expect lfoto0 86
+turn K4 60
+wait 300
+expect mxseen >127
+wait 4000
+expect mxseen 128
+expect mxlit 1
+shot keymod.png
+# for one clip only ("can I plock them to a clip too?"): HOW OFTEN at 0 for the track, right up for the fourth clip; then let go
+turn K4 -60
+wait 600
+key w3 down 100
+wait 60
+turn K4 60
+wait 60
+key w3 up
+wait 300
+expect locks 1
+expect lfo0depth 0
+expect mxseen >-1
+wait 2000
+expect mxseen 0
+key w3 down 100
+wait 60
+key w3 up
+wait 9000
+expect clip 4
+expect mxseen >127
+wait 2000
+expect mxseen 128
+key w3 down 100
+wait 60
+tap SEL
+wait 60
+key w3 up
+wait 200
+expect locks 0
+expect lfo0depth 0
+turn K4 60
+wait 200
+# the second sequencer's lane into STUTTER
+turn SELECT 7
+expect slot 17
+turn K3 -3
+wait 100
+expect laneto1 87
+turn K4 60
+wait 500
+expect mxseen >127
+wait 9000
+expect mxseen 384
+expect mxlit 1
+# a cable from the first sequencer into REVERB
+turn SELECT 1
+turn SELECT 9
+expect slot 9
+turn K2 5
+turn K3 52
+wait 100
+expect cabto9 80
+turn K4 60
+wait 500
+expect mxseen >127
+wait 9000
+expect mxseen 386
+expect trail >0
+# stopped, they're all let go
+tap PLAY
+wait 600
+expect mxlit 1
+expect mxseen >0
+wait 600
+expect mxseen 0
+tap PLAY
+wait 3000
+expect mxseen >0
+# saved, and the power off and on: the same three, nothing left behind in the flags they're kept with
+tap SAVE
+wait 1500
+expect flags 0
+reboot
+wait 3000
+expect lfoto0 86
+expect laneto1 87
+expect cabto9 80
+expect slfoto0 86
+expect flags 0
+expect mxseen >0
+# REC deals none: the patch let go of them
+tap REC
+wait 7000
+expect mxseen >0
+wait 3000
+expect mxseen 0
+# KEYS IN REC (GLO five times, K4; the owner's: "a toggle for it to either be in the rec or not. If not I can manually set it"): off to begin with, and
+# what's patched by hand played all the same (above); on, REC patches some itself
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+wait 200
+expect page 22
+expect keyrec 0
+expect keypatched 0
+turn K4 1
+wait 100
+expect keyrec 1
+shot keyrec.png
+tap REC
+wait 7000
+expect keyrec 1
+expect keypatched >0
+wait 21000
+expect mxseen >0
+# not a clip's: it's REC's
+key w3 down 100
+wait 60
+expect page 22
+turn K4 -1
+wait 60
+key w3 up
+wait 9000
+expect keyrec 1
+expect locks 0
+# LFO held + REC: new LFOs, and some again
+press LFO
+wait 40
+tap REC
+wait 40
+release LFO
+wait 7000
+expect keypatched >0
+# kept: the switch, what's patched; and off again, REC patches none
+tap SAVE
+wait 1500
+reboot
+wait 3000
+expect keyrec 1
+expect keypatched >0
+expect flags 0
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+tap GLO
+wait 200
+turn K4 -1
+wait 100
+expect keyrec 0
+wait 300
+expect keypatched >0
+wait 21000
+expect mxseen >0
+tap REC
+wait 7000
+expect keyrec 0
+expect keypatched 0
+tap PLAY
+wait 12000
+reboot
+wait 3000
+expect keyrec 0

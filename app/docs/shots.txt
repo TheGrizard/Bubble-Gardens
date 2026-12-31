@@ -77,10 +77,23 @@ shot freeze.png
 tap LFO
 wait 2800
 shot matrix.png
-turn SELECT 7
-wait 400
+turn SELECT 10
+wait 2800
 shot matrix_lfo.png
-turn SELECT -7
+turn SELECT 6
+wait 2800
+shot matrix_lane.png
+turn SELECT -6
+turn K2 -20
+turn K2 2
+turn K3 -4
+turn K4 -60
+turn K4 25
+wait 1200
+shot matrix_key.png
+turn K4 -60
+turn SELECT -10
+wait 200
 tap LFO
 wait 2800
 shot lfos.png
@@ -99,6 +112,9 @@ shot visuals.png
 tap GLO
 wait 2800
 shot scale.png
+tap GLO
+wait 2800
+shot chords.png
 tap ARP
 wait 2800
 shot midi.png

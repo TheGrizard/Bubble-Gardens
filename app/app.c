@@ -58,6 +58,7 @@ static Patch *cur_ = &set.cur;
 #define CUR (*cur_)
 static Locks lk;                         /* the clips' locks, the patch playing's */
 #ifdef PLAT_HOST
+static uint32_t mx_seen;                 /* (the black keys the MATRIX has pressed, till asked: expect mxseen) */
 static uint32_t klit_now, klit_flash;    /* (the keys lit, the white ones flashing: for the tests) */
 #endif
 static uint8_t ch_k[NCHAIN]; static int ch_n; static uint32_t wk_t;   /* (a CHAIN being picked) */
@@ -93,6 +94,7 @@ static void frz_put(int w, int v)
 
 /* 4X4 (v3.2) for what REC deals: vis's bit 6, 0 (on) the default; the knob on CLIPS turns it with the patch's own, and it sticks */
 #define ROLL_FREE 64u
+#define ROLL_KEYS 128u                   /* (KEYS IN REC, v3.4: its bit 7, 0 (off) the default) */
 static void settings_defaults(void)
 {
     memset(&set, 0, sizeof set);
@@ -468,7 +470,7 @@ enum { PG_HOME, PG_OSC, PG_TUNE, PG_SEQ1, PG_PLAY1, PG_SEQ2, PG_PLAY2, PG_LANES,
                                                   * oscillator's own sends, EDIT's last; v3.1: PG_FRZ, FREEZE's, FX's last, in the number of v2.7's REVERB + ECHO) */
 static const char *const PAGE_NAME[NPAGES] = { "HOME", "OSCILLATOR", "TUNING", "SEQUENCER 1", "SEQ 1 PLAYS", "SEQUENCER 2",
     "SEQ 2 PLAYS", "LANES", "ACCENTS", "ENVELOPE", "FILTER", "FILTER ENV", "EFFECTS", "EFFECTS 2", "EFFECTS 3", "MATRIX", "LFOS", "MOTION", "MACROS", "PERSONALITY", "VISUALS",
-    "SCALE", "CHORDS", "MIDI", "CHANNELS", "USB AUDIO", "BLUETOOTH", "REVERB", "FREEZE", "ECHO", "SENDS", "CLIPS", "THE WEB", "WEB 2" };   /* (v2.9: THE WEB in the sequencers' place, where a patch has one) */
+    "SCALE", "CHORDS, REC", "MIDI", "CHANNELS", "USB AUDIO", "BLUETOOTH", "REVERB", "FREEZE", "ECHO", "SENDS", "CLIPS", "THE WEB", "WEB 2" };   /* (v2.9: THE WEB in the sequencers' place, where a patch has one) */
 static const uint8_t PAGE_BTN[NPAGES] = { B_HOME, B_EDIT, B_EDIT, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_SEQ, B_ENV, B_ENV, B_ENV, B_FX, B_FX, B_FX, B_LFO,
     B_LFO, B_LFO, B_GLO, B_GLO, B_GLO, B_GLO, B_GLO, B_ARP, B_ARP, B_ARP, B_ARP, B_FX, B_FX, B_FX, B_EDIT, B_SEQ, B_SEQ, B_SEQ };
 /* the order a button's pages come in (v2.4, the owner's: FX's begin with the REVERB's and the ECHO's, how much first; v2.5: SEQ's with CLIPS):
@@ -491,7 +493,7 @@ static int page_dots(int pg, int *at)
 }
 enum { K_NONE, K_PCT, K_TYPE, K_RATIO, K_OCT, K_PAN, K_GEN, K_LEN, K_RATE, K_VOICING, K_RANGE, K_LDST, K_OSCS, K_VCA,
        K_LOWCUT, K_SLOT, K_FROM, K_TO, K_AMT, K_LFO, K_LSHAPE, K_LRATE, K_PERS, K_ALGO, K_PROG, K_PBARS, K_ARR, K_CR, K_STYLE, K_KEY, K_SCALE, K_TEMPO, K_ONOFF,
-       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING, K_VMODE, K_SHIFT, K_LTRIG, K_SPC, K_ZOOM, K_CLIP, K_SEND, K_WEB, K_FRZ, K_KICK, K_COFF,
+       K_CLOCK, K_LCH, K_CH, K_ROUTE, K_REC, K_ULVL, K_HP, K_DTYPE, K_LTYPE, K_CTYPE, K_PANNING, K_VMODE, K_SHIFT, K_LTRIG, K_SPC, K_ZOOM, K_CLIP, K_SEND, K_WEB, K_FRZ, K_KICK, K_COFF, K_KREC,
        K_BT, K_BTDEV, K_BTLINK };   /* (Bluetooth's last: from K_BT on, knob_turn treats a knob as Bluetooth's) */
 /* where: 0 the patch, 1 the chosen oscillator, 2 the settings, 3 sequencer 1, 4 sequencer 2, 5 the matrix's slot,
  * 6 the chosen LFO */
@@ -525,7 +527,7 @@ static const Knob PAGES[NPAGES][4] = {
                                                   * names, the long ones ran into their neighbours) */
     { { "STYLE", K_STYLE, 2, SO(style) }, { "SPEED", K_PCT, 2, SO(speed) }, { "BRIGHT", K_PCT, 2, SO(bright) }, { "ZOOM", K_ZOOM, 2, SO(zoom) } },
     { { "KEY", K_KEY, 0, PO(key) }, { "SCALE", K_SCALE, 0, PO(scale) }, { "SWING", K_PCT, 0, PO(swing) }, { "TEMPO", K_TEMPO, 0, PO(tempo) } },
-    { { "CHORD PROG", K_PROG, 0, PO(prog) }, { "EACH CHORD", K_PBARS, 0, PO(prog_bars) }, { "", K_NONE, 0, 0 }, { "", K_NONE, 0, 0 } },
+    { { "CHORD PROG", K_PROG, 0, PO(prog) }, { "EACH CHORD", K_PBARS, 0, PO(prog_bars) }, { "", K_NONE, 0, 0 }, { "KEYS IN REC", K_KREC, 5, 0 } },   /* (v3.4, the owner's: "a toggle for it to either be in the rec or not") */
     { { "CLOCK", K_CLOCK, 2, SO(sync) }, { "NOTES OUT", K_ONOFF, 2, SO(midi_on) }, { "LISTEN", K_ONOFF, 2, SO(listen) }, { "CC IN", K_ONOFF, 2, SO(cc_in) } },
     { { "LISTEN CH", K_LCH, 2, SO(listen_ch) }, { "OUT CH", K_CH, 2, SO(out_ch) }, { "CLK OFFSET", K_COFF, 5, 0 }, { "", K_NONE, 2, 0 } },
     { { "OUTPUT", K_ROUTE, 2, SO(usb_full) }, { "", K_NONE, 2, 0 }, { "CONTROL", K_REC, 2, SO(usb_full) }, { "GAIN", K_ULVL, 2, SO(usb_lvl) } },
@@ -624,7 +626,12 @@ static struct {
 } ui;
 
 static void settings_apply(void);
-static const Knob *knob_of(int pg, int k) { return &PAGES[pg][k]; }
+static int slot_key(void);                /* (the MATRIX's slot goes to a black key) */
+static const Knob *knob_of(int pg, int k)
+{
+    static const Knob OFTEN = { "HOW OFTEN", K_AMT, 5, 0 };   /* (v3.4: its AMOUNT is how much of the time it's pressed) */
+    const Knob *kn = &PAGES[pg][k]; return kn->kind == K_AMT && slot_key() ? &OFTEN : kn;
+}
 static uint8_t *knob_ptr(int pg, int k)
 {
     const Knob *kn = knob_of(pg, k);
@@ -707,6 +714,7 @@ static int ldst_step(int to, int d)              /* (an LFO's or a lane's TO tur
     return ldst_of(v);
 }
 static LfoP *slot_lfo(void) { return &CUR.l[(ui.slot - NCAB) % NLFO]; }
+static int slot_key(void) { const Cable *c = pcab(&CUR, ui.slot % NCAB); return slot_is_lane() ? slot_lane()->lane_to >= DST_KEY : slot_is_lfo() ? slot_lfo()->to >= DST_KEY : c->on && c->to >= DST_KEY; }
 static const uint8_t OSCS[6][2] = { { 0, 1 }, { 0, 2 }, { 0, 3 }, { 1, 2 }, { 1, 3 }, { 2, 3 } };
 static const uint8_t RANGE_H[3] = { 1, 2, 4 };   /* RANGE's three spreads, in half-octaves */
 static int range_pos(int v, int sn)              /* (the nearest spread, for a patch from before) */
@@ -801,6 +809,7 @@ static void knob_text(int pg, int k, char *s)
     case K_ARR: text_cat(s, engine_chained(&eng) ? "CHAIN" : !v && eng.arr_latch ? "LATCHED" : ARR_NAME[v % NUM_ARR]); break;   /* (LATCHED: from the keys, OCT+ + a white key) */
     case K_CLIP: text_cat(s, CLIP_NAME[clip_shown()]); break;
     case K_KICK: text_cat(s, CUR.s[1].sflags & SX_KICK ? "ON" : "OFF"); break;
+    case K_KREC: text_cat(s, patch_keys ? "ON" : "OFF"); break;
     case K_COFF: { char m[12]; if (clk_off > 0) text_cat(s, "+"); int_text(clk_off, m); text_cat(s, m); text_cat(s, " MS"); break; }
     case K_FRZ: {
         static const char *const FM[4] = { "PLAIN", "PUMP", "UNDER", "BOTH" }, *const FL[4] = { "STILL", "CALM", "ALIVE", "WILD" }; const int f = frz_get(kn->off);
@@ -852,6 +861,7 @@ static float knob_frac(int pg, int k)
     case K_NONE: return 0.0f;
     case K_CLIP: return (float)clip_shown() / 15.0f;
     case K_KICK: return CUR.s[1].sflags & SX_KICK ? 1.0f : 0.0f;
+    case K_KREC: return patch_keys ? 1.0f : 0.0f;
     case K_COFF: return (float)(clk_off - COFF_MIN) / (float)(COFF_MAX - COFF_MIN);
     case K_FRZ: return (float)frz_get(kn->off) / (float)(FRZ[kn->off].n - 1);
     case K_SEND: return (float)send_amount(&CUR, kn->off) * 0.01f;
@@ -1255,6 +1265,12 @@ static void knob_turn(int k, int d)
         if (ann_on()) say_text(kn->name, d > 0 ? "ON" : "OFF");
         return;
     }
+    if (kn->kind == K_KREC) {                    /* (v3.4: what REC deals from here, whatever's playing) */
+        patch_keys = d > 0; set.vis = (uint8_t)((set.vis & ~ROLL_KEYS) | (d > 0 ? ROLL_KEYS : 0u));
+        autosave_at = plat_ms() + AUTOSAVE_MS; ui.last_knob = k; ui.knob_at = plat_ms(); ui.pop_until = 0;
+        if (ann_on()) say_text(kn->name, d > 0 ? "ON" : "OFF");
+        return;
+    }
     if (kn->kind == K_COFF) {
         clk_off += d; clk_off = clk_off < COFF_MIN ? COFF_MIN : clk_off > COFF_MAX ? COFF_MAX : clk_off; autosave_at = plat_ms() + AUTOSAVE_MS; ui.last_knob = k; ui.knob_at = plat_ms(); ui.pop_until = 0;
         if (ann_on()) { char s[24]; knob_text(ui.page, k, s); say_text(kn->name, s); }
@@ -1379,7 +1395,7 @@ static void knob_turn(int k, int d)
 
 static void settings_apply(void)
 {
-    patch_4x4 = !(set.vis & ROLL_FREE);
+    patch_4x4 = !(set.vis & ROLL_FREE); patch_keys = (set.vis & ROLL_KEYS) != 0;
     {   static int bt_was = -1;
         if ((int)BT_MODE != bt_was) {
             if (bt_was == BT_HOST && btdev_busy()) btdev_save();
@@ -1436,7 +1452,7 @@ static int lockable(int pg, int k)
 {
     if (pg == PG_HOME) return 1;
     const Knob *kn = knob_of(pg, k); const int kd = kn->kind;
-    return kn->where != 2 && kd != K_NONE && kd != K_PERS && kd != K_TEMPO && kd != K_ARR && kd != K_CLIP && kd != K_FRZ && kd != K_KICK && kd != K_COFF && kd != K_LOWCUT && kd != K_VMODE &&   /* (VOICES: the envelopes themselves change hands, never cleanly mid-note) */
+    return kn->where != 2 && kd != K_NONE && kd != K_PERS && kd != K_TEMPO && kd != K_ARR && kd != K_CLIP && kd != K_FRZ && kd != K_KICK && kd != K_KREC && kd != K_COFF && kd != K_LOWCUT && kd != K_VMODE &&   /* (VOICES: the envelopes themselves change hands, never cleanly mid-note) */
             kd < K_BT;
 }
 static void turn(int pg, int k, int d, int home)
@@ -1553,7 +1569,7 @@ static void keys_input(uint32_t keys, int home, int sel)
     /* the black keys: PERFORMANCE EFFECTS while held (the last pressed wins), as Expectation Reality's; with HOME held,
      * the randomisers (a new value at each note) */
     /* (v2.10, the owner's order, left to right; SCATTER, one press in five, stutters too) */
-    static const uint8_t PK[11] = { PU_HPF, PU_REVERB, PU_ECHO, PU_OCTDN, PU_OCTUP, PU_CABLES, PU_LFOS, PU_DRONE, PU_STUTTER, PU_SCATTER, PU_LPF };   /* (v3.1, the owner's order) */
+    const uint8_t *const PK = KEY_PU;            /* (v3.1, the owner's order) */
     static int8_t pu_key = -1;
     if (pu_key >= 0 && !(keys >> BK[pu_key] & 1u)) {   /* (let go: another still held takes over, or none) */
         pu_key = -1;
@@ -1718,6 +1734,8 @@ static void input(void)
         uint32_t klit = keys;
         if (ui.lat1) { static const uint8_t BKL[11] = PLAT_BLACK_KEYS; if (BKL[ui.lat1 - 1] < NKEYS) klit |= 1u << BKL[ui.lat1 - 1]; }   /* (a
                                                   * latched effect's key stays lit, as on Expectation Reality) */
+        if (eng.mx_now) { static const uint8_t BKL[11] = PLAT_BLACK_KEYS; for (int k = 0; k < 11; k++) if ((eng.mx_now >> k & 1u) && BKL[k] < NKEYS) klit |= 1u << BKL[k]; }   /* (v3.4: and
+                                                  * one the MATRIX presses, as it's pressed) */
         {   static const uint8_t WKM[16] = PLAT_WHITE_KEYS;
             if (btn >> B_SEL & 1u) { for (int s = 0; s < NSRC; s++) klit = eng.mute[s] ? klit & ~(1u << WKM[s]) : klit | 1u << WKM[s]; }   /* (SEL held: the mutes) */
             else if (!home) {                    /* (v3.0, the owner's: the clip playing flashes (stopped: lit); what's coming is lit: the one
@@ -1732,7 +1750,7 @@ static void input(void)
             }
         }
 #ifdef PLAT_HOST
-        klit_now = klit;
+        klit_now = klit; mx_seen |= eng.mx_now;
         {   static const uint8_t WKM[16] = PLAT_WHITE_KEYS; static uint32_t was, at[16];   /* (the tests': which are flashing) */
             for (int i = 0; i < 16; i++) { const uint32_t b = 1u << WKM[i]; if ((klit ^ was) & b & ~keys) { if (plat_ms() - at[i] < 300u) klit_flash |= 1u << i; at[i] = plat_ms(); } else if (plat_ms() - at[i] > 600u) klit_flash &= ~(1u << i); }
             was = klit; }
@@ -1963,8 +1981,8 @@ static void ring_soft(float cx, float cy, float r, uint16_t c)
  * output's effects along the bottom in the order the sound goes through them; every cable, LFO, lane, send and
  * sequencer's notes a line from where it comes to where it goes, in its source's colour, brighter as it moves; the chosen
  * slot white */
-enum { ND_F = NSRC, ND_ENV, ND_MIX, ND_SEQ, ND_LFO = ND_SEQ + NSEQ, ND_FX = ND_LFO + NLFO, ND_SHIFT = ND_FX, ND_CHOR, ND_LOFI, ND_REV, ND_ECHO, ND_COMP, ND_WIDE, NNODE };
-static const char *const FXN[NNODE - ND_FX] = { "SHFT", "CHOR", "LOFI", "REV", "ECHO", "CMP", "WID" };
+enum { ND_F = NSRC, ND_ENV, ND_MIX, ND_SEQ, ND_LFO = ND_SEQ + NSEQ, ND_FX = ND_LFO + NLFO, ND_SHIFT = ND_FX, ND_CHOR, ND_LOFI, ND_REV, ND_ECHO, ND_COMP, ND_WIDE, ND_KEYS, NNODE };
+static const char *const FXN[ND_KEYS - ND_FX] = { "SHFT", "CHOR", "LOFI", "REV", "ECHO", "CMP", "WID" };
 #define C_SEQN RGB(255, 170, 70)
 #define C_LFON RGB(120, 150, 215)
 static int nd_x[NNODE], nd_y[NNODE];
@@ -1972,6 +1990,7 @@ static int node_of(int to)                   /* where a destination is */
 {
     if (to < DST_LP) return to / NKINDS;
     if (to >= DST_EXC && to < DST_RVS) return (to - DST_EXC) % NSRC;
+    if (to >= DST_KEY) return ND_KEYS;
     if (to >= DST_RVS) return (to < DST_ECS || to == DST_RDEC || to == DST_RTONE) ? ND_REV : ND_ECHO;
     if (to >= DST_PAN && to < DST_PAN + 2 * NSRC) return (to - DST_PAN) % NSRC;
     switch (to) {
@@ -2015,7 +2034,8 @@ static void draw_patch(int bx, int by, int bw, int bh)
     static const uint8_t PX[ND_LFO] = { 29, 71, 29, 71, 50, 50, 50, 5, 95 }, PY[ND_LFO] = { 33, 33, 66, 66, 50, 29, 72, 50, 50 };   /* (per cent) */
     for (int i = 0; i < ND_LFO; i++) { nd_x[i] = bx + PX[i] * bw / 100; nd_y[i] = by + PY[i] * bh / 100; }
     for (int i = 0; i < NLFO; i++) { nd_x[ND_LFO + i] = bx + (2 * i + 1) * bw / (2 * NLFO); nd_y[ND_LFO + i] = by + 7; }
-    for (int i = ND_FX; i < NNODE; i++) { nd_x[i] = bx + (2 * (i - ND_FX) + 1) * bw / (2 * (NNODE - ND_FX)); nd_y[i] = by + bh - 8; }
+    for (int i = ND_FX; i < ND_KEYS; i++) { nd_x[i] = bx + (2 * (i - ND_FX) + 1) * bw / (2 * (ND_KEYS - ND_FX)); nd_y[i] = by + bh - 8; }
+    nd_x[ND_KEYS] = bx + 93 * bw / 100; nd_y[ND_KEYS] = by + 74 * bh / 100;   /* (v3.4: the black keys, where anything's patched to one) */
     uint32_t used = 0;                           /* (the nodes something's patched to or from) */
     /* the sends, faint, brighter as their oscillator sounds */
     for (int s = 0; s < NSRC; s++) for (int k = 0; k < 2; k++) {
@@ -2064,8 +2084,9 @@ static void draw_patch(int bx, int by, int bw, int bh)
     if (used >> ND_MIX & 1u) node_label(ND_MIX, "MIX", dim(C_TXT, br * 0.8f), 1);
     for (int q = 0; q < NSEQ; q++) node_label(ND_SEQ + q, p->ext[0] & EXT_WEB ? (q ? "GATE" : "CLK") : q ? "S2" : "S1", dim(C_SEQN, br), 1);
     for (int i = 0; i < NLFO; i++) { char t[6] = "L1"; t[1] = (char)('1' + i); node_label(ND_LFO + i, t, dim(C_LFON, br * (used >> (ND_LFO + i) & 1u ? 1.0f : 0.35f)), 1); }
-    {   const int on[NNODE - ND_FX] = { p->shmix > 0, p->drive > 0, p->lofi > 0, 0, 0, p->comp > 0, 0 };
-        for (int i = ND_FX; i < NNODE; i++) node_label(i, FXN[i - ND_FX], dim(C_TXT, br * (used >> i & 1u ? 1.0f : on[i - ND_FX] ? 0.65f : 0.3f)), 1);
+    if (used >> ND_KEYS & 1u) node_label(ND_KEYS, "KEYS", eng.mx_now ? C_WHITE : dim(C_TXT, br * 0.6f), 1);
+    {   const int on[ND_KEYS - ND_FX] = { p->shmix > 0, p->drive > 0, p->lofi > 0, 0, 0, p->comp > 0, 0 };
+        for (int i = ND_FX; i < ND_KEYS; i++) node_label(i, FXN[i - ND_FX], dim(C_TXT, br * (used >> i & 1u ? 1.0f : on[i - ND_FX] ? 0.65f : 0.3f)), 1);
     }
 }
 
@@ -2536,7 +2557,7 @@ static void draw_panel_rows(int y0)
             "ITS OWN LENGTH: POLYMETERS", "WHICH TWO IT PLAYS, AND HOW", "EACH SEQUENCER'S MODULATION LANE", "A 303'S ACCENTS AND SLIDES", "THE ONE ENVELOPE FOR ALL FOUR",
             "THE ONE FILTER FOR ALL FOUR", "EACH NOTE OPENS THE LOW PASS", "THE OUTPUT'S EFFECTS", "EACH EFFECT'S CHARACTER, PANNING", "THE FREQUENCY SHIFTER", "CABLES, LFOS, LANES: SELECT TOO", "THE LFOS' SHAPES AND RATES",
             "TANGLE: HOW HARD THE CABLES BITE", "WHERE IT GOES", "WHAT REC DEALS", "THE SCREEN", "THE NOTES, THE TEMPO",
-            "THE CHORDS IT MOVES THROUGH", "SYNC, AND EXPECTATION REALITY HEARD", "HEARD ON ONE, OUT ON THREE", "THE RECORDING'S LEVEL", "",
+            "THE CHORDS; WHAT REC PATCHES", "SYNC, AND EXPECTATION REALITY HEARD", "HEARD ON ONE, OUT ON THREE", "THE RECORDING'S LEVEL", "",
             "HOW MUCH OF ALL FOUR, AND ITS SOUND", "", "HOW MUCH OF ALL FOUR, AND ITS SOUND", "THIS SOUND'S OWN; VELOCITY: ALL FOUR'S", "", "CLOCKS, GATES, CHANCE: NO SEQUENCER", "HOW FAR IT REACHES, WHAT IT KEEPS" };
         _Static_assert(PG_CHORDS == 22 && PG_RV == 27 && PG_CLIPS == 31 && PG_WEB2 == 33 && NPAGES == 34, "a hint for every page (v1.8: CHORDS had none, the rest a page late)");
         const char *h = pg == PG_BT ? bt_hint() : HINT[pg]; char ch[40];
@@ -2545,6 +2566,7 @@ static void draw_panel_rows(int y0)
             const int in = engine_clip_left(&eng); if (in) { char n[4]; int_text(in, n); text_cat(ch, " IN "); text_cat(ch, n); }   /* (RANDOM: in how many bars) */
         }
         if (pg == PG_FRZ) { static const char *const FH[4] = { "THE MUSIC STOPS, THE SOUND HOLDS", "THE MUSIC STOPS, BUT STILL PUMPS IT", "THE MUSIC PLAYS ON, AND PUMPS IT", "HELD: PLAIN. LATCHED: UNDER THE MUSIC" }; h = FH[frz_get(FRZ_MODE)]; }
+        if (pg == PG_MATRIX && slot_key()) h = "IT PRESSES THAT BLACK KEY, IN TIME";
         if (wk >= 0) h = locks_count(&lk, wk) ? "TURN A KNOB: LOCKED. SEL: LET GO" : "TURN A KNOB: LOCKED TO THIS CLIP";
         cv_text(6, y0 + 26, &FONT_XS, h, wk >= 0 ? C_LOCK : dim(C_SUB, 0.8f));
     }
@@ -2561,9 +2583,14 @@ static void draw_panel_rows(int y0)
             } else { int tx2 = cx - text_w(&FONT_XS, nm) / 2; cv_text(tx2 < 4 ? 4 : tx2, y, &FONT_XS, nm, hot ? pc : C_SUB); }
         }
         char v[24]; knob_text(pg, k, v);
-        int vx; const felucca_font_t *f = val_fit(pg, k, v, &vx);
-        if (knob_of(pg, k)->kind == K_BTDEV) vx = cx - 26;
-        cv_text(vx, y + (f == &FONT_M ? 14 : 18), f, v, hot ? C_WHITE : C_TXT);
+        const uint16_t vc = hot ? C_WHITE : C_TXT;
+        if (v[0] == 'K' && v[1] == 'E' && v[2] == 'Y' && v[3] == ' ') {   /* (a black key's name, too long for its column: on two lines) */
+            cv_text(cx - text_w(&FONT_XS, "KEY") / 2, y + 13, &FONT_XS, "KEY", C_SUB); cv_text(cx - text_w(&FONT_XS, v + 4) / 2, y + 26, &FONT_XS, v + 4, vc);
+        } else {
+            int vx; const felucca_font_t *f = val_fit(pg, k, v, &vx);
+            if (knob_of(pg, k)->kind == K_BTDEV) vx = cx - 26;
+            cv_text(vx, y + (f == &FONT_M ? 14 : 18), f, v, vc);
+        }
         if (knob_of(pg, k)->kind == K_NONE) continue;
         int bw = 48, fill = (int)(knob_frac(pg, k) * (float)bw + 0.5f);
         cv_rect(cx - bw / 2, y + 44, bw, 4, C_WELL);
@@ -2725,7 +2752,7 @@ static int text_check(void)
                     __builtin_printf("OVERLAP %s K%d: the name \"%s\" (%d px; 58 fit)\n", PAGE_NAME[pg], k + 1, nm, w); n++; }
             }
             if (kn->kind == K_NONE || kn->kind >= K_BT || kn->kind == K_REC) continue;
-            int room = k < 3 && knob_of(pg, k + 1)->kind == K_NONE ? 112 : 56, worst = 0, slots = kn->where == 5 && kn->kind != K_SPC && kn->kind != K_CLIP && kn->kind != K_SEND && kn->kind != K_FRZ && kn->kind != K_KICK && kn->kind != K_COFF ? NCAB + NLFO + 2 : 1;
+            int room = k < 3 && knob_of(pg, k + 1)->kind == K_NONE ? 112 : 56, worst = 0, slots = kn->where == 5 && kn->kind != K_SPC && kn->kind != K_CLIP && kn->kind != K_SEND && kn->kind != K_FRZ && kn->kind != K_KICK && kn->kind != K_KREC && kn->kind != K_COFF ? NCAB + NLFO + 2 : 1;
             char wv[24] = "", fv[24] = "";
             int fworst = 0;
             for (int sl = 0; sl < slots; sl++) {
@@ -2908,6 +2935,15 @@ int app_expect(const char *what, int *got)
     else if (!strncmp(what, "mute", 4)) *got = eng.mute[atoi(what + 4) & 3];
     else if (!strncmp(what, "rnd", 3)) *got = eng.rnd_bits[atoi(what + 3) & 3];
     else if (!strcmp(what, "pu")) *got = eng.pu;
+    else if (!strcmp(what, "keyrec")) *got = patch_keys;
+    else if (!strcmp(what, "keypatched")) { *got = 0; for (int i = 0; i < NLFO; i++) *got += set.cur.l[i].to >= DST_KEY && set.cur.l[i].depth; for (int i = 0; i < NCAB; i++) *got += pcab(&set.cur, i)->on && pcab(&set.cur, i)->to >= DST_KEY; }
+    else if (!strcmp(what, "mxseen")) { *got = (int)mx_seen; mx_seen = 0; }   /* (a bit a key, left to right) */
+    else if (!strcmp(what, "mxlit")) { static const uint8_t BKL[11] = PLAT_BLACK_KEYS; *got = 1; for (int k = 0; k < 11; k++) if ((eng.mx_now >> k & 1u) && !(klit_now >> BKL[k] & 1u)) *got = 0; }
+    else if (!strncmp(what, "lfoto", 5)) *got = set.cur.l[atoi(what + 5) % NLFO].to;
+    else if (!strncmp(what, "slfoto", 6)) *got = set.saved[0].l[atoi(what + 6) % NLFO].to;
+    else if (!strncmp(what, "laneto", 6)) *got = set.cur.q[atoi(what + 6) & 1].lane_to;
+    else if (!strncmp(what, "cabto", 5)) *got = pcab(&set.cur, atoi(what + 5) % NCAB)->to;
+    else if (!strcmp(what, "flags")) *got = (set.cur.s[0].sflags & 0xFC) | (set.cur.s[1].sflags & 0xF2) | (set.cur.s[2].sflags & 0xFE) | (set.cur.s[3].sflags & 0xFE);   /* (what pers_pack keeps the black keys in) */
     else if (!strcmp(what, "drone")) *got = (int)(dr.wet * 100.0f + 0.5f);   /* (FREEZE: how far its drone has come in; its partials) */
     else if (!strcmp(what, "under")) *got = eng.frz_under;       /* (the music back over it; the voices' own level) */
     else if (!strcmp(what, "ghost")) *got = dr.ghost;

@@ -165,9 +165,9 @@ static SMALL void web_note(Engine *e, int s, uint32_t tk, int deg, float vel, fl
     const int sn = SCALES[p->scale % NUM_SCALES].n, pu = e->pu_eff;
     W->ldeg[s] = (int8_t)clampi(deg, -40, 60); W->lvel[s] = vel; W->ldec[s] = dec; W->last = (uint8_t)s; W->quiet = 0.0f;
     if (pu == PU_SCATTER || pu == PU_SCATST) deg = (int)(wrnd(W) * (float)(2 * sn)) - sn / 2;
-    if (pu == PU_OCTDN) deg -= sn; else if (pu == PU_OCTUP) deg += sn;
+    const int oc = sn * mx_oct(pu, e->mx_now); deg += oc;
     deg += p->q[0].root + e->clip_root + prog_off(p, tk);
-    if (raw) deg = e->clip_root + (pu == PU_OCTDN ? -sn : pu == PU_OCTUP ? sn : 0);
+    if (raw) deg = e->clip_root + oc;
     const float D = (float)p->dyn * 0.01f; vel = 0.66f + (vel - 0.66f) * (0.5f + D);
     W->jdec[s] = dec; W->r_[s] = wrnd(W); if (v->blip) W->bl[s] = 1.0f;
     Ev n; memset(&n, 0, sizeof n); n.tick = tk; n.src = (uint8_t)s; n.deg = (int8_t)clampi(deg, -40, 60); n.vel = (uint8_t)clampi((int)(vel * 127.0f), 8, 127);

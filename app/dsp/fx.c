@@ -27,14 +27,20 @@ void engine_fx_init(void) { space_init(&spc); vm = (__typeof__(vm)){ .ow = 0.0f 
 void engine_fx_begin(Engine *e, int nsub)
 {
     space_prep(&spc, e->spk.rdec, e->spk.rtone, e->spk.etype, e->spk.rep, e->spk.trl, e->spk.ect, e->spk.held, e->spk.time_s, nsub);
-    const int on = e->pu != PU_NONE;             /* (HELD: engine.h) */
+    /* (HELD: engine.h. By the MATRIX, which may press them half the time: only once the leveller's had three seconds of this patch without, no
+     * longer than two seconds on end, and following again as soon as they're let go) */
+    const float dt = (float)(nsub * BLK) / SR; const int hand = e->pu != PU_NONE;
+    if (e->lh.of != e->p->seed) { e->lh.of = e->p->seed; e->lh.got = 0.0f; }
+    if (e->mx_now) e->lh.mx += dt; else { e->lh.mx = 0.0f; if (!hand && e->playing) e->lh.got += dt; }
+    const int on = hand || (e->mx_now && e->lh.got > 3.0f && e->lh.mx < 2.0f);
+    if (hand) e->lh.hand = 1;
     if (on && !e->lh.on) {
         if (e->lh.back <= 0.0f) { e->lh.ss = e->lev_ss; e->lh.pk = e->lev_pk; e->lh.g = e->lev_g; e->lh.db = e->tl_db; e->lh.elo = e->tl_elo; e->lh.ehi = e->tl_ehi; e->lh.seed = e->p->seed; }
         e->lh.back = 0.0f;
-    } else if (!on && e->lh.on) e->lh.back = e->lh.seed == e->p->seed ? 2.0f : 0.0f;
+    } else if (!on && e->lh.on) { e->lh.back = e->lh.seed == e->p->seed ? (e->lh.hand ? 2.0f : 0.1f) : 0.0f; e->lh.hand = 0; }
     e->lh.on = (uint8_t)on;
     if (e->lh.back > 0.0f) {                     /* (for two seconds: the tail and all still sounding never counted) */
-        e->lh.back -= (float)(nsub * BLK) / SR;
+        e->lh.back -= dt;
         e->lev_ss = e->lh.ss; e->lev_pk = e->lh.pk; e->tl_elo = e->lh.elo; e->tl_ehi = e->lh.ehi; e->tl_db += (e->lh.db - e->tl_db) * 0.02f;
     }
 }
@@ -236,9 +242,10 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
                 for (int j = 0; j < BLK; j++) pk = fm_maxf(pk, fm_maxf(fm_fabsf(bl[j]), fm_fabsf(br[j])));
                 float env0 = e->df_env, env1 = fm_maxf(pk, env0 * 0.9942f);
                 e->df_env = env1;
-                if (env1 > env0 * 2.0f) env0 = env1;   /* (a note's attack: the step's own peak from its first sample (it's already here), never
-                                                  * met by the quiet before it, and cracked; v3.1: a slower rise is glided like the rest: it stepped,
-                                                  * a tick every few ms under anything smooth, FREEZE's drone say) */
+                const int att = env1 > env0 * 2.0f;   /* (a note's attack: followed sample by sample, never met by the quiet before it, and cracked;
+                                                  * v3.4: the step's peak from its first sample stepped what was still ringing, a tick under a soft
+                                                  * attack; v3.1: a slower rise is glided like the rest) */
+                float atp = env0;
                 const float ne0 = env0 + 0.01f, ne1 = env1 + 0.01f, iv0 = 1.0f / ne0, iv1 = 1.0f / ne1;
                 const float ned = (ne1 - ne0) * dk, ivd = (iv1 - iv0) * dk;
                 /* DISTORTION: unity for the quiet parts, the peaks squashed, lopsided; its curve set for the step */
@@ -250,6 +257,7 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
                 float zl = e->ds_z[0], zr = e->ds_z[1], fl = e->fd_z[0], fr2 = e->fd_z[1], xpl = e->fd_x[0], xpr = e->fd_x[1];
                 for (int j = 0; j < BLK; j++) {
                     float l = bl[j], r = br[j], ne = ne0 + ned * (float)j, inv = iv0 + ivd * (float)j;
+                    if (att) { atp = fm_maxf(atp, fm_maxf(fm_fabsf(l), fm_fabsf(r))); ne = atp + 0.01f; inv = 1.0f / ne; }
                     float a = da0 + dd * (float)j;
                     if (a > 0.0005f) {
                         float w = clamp01(a * 12.0f);

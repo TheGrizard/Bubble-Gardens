@@ -36,7 +36,9 @@ Free and open source (MPL-2.0). By [TheGrizard](https://github.com/TheGrizard), 
   Images' eleven types (Euclid, Turing, Markov, Lorenz, bouncing balls, orbits, Life, chimes, phase, drunk, melody)
   and six wilder ones (acid, arpeggio, probability, ratchet, glitch, mutant), each with a modulation lane.
 - **A mod matrix.** The cables and six LFOs (mostly sample-and-hold and random wander, tied to the tempo or free up to
-  110 Hz, into timbres, the filter, pans and levels, or following either sequencer's melody) on one page, the patch drawn as cables above it.
+  110 Hz, into timbres, the filter, pans and levels, or following either sequencer's melody) on one page, the patch drawn as cables above it. Since v3.4 they can
+  press the black keys too: an LFO that freezes the end of every two bars, hard notes that splash into the reverb, always on the sixteenths.
+  KEYS IN REC has REC patch some of that itself.
 - **One voice, or two.** VOICES PAIRS: each sequencer's two through their own envelope and filter, ringing out over
   each other; ONE: all four through one (ENV, GATE, LEGATO: a mono synth's, tied notes gliding, or DRONE: always open,
   even stopped). A filter envelope wired

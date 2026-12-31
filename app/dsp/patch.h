@@ -122,8 +122,14 @@ extern const char *const KIND_NAME[NKINDS];
 #define DST_RTONE (DST_RDEC + 1)
 #define DST_ETIME (DST_RTONE + 1)
 #define DST_EREP (DST_ETIME + 1)
-#define NCDST (DST_EREP + 1)
-#define NLPOS (NLDST + NCDST - DST_ENT)   /* an LFO's or a lane's places: the 55, the four ENTROPYs, SPACE's twelve */
+/* (v3.4, the owner's: "have the punch in fx as destinations for the mod matrix ... could then automate the freeze") the eleven black keys,
+ * left to right, pressed by whatever's patched to them: engine.c keys_mod. As kept, each is a place older versions know (pers_pack) */
+#define NKEYD 11
+#define DST_KEY (DST_EREP + 1)
+enum { KD_HP, KD_REV, KD_ECHO, KD_DN, KD_UP, KD_CAB, KD_LFO, KD_FRZ, KD_STUT, KD_SCAT, KD_LP };
+extern const uint8_t KEY_PU[NKEYD];       /* (each one's effect: engine.h's PU_*) */
+#define NCDST (DST_KEY + NKEYD)
+#define NLPOS (NLDST + NCDST - DST_ENT)   /* an LFO's or a lane's places: the 55, the four ENTROPYs, SPACE's twelve, the black keys */
 static inline int ldst_ok(int to) { return to < NLDST || (to >= DST_ENT && to < NCDST); }
 static inline int ldst_pos(int to) { return to >= DST_ENT ? NLDST + (to - DST_ENT) : to; }
 static inline int ldst_of(int pos) { return pos >= NLDST ? DST_ENT + (pos - NLDST) : pos; }
@@ -196,6 +202,7 @@ extern const uint8_t PERS_TEMPO[NUM_PERS];
 extern int patch_web_force;              /* (the tools': the web's kind, -1 as dealt) */
 extern int patch_stac;                   /* (v3.3: FIZZ's notes short, no drone) */
 extern int patch_4x4;                    /* (v3.2: rolls on 4X4) */
+extern int patch_keys;                   /* (v3.4: KEYS IN REC: rolls with some of it patched to the black keys) */
 extern int patch_new;                    /* (v2.1: the personalities remade, a bit each: 15 all) */
 
 typedef struct {

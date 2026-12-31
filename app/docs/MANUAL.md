@@ -80,7 +80,7 @@ The pages, one button each, pressed again for the next:
 | ENV | ENVELOPE, FILTER, FILTER ENV |
 | FX | REVERB, ECHO, EFFECTS, EFFECTS 2, EFFECTS 3, FREEZE |
 | LFO | MATRIX, LFOS, MOTION |
-| GLO | MACROS, PERSONALITY, VISUALS, SCALE, CHORDS |
+| GLO | MACROS, PERSONALITY, VISUALS, SCALE, CHORDS and KEYS IN REC |
 | ARP | MIDI, CHANNELS, USB AUDIO, BLUETOOTH |
 
 ## 2. Installing
@@ -824,7 +824,8 @@ The matrix shows the whole patch (since v2.4; before, only the oscillators and t
 - at the sides the two sequencers (**S1**, **S2**), a line to each oscillator they play, brighter as it sounds;
 - along the bottom the effects, in the order the sound goes through them: SHFT (the frequency shifter), CHOR, LOFI,
   REV, ECHO, CMP (COMP) and WID (WIDTH), with each oscillator's sends running down to REV and ECHO;
-- and, when something's patched to them, **ENV** (the attacks and decays) and **MIX** (TANGLE, SWING, VECTOR).
+- and, when something's patched to them, **ENV** (the attacks and decays), **MIX** (TANGLE, SWING, VECTOR) and **KEYS** (the black keys, since v3.4: white
+  while one's pressed).
 
 Each cable, LFO and lane is a curve sagging from where it comes to where it goes, in its source's colour (the
 oscillators' own, the sequencers amber, the LFOs blue), brighter as it moves; a cable into its own oscillator is a small
@@ -838,7 +839,7 @@ or the **SELECT** knob.
 | K1 **SLOT** | CABLE 1 to CABLE 10 | LFO 1 to LFO 6 | LANE 1, LANE 2 |
 | K2 **FROM** | OFF, an oscillator (A, B, C, D), a sequencer's melody (SEQ 1, SEQ 2) or its velocity (VEL 1, VEL 2: since v2.2) | its shape (SEQ 1 or SEQ 2: a sequencer's melody) | SEQ 1 or SEQ 2 (its lane: a value on every step) |
 | K3 **TO** | from an oscillator: another's input, its own, a cutoff, or (since v2.2) an effect; from a sequencer: any destination an LFO has | any destination | any destination |
-| K4 **AMOUNT** | how deep, 0 to 100 | its depth, 0 to 100 | how much, 0 to 100 (0: off) |
+| K4 **AMOUNT** (**HOW OFTEN**, into a black key) | how deep, 0 to 100 | its depth, 0 to 100 | how much, 0 to 100 (0: off) |
 
 ![A lane's slot](img/matrix_lane.png)
 
@@ -856,7 +857,36 @@ depth); GATE 1, GATE 2 (each sequencer's note lengths, a quarter to four times);
 ACTIVITY: more notes or fewer); COMP, SHIFT MIX and LO-FI TYPE (tape to fold); SWING; RATE 1, RATE 2 (each
 sequencer's speed, up to three steps of its RATE knob either way: half time, double time and between); ACCENT 1,
 ACCENT 2 (how many of each sequencer's notes are accented); VECTOR X and VECTOR Y (below); and, after them, each oscillator's ENTROPY; and since v2.2 each oscillator's
-REVERB and ECHO (its sends), REV DECAY, REV TONE, ECHO TIME and FEEDBACK. None of them moves a pitch, so nothing goes out of tune.
+REVERB and ECHO (its sends), REV DECAY, REV TONE, ECHO TIME and FEEDBACK; and last of all, since v3.4, the eleven **black keys** (KEY FREEZE and the
+rest: next). None of them bends a pitch, so nothing goes out of tune.
+
+**The black keys, pressed for you** (new in v3.4). The last eleven places in every TO list are the performance effects: **KEY H-PASS, KEY REVERB,
+KEY ECHO, KEY OCT DN, KEY OCT UP, KEY CABLES, KEY LFOS, KEY FREEZE, KEY STUTTER, KEY SCATTER** and **KEY L-PASS**. From the start of the list turn K3
+**left** and you're on them at once. Whatever's patched there presses that key and lets it go, by itself, and the key **lights up** while it's down.
+
+![An LFO pressing FREEZE](img/matrix_key.png)
+
+- **K4 becomes HOW OFTEN.** The key's down while the source is near its top: a low setting catches only its peaks, 100 its whole upper half, so about
+  half the time.
+- **Always in time**: a key goes down and comes up on the sixteenths, so it sits with a kick whatever's pressing it.
+- **An LFO** gives a pattern in bars. SQUARE: down for half of each turn, whatever K4 says. RAMP: down at the end of each turn (RAMP, 2 BARS, HOW OFTEN 50
+  is the last two beats of every two bars). SAW: at its start. RANDOM: by chance, one throw each turn of the LFO.
+- **A lane** presses it on the steps where its row of values is high. **SEQ 1** or **SEQ 2**: on the high notes. **VEL 1** or **VEL 2**: on the hard notes (turn
+  DYNAMICS up, or every note may be as hard as the last and nothing's pressed). **An oscillator's cable**: when that oscillator is at its loudest. All
+  of these are judged against their own last few bars, and none holds a key longer than about a bar without moving.
+- **Several at once** is fine, unlike under your fingers: FREEZE with STUTTER chopping it, REVERB over the lot.
+- **Your own fingers win**: a key you hold or latch plays over the ones being pressed for you. Stopped, nothing's pressed.
+- REVERB and ECHO pressed this way are thrown a little less hard than by hand, and ring on for less, so they don't pile up.
+- FREEZE pressed this way is FREEZE **held**: the music stops while it's down, unless FREEZE's page (FX six times) has it play on.
+
+Good first ones: an LFO on RAMP, 2 BARS, to KEY FREEZE at 50 (the end of every two bars hangs in the air); an LFO on RANDOM, 1/4, to KEY STUTTER at 60; a cable
+FROM VEL 1 to KEY REVERB at 70 (the hard notes splash).
+
+**In REC, or only by hand**: a new roll starts with none of these, unless **KEYS IN REC** is ON (GLO five times, K4; section 12): then REC patches some itself.
+What you patch by hand plays either way. To stop one, turn HOW OFTEN to 0.
+
+**For one clip only**: hold the clip's white key as you turn K3 or K4 here. HOW OFTEN at 0 for the track and turned up holding a FILL, and the FREEZE only
+comes on the fill.
 
 **VECTOR X and Y** (as a Prophet VS's joystick): the mix moved round the four oscillators as corners, A and B along the bottom, C and D along the top. An LFO on VECTOR X slides from the left pair to the right; one on Y from the bottom to the top; both together circle round all four. At a corner its oscillator comes up (to twice), the far ones fade out; with nothing on them, the mix is as set.
 
@@ -1092,12 +1122,22 @@ first, so the two layer rather than sit apart. OCTAVE moves each oscillator from
 **The tempo** is 100 BPM at every power-on (as on Expectation Reality), and REC never changes it while it plays.
 Stopped, REC and choosing a personality bring the personality's tempo.
 
-### CHORDS (GLO five times; new in v1.4)
+### CHORDS, REC (GLO five times)
+
+![CHORDS, REC](img/chords.png)
 
 | Knob | Setting | Range |
 |---|---|---|
 | K1 | **CHORD PROG**: the progression, the chords the sequencers move through | OFF, I VI III VII, I IV VI V, I VII VI VII, I I VI VII, I III VII IV, I VI, I IV, I VII |
 | K2 | **EACH CHORD**: how long each chord lasts | 1 BAR, 2 BARS, 4 BARS |
+| K4 | **KEYS IN REC** (new in v3.4): whether REC patches some of a roll to the black keys | OFF, ON |
+
+**KEYS IN REC**: ON, and every roll (REC, and SEL, HOME or LFO held + REC) comes with some of its LFOs or cables already pressing the black keys (section 11), each
+personality its own: one at the end of every two, four or eight bars, and more often than not another by chance or on the hard notes. BLOOM mostly thins out
+through the HIGH-PASS or freezes, FIZZ stutters and scatters, TEMPLE hangs on a FREEZE, SWAMP throws echoes. It uses one or two of the roll's LFOs for them,
+and you can change any of it on the MATRIX page. **OFF** (as it starts): REC patches none, and it's yours to set by hand on the MATRIX page.
+
+It's one setting, kept, whatever you roll or load, and changes nothing about the patch playing: only what REC deals next.
 
 ARRANGE and TAKE TURNS were here until v2.5: they're on **CLIPS** now, SEQ's first page (section 8).
 
@@ -1143,6 +1183,15 @@ or a computer** that also makes the drums and sends the clock. The drums are hea
 in one recording made in AUM). Set CLK OFFSET to that, under 0 (-86 MS), and it plays that much ahead and lands on the beat. To find it: a short, clear
 patch against a kick, and turn until the two sit together, or record both and measure the gap. Leave it at 0 for the FM-1's own output beside another
 machine's (Expectation Reality's). It's kept with the settings, one for every patch.
+
+**In AUM on an iPhone or iPad**, try AUM's own setting first, with CLK OFFSET left at 0. Tap the tempo, then the three dots by the metronome (Clock Options):
+
+1. **MIDI Clock Send**: on, with **Bubble Gardens FM-1** ticked. Look here again after updating the FM-1 or unplugging it.
+2. **Latency compensation mode**: **Input** if you hear the FM-1 through AUM (its USB sound mixed in there with the drums), **Output** if you hear the FM-1's
+   own output beside AUM's. On Output, a USB sound mixed in AUM comes about 80 ms late.
+3. **Pre-roll**: 1 bar. On Input the clock has to be sent early, and without a run-up its start can be missed.
+
+On the FM-1, CLOCK (ARP) on IN. Top left says **BPM IN** once a clock is arriving; just **BPM**, and none is: check AUM's connection first.
 
 ### USB AUDIO (ARP three times)
 
@@ -1314,6 +1363,9 @@ notes' alone, the drone steady beneath; the rest work on both.
 
 (This is the order since v3.1; SEQ MODS, FULL had been the eighth. HALF and DOUBLE TIME are thrown in only by BREAKS, whose FREEZE is
 the old one, a step repeated.) How a patch takes CABLES and LFOS depends on what's wired up, so each roll answers them its own way.
+
+**They can play themselves** (since v3.4): on the MATRIX page an LFO, a lane or a cable can press any of them, in time, the key lighting up as it does
+(section 11).
 
 **Letting go leaves nothing behind but the trail** (since v3.0): the level and the tone balance come straight back to where they
 were when you pressed. (They used to follow what the key did, and could leave everything quieter for several seconds.)

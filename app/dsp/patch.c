@@ -94,6 +94,7 @@ const float LOWCUT_HZ[NUM_LOWCUTS] = { 20.0f, 60.0f, 90.0f, 120.0f, 160.0f, 220.
 
 static int clampi(int x, int lo, int hi) { return x < lo ? lo : x > hi ? hi : x; }
 
+static const char *const KEYD_NAME[NKEYD] = { "H-PASS", "REVERB", "ECHO", "OCT DN", "OCT UP", "CABLES", "LFOS", "FREEZE", "STUTTER", "SCATTER", "L-PASS" };
 void dst_text(int dst, char *out)
 {
     const char *a = "", *b;
@@ -129,6 +130,7 @@ void dst_text(int dst, char *out)
     else if (dst == DST_ETIME) b = "ECHO TIME";
     else if (dst == DST_EREP) b = "FEEDBACK";
     else if (dst >= DST_ENT && dst < DST_RVS) { a = SRC_NAME[dst - DST_ENT]; b = "ENTROPY"; }
+    else if (dst >= DST_KEY && dst < NCDST) { a = "KEY"; b = KEYD_NAME[dst - DST_KEY]; }
     else if (dst == DST_VECX) b = "VECTOR X";
     else if (dst == DST_VECY) b = "VECTOR Y";
     else { a = SRC_NAME[(dst - DST_LEVEL) % NSRC]; b = "LEVEL"; }
@@ -1201,6 +1203,7 @@ static void temple_calm(Patch *p, int all)
 static void lfo(Patch *p, int i, int shape, int rate, int to, int depth);
 int patch_stac = 1;                       /* (v3.3: FIZZ short; the renderer's STAC=0 as v3.2, for comparing) */
 int patch_4x4 = 1;                        /* (v3.2: every roll on 4X4; the renderer's FREE=1 as before, for comparing) */
+int patch_keys = 0;                       /* (v3.4: KEYS IN REC) */
 int patch_new = 15;                       /* (the personalities remade, a bit each: the renderer's NEW=0 the old, for comparing) */
 static int is_new(const Patch *p) { return (patch_new >> (p->pers % NUM_PERS)) & 1; }
 
@@ -1613,11 +1616,22 @@ static void cab(Patch *p, int i, int from, int to, int amt);
  * instrument and its cables, 2 the web, 4 the LFOs, 8 the effects */
 int patch_web_force = -1;
 const char *const WEB_NAME[NUM_WEBS] = { "DIVIDERS", "CROSSTALK", "KRELL", "BURSTS", "CHANCE", "LOOP", "SHORT CIRCUIT", "MELTDOWN", "RIPPED CABLES", "RIOT" };
+/* (v3.4) the black keys as destinations, kept so an older version can read the patch (one it doesn't know it would throw everything away at):
+ * the nearest place it does know, and a bit in the oscillators' spare flags saying which it was. Every LFO's, lane's and cable's TO in turn */
+#define NCONN (NLFO + NSEQ + NCAB)
+static const uint8_t KEY_AS[NKEYD] = { DST_HP, DST_RVS, DST_ECS, DST_RTONE, DST_ETIME, DST_RVS + 1, DST_ECS + 1, DST_RDEC, DST_EREP, DST_RVS + 2, DST_LP };
+static const struct { uint8_t s, b; } KEY_BIT[NCONN] = { { 0, 2 }, { 0, 3 }, { 0, 4 }, { 0, 5 }, { 0, 6 }, { 0, 7 }, { 1, 1 }, { 1, 4 }, { 1, 5 }, { 1, 6 },
+    { 1, 7 }, { 2, 1 }, { 2, 2 }, { 2, 3 }, { 3, 1 }, { 3, 2 }, { 3, 3 }, { 3, 4 } };
+static uint8_t *conn_to(Patch *p, int i) { return i < NLFO ? &p->l[i].to : i < NLFO + NSEQ ? &p->q[i - NLFO].lane_to : &pcab(p, i - NLFO - NSEQ)->to; }
 void pers_pack(Patch *p)
 {
     if (p->arr == ARR_RANDOM) { p->arr = 2; p->s[3].sflags |= SX_ARR; } else p->s[3].sflags &= (uint8_t)~SX_ARR;
     if (p->cr == CR_RANDOM) { p->cr = 2; p->s[3].sflags |= SX_CR; } else p->s[3].sflags &= (uint8_t)~SX_CR;
     if (PERS_WEB(p)) { p->pers = p->pers == PERS_DIM ? PERS_BLOOM : PERS_FIZZ; p->ext[0] |= EXT_PERS; } else p->ext[0] &= (uint8_t)~EXT_PERS;
+    for (int i = 0; i < NCONN; i++) {
+        uint8_t *to = conn_to(p, i), *f = &p->s[KEY_BIT[i].s].sflags; const uint8_t b = (uint8_t)(1u << KEY_BIT[i].b);
+        if (*to >= DST_KEY && *to < NCDST) { *to = KEY_AS[*to - DST_KEY]; *f |= b; } else *f &= (uint8_t)~b;
+    }
 }
 void pers_unpack(Patch *p)
 {
@@ -1626,6 +1640,11 @@ void pers_unpack(Patch *p)
     p->s[3].sflags &= (uint8_t)~(SX_ARR | SX_CR);
     if ((p->ext[0] & EXT_PERS) && p->pers <= PERS_BLOOM) p->pers = p->pers == PERS_BLOOM ? PERS_DIM : PERS_ENTITY;
     p->ext[0] &= (uint8_t)~EXT_PERS;
+    for (int i = 0; i < NCONN; i++) {
+        uint8_t *to = conn_to(p, i), *f = &p->s[KEY_BIT[i].s].sflags; const uint8_t b = (uint8_t)(1u << KEY_BIT[i].b);
+        if (*f & b) for (int k = 0; k < NKEYD; k++) if (KEY_AS[k] == *to) { *to = (uint8_t)(DST_KEY + k); break; }
+        *f &= (uint8_t)~b;
+    }
 }
 
 static void web_osc(Patch *p, Rng *z, int s, const uint8_t *t, int n, int sl, int sh, int oct, int lv)
@@ -1743,7 +1762,8 @@ void patch_kick(Patch *p, int on)
 }
 
 static void roll_all(Patch *p, uint32_t seed, int all);
-void patch_roll(Patch *p, uint32_t seed, int all) { roll_all(p, seed, all); if (patch_4x4) patch_kick(p, 1); }
+static void keys_deal(Patch *p, uint32_t seed);
+void patch_roll(Patch *p, uint32_t seed, int all) { roll_all(p, seed, all); if (patch_keys) keys_deal(p, seed); if (patch_4x4) patch_kick(p, 1); }
 static void roll_all(Patch *p, uint32_t seed, int all)
 {
     if (PERS_WEB(p)) {                           /* (v2.9: DIMENSIONS, ENTITY: the web) */
@@ -1982,7 +2002,7 @@ static void roll_instrument(Patch *p, uint32_t seed)
     new_part(p, seed ^ 0x1257u, 1);
 }
 
-void patch_roll_cables(Patch *p, uint32_t seed)
+static void roll_cables(Patch *p, uint32_t seed)
 {
     if (PERS_WEB(p)) {                           /* (the oscillators kept: the cables, the LFOs, and how the web's plugged in) */
         Patch q = *p; web_deal(&q, seed ^ 0xCAB1Eu, 1); for (int i = 0; i < NCAB; i++) *pcab(p, i) = *pcab(&q, i);
@@ -2000,9 +2020,31 @@ void patch_roll_cables(Patch *p, uint32_t seed)
 
 /* the rolls of a part: new sequencers on 4X4, as a whole roll; the rest leave it as it is (a new instrument deals its flags anew) */
 void patch_roll_patterns(Patch *p, uint32_t seed) { p->s[1].sflags &= (uint8_t)~SX_ROLL; roll_patterns(p, seed); if (patch_4x4) patch_kick(p, 1); }
-void patch_roll_instrument(Patch *p, uint32_t seed) { const uint8_t k = p->s[1].sflags & (SX_KICK | SX_ROLL); roll_instrument(p, seed); p->s[1].sflags = (uint8_t)((p->s[1].sflags & ~(SX_KICK | SX_ROLL)) | k); }
+void patch_roll_instrument(Patch *p, uint32_t seed) { const uint8_t k = p->s[1].sflags & (SX_KICK | SX_ROLL); roll_instrument(p, seed); if (patch_keys) keys_deal(p, seed); p->s[1].sflags = (uint8_t)((p->s[1].sflags & ~(SX_KICK | SX_ROLL)) | k); }
+void patch_roll_cables(Patch *p, uint32_t seed) { roll_cables(p, seed); if (patch_keys) keys_deal(p, seed); }
 void patch_roll_fx(Patch *p, uint32_t seed) { roll_fx(p, seed); if (p->s[1].sflags & SX_KICK) kick_echo(p); }
-void patch_roll_lfos(Patch *p, uint32_t seed) { roll_lfos(p, seed); if (p->s[1].sflags & SX_KICK) kick_echo(p); }
+void patch_roll_lfos(Patch *p, uint32_t seed) { roll_lfos(p, seed); if (patch_keys) keys_deal(p, seed); if (p->s[1].sflags & SX_KICK) kick_echo(p); }
+
+/* KEYS IN REC: what a roll patches to the black keys. One at a phrase's end (an LFO on RAMP over 2, 4 or 8 bars, down for its last beat, two or
+ * four), and more often than not one by chance (RANDOM, or how hard the notes are), each personality's own: the LFO that did least gives way */
+static int lfo_least(const Patch *p, int not_) { int b = -1; for (int i = NLFO - 1; i >= 1; i--) if (i != not_ && (b < 0 || p->l[i].depth < p->l[b].depth)) b = i; return b; }
+static void keys_deal(Patch *p, uint32_t seed)
+{
+    static const uint8_t END[NUM_PERS][6] = { { KD_STUT, KD_SCAT, KD_FRZ, KD_REV, KD_STUT, KD_HP }, { KD_HP, KD_FRZ, KD_REV, KD_STUT, KD_HP, KD_ECHO }, { KD_FRZ, KD_FRZ, KD_REV, KD_UP, KD_LP, KD_ECHO },
+        { KD_ECHO, KD_FRZ, KD_LP, KD_REV, KD_DN, KD_STUT }, { KD_FRZ, KD_STUT, KD_SCAT, KD_REV, KD_LFO, KD_UP }, { KD_SCAT, KD_FRZ, KD_STUT, KD_CAB, KD_LFO, KD_DN } };
+    static const uint8_t NOW[NUM_PERS][4] = { { KD_ECHO, KD_STUT, KD_REV, KD_LFO }, { KD_ECHO, KD_REV, KD_ECHO, KD_LFO }, { KD_ECHO, KD_UP, KD_REV, KD_REV }, { KD_ECHO, KD_REV, KD_ECHO, KD_LP },
+        { KD_REV, KD_STUT, KD_UP, KD_LFO }, { KD_STUT, KD_CAB, KD_REV, KD_SCAT } };
+    static const uint8_t LEN[5][2] = { { 1, 25 }, { 0, 25 }, { 20, 25 }, { 1, 50 }, { 0, 50 } };   /* (its rate and HOW OFTEN: a beat of 2 bars, two of 4, a bar of 8; two of 2, a bar of 4) */
+    Rng z; rng_seed(&z, seed ^ 0x4B3Du); rng_u32(&z); const int pe = p->pers % NUM_PERS, k = END[pe][rng_int(&z, 6)], long_ = k == KD_FRZ || k == KD_HP || k == KD_LP || pe == PERS_TEMPLE;
+    const int n = long_ ? 1 + rng_int(&z, 2) + 2 * (rng_int(&z, 4) == 0) : rng_int(&z, 5), a = lfo_least(p, -1), l = n > 4 ? 4 : n;
+    lfo(p, a, LS_RAMP, LEN[l][0], DST_KEY + k, LEN[l][1]); p->ltrig[a] = 0;
+    if (!rng_chance(&z, 0.65f)) return;
+    int m = NOW[pe][rng_int(&z, 4)]; if (m == k) m = k == KD_ECHO ? KD_REV : KD_ECHO;
+    if (!PERS_WEB(p) && (m == KD_ECHO || m == KD_REV) && rng_chance(&z, 0.5f)) for (int i = NCAB - 1; i >= 0; i--) if (!pcab(p, i)->on) {   /* (the hard notes splash) */
+        cab(p, i, SRC_VEL1 + rng_int(&z, 2), DST_KEY + m, rr(&z, 35, 60)); return;
+    }
+    const int b = lfo_least(p, a); lfo(p, b, LS_RANDOM, rng_chance(&z, 0.6f) ? 4 : 3, DST_KEY + m, rr(&z, 35, 60)); p->ltrig[b] = 0;
+}
 
 void patch_type_changed(Patch *p, int src) { p->s[src].var = (uint8_t)((p->seed >> (src * 3)) & 7u); }
 

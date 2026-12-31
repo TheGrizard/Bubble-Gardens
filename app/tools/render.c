@@ -10,7 +10,7 @@
  * hit log, "tick part" a line: its kicks and snares heard, as over MIDI), CLEAN=1.
  * SET="field=value,..." any of the patch's own settings by name (vca attack decay squelch lp reso hp fattack fdecay keytrk
  * drive lofi comp width drvtype lofitype cmptype panning lowcut), LFO0..LFO5="shape,rate,to,depth", STOP=SECONDS (PLAY
- * stopped then), SWEEP="field,from,to" (turned steadily across the render). */
+ * stopped then), KEYLOG=1 (the black keys the MATRIX presses, 79.. as an LFO's to), SWEEP="field,from,to" (turned steadily across the render). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -155,6 +155,10 @@ static void run(Wav *w, double seconds)
         {   static int last = -1;                /* (CLIPS: each one's start told) */
             if (eng.clip != last) { last = eng.clip; fprintf(stderr, "  %5.1f s: clip %d %s\n", t, eng.clip + 1, CLIP_NAME[eng.clip & 15]); }
         }
+        if (getenv("KEYLOG")) {                  /* (KEYLOG=1: the black keys the MATRIX presses, and when: bar.beat.sixteenth) */
+            static unsigned was = 0; const unsigned m = eng.mx_now; char d[24];
+            if (m != was) { const unsigned u = (unsigned)eng.tick; fprintf(stderr, "K %u %u.%u.%u", u, u / 384u + 1u, u / 96u % 4u + 1u, u / 24u % 4u + 1u); for (int k = 0; k < NKEYD; k++) if (m >> k & 1u) { dst_text(DST_KEY + k, d); fprintf(stderr, "  %s", d); } fputc(10, stderr); was = m; }
+        }
         if (getenv("STOP") && eng.playing && t >= atof(getenv("STOP"))) { eng.playing = 0; engine_all_off(&eng); }
         if (getenv("LFOOFF") && t >= atof(getenv("LFOOFF"))) for (int i = 0; i < NLFO; i++) pt.l[i].depth = 0;   /* (the LFOs off from then: to see what they leave behind) */
         if (getenv("PART")) {                    /* (PART=env|lfo|edit|fx: that part re-dealt every 12 s, as its button + REC) */
@@ -284,6 +288,7 @@ int main(int argc, char **argv)
     if (strcmp(argv[1], "default")) {
         uint32_t seed = (uint32_t)strtoul(argv[1], 0, 0);
         pt.pers = (uint8_t)(env_i("PERS", 0) % NUM_PERS); patch_web_force = env_i("WEB", -1);   /* (WEB=0..9: DIMENSIONS' or ENTITY's kind) */
+        if (getenv("KEYREC")) patch_keys = atoi(getenv("KEYREC"));   /* (KEYREC=1: KEYS IN REC on) */
         patch_roll(&pt, seed, 1);
         pt.tempo = (uint8_t)(PERS_TEMPO[pt.pers] - 40);
         if (getenv("STYLE")) patch_style(&pt, seed, atoi(getenv("STYLE")));   /* (STYLE=0..5: the v1.5 trial recipes) */

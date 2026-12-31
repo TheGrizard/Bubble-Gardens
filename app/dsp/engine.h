@@ -237,6 +237,11 @@ struct Engine {
     float l_lp, l_hp, l_reso, rnd_lp, l_dec, l_fdec, l_att, l_fatt, l_sq, l_width, l_tangle, l_gate[NSEQ], l_act[NSEQ];
     float fxa[10]; volatile float fx_add[9], l_shift;   /* (fx_add: CHORUS, LO-FI, COMP, SHIFT MIX, LO-FI TYPE) */
     float l_swing, l_rate[NSEQ], l_acc[NSEQ], l_vx, l_vy; uint32_t tk_now; uint8_t cur_q; float aix_s[NSRC], cfol[NCAB], arr_f, arr_b;   /* (the LFOs' on SWING, the RATEs, the ACCENTS) */
+    /* (v3.4) the black keys pressed from the MATRIX (keys_mod), a bit each: worked out a sixteenth at a time (mx_t: which) as its notes are
+     * dealt (mx_dl, and what the notes make of it: pu_deal), heard from the sixteenth itself (mx_now, in pu_eff); mx_fix those known ahead
+     * (an LFO's in time, a lane's), mx_live those that follow what's sounding, looked at again just after its notes have started */
+    uint32_t mx_t; volatile uint16_t mx_now; uint16_t mx_dl, mx_fix, mx_live; uint8_t mx_st; int pu_deal; float mx_lo[NLFO + NSEQ + NCAB], mx_hi[NLFO + NSEQ + NCAB], mx_v[NLFO + NSEQ + NCAB]; uint8_t mx_n[NLFO + NSEQ + NCAB];   /* (how far each
+                                                  * of those has been going lately, so its top is its own; its last value, how long it's stayed there) */
     int pu_auto, pu_eff, brk_beat; float brk_left;   /* BREAKS: an effect thrown in by itself; pu_eff the one in play */
       /* (the LFOs' on the CHORUS's and LO-FI's amounts and the SHIFT's Hz;
                                                   * gathered in fxa, handed to the FX core once whole) */
@@ -269,7 +274,7 @@ struct Engine {
     float trl[2], trl_h[2]; uint8_t trl_on[2];
     /* HELD (v3.0): the leveller and the balance as they were when a black key went down, put back when it comes up: they'd have
      * followed what the key did, and left everything up to 7 dB down (or up) for seconds after it */
-    struct { float ss, pk, g, db, elo, ehi, back; uint32_t seed; uint8_t on; } lh;
+    struct { float ss, pk, g, db, elo, ehi, back, got, mx; uint32_t seed, of; uint8_t on, hand; } lh;
     volatile uint8_t rnd_bits[NSRC]; volatile float rnd_depth[NSRC];
     uint8_t mute[NSRC];
     /* CLIPS (v2.1, the owner's): sixteen parts of one track on the white keys, each the patterns anew (the same settings, a
