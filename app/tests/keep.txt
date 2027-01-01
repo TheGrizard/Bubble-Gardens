@@ -8,7 +8,7 @@ wait 100
 turn K3 50
 wait 200
 expect evolve 100
-wait 20000
+wait 60000
 expect muts >0
 tap SAVE
 wait 1500

@@ -107,11 +107,24 @@ static void settings_defaults(void)
 
 static int settings_ok(void)
 {
-    if (set.magic != SET_MAGIC || set.ver < 1 || set.ver > SET_VER || set.nsaved > NSAVED || (set.slot != 255 && set.slot >= set.nsaved)) return 0;
-    if (set.sync >= NSYNC || set.midi_on > 1 || set.listen > 1 || set.cc_in > 1 || set.listen_ch > 15 || set.out_ch > 13) return 0;
-    if (set.palette >= NPAL || set.style > 1 || set.usb_full > 3 || set.usb_lvl > 100 || set.bright > 100 || set.speed > 100) return 0;
-    if (!patch_ok(&set.cur)) return 0;
-    for (int i = 0; i < set.nsaved; i++) if (!patch_ok(&set.saved[i])) return 0;
+    if (set.magic != SET_MAGIC || set.ver < 1 || set.ver > SET_VER || set.nsaved > NSAVED) return 0;
+    /* (v3.4: anything in them not right put right by itself: one number out of place, a patch a later version wrote, threw every saved patch away) */
+    if (set.slot != 255 && set.slot >= set.nsaved) set.slot = 255;
+    if (set.sync >= NSYNC) set.sync = SYNC_INT;
+    if (set.midi_on > 1) set.midi_on = 1;
+    if (set.listen > 1) set.listen = 1;
+    if (set.cc_in > 1) set.cc_in = 1;
+    if (set.listen_ch > 15) set.listen_ch = 9;
+    if (set.out_ch > 13) set.out_ch = 0;
+    if (set.palette >= NPAL) set.palette = 9;
+    if (set.style > 1) set.style = 0;
+    if (set.usb_full > 3) set.usb_full = 0;
+    if (set.usb_lvl > 100) set.usb_lvl = 80;
+    if (set.bright > 100) set.bright = 80;
+    if (set.speed > 100) set.speed = 50;
+    if (!patch_ok(&set.cur)) patch_default(&set.cur);
+    for (int i = 0; i < set.nsaved; i++) if (!patch_ok(&set.saved[i])) { static Patch d; const uint32_t sd = set.saved[i].seed; patch_default(&d); d.seed = sd; set.saved[i] = d; }   /* (that one alone: a first
+                                                  * patch under its name) */
     /* (v0.1-0.3's fifth personality, FERAL, gone from v0.4: a patch of it read as FIZZ; as kept, 4 is only ever that) */
     if (set.cur.pers >= PERS_DIM) set.cur.pers = PERS_FIZZ;
     for (int i = 0; i < NSAVED; i++) if (set.saved[i].pers >= PERS_DIM) set.saved[i].pers = PERS_FIZZ;
@@ -1245,7 +1258,10 @@ static void slot_turn(int kind, int d)
         }
         else c->amt = (uint8_t)clamp(c->amt + 2 * d, 0, 100);
     }
-    if (PENDING) *pcab(&eng.pend, ui.slot % NCAB) = *pcab(&CUR, ui.slot % NCAB), eng.pend.l[(ui.slot - NCAB + NLFO) % NLFO] = CUR.l[(ui.slot - NCAB + NLFO) % NLFO];
+    if (PENDING) {                               /* (a roll waiting for its bar: this slot into it as well; v3.4: and only this one, a cable's took one of the
+                                                  * roll's other cables or LFOs with it) */
+        if (slot_is_lfo()) eng.pend.l[ui.slot - NCAB] = *slot_lfo(); else *pcab(&eng.pend, ui.slot % NCAB) = *slot_cab();
+    }
 }
 
 static void knob_turn(int k, int d)
@@ -1384,7 +1400,7 @@ static void knob_turn(int k, int d)
     if (kn->kind == K_PERS && v != was && !set.playing && !CLK_IN) CUR.tempo = (uint8_t)(PERS_TEMPO[v % NUM_PERS] - 40);
     if (PENDING && kn->where != 2) {         /* (a patch waiting for its bar: the knob turned in it too) */
         uint8_t *q = (uint8_t *)&eng.pend + ((uint8_t *)p - (uint8_t *)&CUR);
-        if ((uint8_t *)p >= (uint8_t *)&CUR && (uint8_t *)p < (uint8_t *)(&CUR + 1)) { *q = *p; if (kn->kind == K_OSCS) q[1] = p[1]; }
+        if ((uint8_t *)p >= (uint8_t *)&CUR && (uint8_t *)p < (uint8_t *)(&CUR + 1)) { *q = *p; if (kn->kind == K_OSCS) q[1] = p[1]; if (kn->kind == K_TYPE) patch_type_changed(&eng.pend, ui.sel); }
     }
     if (kn->where == 2) { autosave_at = plat_ms() + AUTOSAVE_MS; settings_apply(); }
     else changed();
@@ -2021,7 +2037,7 @@ static void cable(int a, int b, int sag, uint16_t c, int two)
 }
 static void node_label(int n, const char *t, uint16_t c, int box)   /* (its name, on black, so the cables end at it) */
 {
-    const int w = text_w(&FONT_T, t), x = nd_x[n] - w / 2, y = nd_y[n] - 6;
+    const int w = text_w(&FONT_T, t), y = nd_y[n] - 6; int x = nd_x[n] - w / 2; if (x + w + 3 > 239) x = 236 - w;   /* (GATE's box whole) */
     if (y + 14 + cv_oy < cv_y0 || y - 2 + cv_oy >= cv_y1) return;
     cv_rect(x - 3, y - 1, w + 6, 14, C_BLACK);
     if (box) { cv_rect(x - 3, y - 1, w + 6, 1, c); cv_rect(x - 3, y + 12, w + 6, 1, c); cv_rect(x - 3, y - 1, 1, 14, c); cv_rect(x + w + 2, y - 1, 1, 14, c); }
@@ -2034,7 +2050,10 @@ static void draw_patch(int bx, int by, int bw, int bh)
     static const uint8_t PX[ND_LFO] = { 29, 71, 29, 71, 50, 50, 50, 5, 95 }, PY[ND_LFO] = { 33, 33, 66, 66, 50, 29, 72, 50, 50 };   /* (per cent) */
     for (int i = 0; i < ND_LFO; i++) { nd_x[i] = bx + PX[i] * bw / 100; nd_y[i] = by + PY[i] * bh / 100; }
     for (int i = 0; i < NLFO; i++) { nd_x[ND_LFO + i] = bx + (2 * i + 1) * bw / (2 * NLFO); nd_y[ND_LFO + i] = by + 7; }
-    for (int i = ND_FX; i < ND_KEYS; i++) { nd_x[i] = bx + (2 * (i - ND_FX) + 1) * bw / (2 * (ND_KEYS - ND_FX)); nd_y[i] = by + bh - 8; }
+    {   int tw = 0, at = bx;                     /* (the effects along the bottom, the gaps between their boxes even: v3.4, they ran into each other) */
+        for (int i = ND_FX; i < ND_KEYS; i++) tw += text_w(&FONT_T, FXN[i - ND_FX]) + 6;
+        for (int i = ND_FX; i < ND_KEYS; i++) { const int w = text_w(&FONT_T, FXN[i - ND_FX]) + 6; nd_x[i] = at + w / 2; nd_y[i] = by + bh - 8; at += w; if (i < ND_KEYS - 1) { const int g = (bw - tw) / (ND_KEYS - ND_FX - 1); at += g > 0 ? g : 0; } }
+    }
     nd_x[ND_KEYS] = bx + 93 * bw / 100; nd_y[ND_KEYS] = by + 74 * bh / 100;   /* (v3.4: the black keys, where anything's patched to one) */
     uint32_t used = 0;                           /* (the nodes something's patched to or from) */
     /* the sends, faint, brighter as their oscillator sounds */
@@ -2073,11 +2092,14 @@ static void draw_patch(int bx, int by, int bw, int bh)
     for (int i = 0; i <= ND_F; i++) {            /* the oscillators, each ringed by its wave, and the filter */
         const int x = nd_x[i], y = nd_y[i];
         uint16_t col = i < NSRC ? dim(OSC_C[i], br * (p->s[i].level ? 1.0f : 0.45f)) : dim(C_TXT, br);
+        if (r <= 14) { node_label(i, i < NSRC ? SRC_NAME[i] : "F", i < NSRC ? dim(col, 0.6f + 0.4f * clamp01(eng.meter[i] * 2.0f)) : col, 1); continue; }   /* (v3.4: on the MATRIX page too small to
+                                                  * ring: its letter in a box as the others, not under its own wave and its cables) */
         float rr = (float)r * (i < NSRC ? 1.0f + 0.4f * eng.meter[i] : 0.7f + 0.4f * eng.env_s[0]);
         if (i < NSRC) shape_w(x, y, rr, 0.0f, 0.0f, col, eng.wave[i], 0.3f, 1);
         else shape(x, y, rr, 1.0f, 0.5f, col);
         const char *t = i < NSRC ? SRC_NAME[i] : "F";
-        if (y - 6 + cv_oy >= cv_y0 - 12 && y - 6 + cv_oy < cv_y1) cv_text(x - text_w(&FONT_B, t) / 2, y - 7, &FONT_B, t, col);
+        const int tw = text_w(&FONT_B, t); cv_rect(x - tw / 2 - 2, y - 7, tw + 3, 15, C_BLACK);
+        if (y - 6 + cv_oy >= cv_y0 - 12 && y - 6 + cv_oy < cv_y1) cv_text(x - tw / 2, y - 7, &FONT_B, t, col);
         if (i < NSRC && r > 14) { const char *tn = TYPE_SHORT[p->s[i].type % NUM_TYPES]; cv_text(x - text_w(&FONT_XS, tn) / 2, y + (int)rr + 2, &FONT_XS, tn, dim(col, 0.8f)); }
     }
     if (used >> ND_ENV & 1u) node_label(ND_ENV, "ENV", dim(C_TXT, br * 0.8f), 1);
@@ -2366,7 +2388,7 @@ static void draw_popup(void)
     int wt = text_w(ft, ui.pop_t), ws = text_w(fs, ui.pop_s), w3 = ui.pop_3[0] ? text_w(f3, ui.pop_3) : 0;
     int w = wt > ws ? wt : ws; if (w3 > w) w = w3;
     w = clamp(w + 28, 120, 236);
-    int h = ui.pop_3[0] ? 78 : 58, y0 = ((panel_on_() ? PANEL_TOP : VIEW_H) - h) / 2 + 4;
+    int h = ui.pop_3[0] ? 78 : ui.pop_s[0] ? 58 : 31, y0 = ((panel_on_() ? PANEL_TOP : VIEW_H) - h) / 2 + 4;
     frame_box(120 - w / 2, y0, w, h, ui.pop_c);
     cv_text(120 - wt / 2, y0 + 7, ft, ui.pop_t, ui.pop_c);
     cv_text(120 - ws / 2, y0 + (fs == &FONT_M ? 25 : 29), fs, ui.pop_s, C_TXT);
@@ -2408,9 +2430,11 @@ static void draw_view(void)
             else if (VIS == 2) draw_sierp(0, 0, 240, vh);
             else draw_matrix(0, 0, 240, vh);
         }
-        if (!set.playing) { int w = text_w(&FONT_M, "STOPPED"); int yy = vh / 2 - 12; cv_rect(120 - w / 2 - 6, yy - 3, w + 12, 28, C_BLACK); cv_text(120 - w / 2, yy, &FONT_M, "STOPPED", C_SUB); }
+        if (!set.playing && (ui.page == PG_MATRIX || set.style)) { const int w = text_w(&FONT_B, "STOPPED"); cv_rect(120 - w / 2 - 3, vh / 2 - 7, w + 6, 15, C_BLACK); cv_text(120 - w / 2, vh / 2 - 7, &FONT_B, "STOPPED", C_SUB); }   /* (v3.4:
+                                                  * between the patch's oscillators, not over them) */
+        else if (!set.playing) { int w = text_w(&FONT_M, "STOPPED"); int yy = vh / 2 - 12; cv_rect(120 - w / 2 - 6, yy - 3, w + 12, 28, C_BLACK); cv_text(120 - w / 2, yy, &FONT_M, "STOPPED", C_SUB); }
         if (panel && top + h > PANEL_TOP) { cv_rect(0, PANEL_TOP, 240, PANEL_H, C_BLACK); draw_panel_rows(PANEL_TOP); }
-        if (now < ui.zoom_until && full_now()) { char t[12]; t[0] = 0; zoom_text(t); int w = text_w(&FONT_M, t); cv_rect(4, VIEW_H - 32, w + 12, 28, C_BLACK); cv_text(10, VIEW_H - 30, &FONT_M, t, C_TXT); }
+        if (now < ui.zoom_until && full_now() && !panel) {   /* (v3.4: not over the levels) */ char t[12]; t[0] = 0; zoom_text(t); int w = text_w(&FONT_M, t); cv_rect(4, VIEW_H - 32, w + 12, 28, C_BLACK); cv_text(10, VIEW_H - 30, &FONT_M, t, C_TXT); }
         if (now < ui.list_until) draw_list();
         else if (now < ui.pop_until) draw_popup();
         lcd_blit(0, (uint32_t)(VIEW_Y + top), 240, (uint32_t)h, &cv_px[half * 240]);
@@ -2482,7 +2506,7 @@ static void draw_levels(int y0, int octaves)       /* HOME: the four levels (HOM
             if (eng.mute[s]) { v[0] = 0; text_cat(v, "MUTE"); }
         }
         cv_text(cx - text_w(&FONT_B, v) / 2, top + h + 5, &FONT_B, v, eng.mute[s] ? OSC_C[s] : hot ? C_WHITE : C_TXT);
-        if (lock_find(&lk, ed_clip(), (int)((octaves ? (const uint8_t *)&CUR.s[s].octave : &CUR.s[s].level) - (const uint8_t *)&CUR), 0) >= 0) lock_mark(cx + 17, top + h + 9, C_LOCK);
+        if (lock_find(&lk, ed_clip(), (int)((octaves ? (const uint8_t *)&CUR.s[s].octave : &CUR.s[s].level) - (const uint8_t *)&CUR), 0) >= 0) lock_mark(cx + 23, top + h + 9, C_LOCK);   /* (clear of MUTE) */
     }
     if (octaves) cv_text(6, y0 + PANEL_H - 12, &FONT_T, "OCTAVES", C_SUB);
 }
@@ -2491,18 +2515,19 @@ static void draw_levels(int y0, int octaves)       /* HOME: the four levels (HOM
  * an empty one: 114), the first knob's from the screen's edge; the biggest font it fits, then the bold, then the small;
  * still too wide (a WAVETABLE, a RESONANCE), its short name, then letters dropped. draw_panel_rows and the tests'
  * text_check use it, so what is checked is what is drawn */
+static int val_cut;                      /* (a name had letters dropped: the tests look) */
 static const felucca_font_t *val_fit(int pg, int k, char *v, int *x)
 {
     int lim = k < 3 && knob_of(pg, k + 1)->kind == K_NONE ? 112 : 56, cx = 60 * k + 30;   /* (2 px clear of each edge: never touching
                                                   * the next knob's value) */
     const felucca_font_t *f = text_w(&FONT_M, v) <= lim - 2 ? &FONT_M : text_w(&FONT_B, v) <= lim ? &FONT_B : &FONT_XS;
-    if (text_w(f, v) > lim) {
+    if (text_w(f, v) > lim + (f == &FONT_XS)) {   /* (the small one's last column is the gap after its last letter: REV DECAY is 57 with it, v3.4) */
         const Knob *kn = knob_of(pg, k);
         if (kn->kind == K_TYPE) { uint8_t *p = knob_ptr(pg, k); if (p) { v[0] = 0; text_cat(v, TYPE_SHORT[*p % NUM_TYPES]); } }
         if (kn->kind == K_ALGO) for (int i = 0; v[i]; i++) if (v[i] == ' ') { v[i] = 0; break; }   /* (its number: the line above names it
                                                   * in full) */
         static const char *const SHORT[][2] = { { "RESONANCE", "RESO" }, { "WAVETABLE", "WAVETBL" }, { "LOW-PASS", "LP" },
-                                                 { "DIMENSIONS", "DIMENSN" }, { "SHORT CIRCUIT", "SHORT C." }, { "RIPPED CABLES", "RIPPED" }, { "CROSSTALK", "CROSSTLK" } };
+                                                 { "DIMENSIONS", "DIMENSN" }, { "CROSSTALK", "CROSSTLK" }, { "MELTDOWN", "MELTDWN" }, { "SUSPENDED", "SUSPEND" }, { "HEXATONIC", "HEXATON" } };
         for (unsigned i = 0; i < sizeof SHORT / sizeof SHORT[0]; i++) {   /* (a long word in it shortened, the rest kept) */
             const char *w0 = SHORT[i][0];
             for (int a = 0; v[a]; a++) {
@@ -2519,13 +2544,26 @@ static const felucca_font_t *val_fit(int pg, int k, char *v, int *x)
         }
         f = text_w(&FONT_B, v) <= lim ? &FONT_B : &FONT_XS;
         int n = 0; while (v[n]) n++;
-        while (n > 1 && text_w(f, v) > lim) v[--n] = 0;
+        while (n > 1 && text_w(f, v) > lim + (f == &FONT_XS)) { v[--n] = 0; val_cut = 1; }
     }
     int w = text_w(f, v), vx = cx - w / 2;
     if (vx < 60 * k + 2) vx = 60 * k + 2;        /* (never into the knob on the left: a wide room runs right) */
     if (vx + w > 238) vx = 238 - w;
     *x = vx;
     return f;
+}
+
+/* (v3.4) a value of two words too wide for its room even in the small font, or a black key's: on two lines (WHOLE TONE, HARM MINOR, KEY FREEZE);
+ * where it's split, or 0 */
+static int val_two(int pg, int k, const char *v)
+{
+    if (k < 3 && knob_of(pg, k + 1)->kind == K_NONE) return 0;
+    if (knob_of(pg, k)->kind == K_ALGO || knob_of(pg, k)->kind == K_TYPE) return 0;
+    int sp = 0; for (int i = 1; v[i]; i++) if (v[i] == ' ') { sp = i; break; }
+    if (!sp || (text_w(&FONT_XS, v) <= 57 && !(v[0] == 'K' && v[1] == 'E' && v[2] == 'Y' && sp == 3))) return 0;
+    char a[24]; for (int i = 0; i < sp; i++) a[i] = v[i];
+    a[sp] = 0;
+    return text_w(&FONT_XS, a) <= 57 && text_w(&FONT_XS, v + sp + 1) <= 57 ? sp : 0;
 }
 
 static void draw_panel_rows(int y0)
@@ -2536,11 +2574,11 @@ static void draw_panel_rows(int y0)
     cv_rect(0, y0, 240, lay ? 2 : 1, lay ? pc : C_RULE);
     int tx = cv_text(6, y0 + 4, &FONT_B, PAGE_NAME[pg], lay ? pc : C_TXT);
     {
-        int at, n = page_dots(pg, &at);
+        int at, n = wk_clip >= 0 ? 0 : page_dots(pg, &at);   /* (v3.4: not behind the name of a clip being locked) */
         for (int d = 0; n > 1 && d < n; d++) cv_rect(tx + 8 + d * 8, y0 + 10, 5, 5, d == at ? (lay ? pc : C_TXT) : C_RULE);
     }
     const int wk = wk_clip;
-    if (wk >= 0) { char t[20]; clip_label(t, wk); int w = text_w(&FONT_B, t), x = (lay ? 218 : 234) - w; cv_rect(x - 5, y0 + 4, w + 10, 16, C_LOCK); cv_text(x, y0 + 4, &FONT_B, t, C_BLACK); }   /* (the clip being locked) */
+    if (wk >= 0) { char t[20]; clip_label(t, wk); int w = text_w(&FONT_B, t), x = (lay ? 212 : 234) - w; cv_rect(x - 5, y0 + 4, w + 10, 16, C_LOCK); cv_text(x, y0 + 4, &FONT_B, t, C_BLACK); }   /* (the clip being locked) */
     if (lay) { const char *n = SRC_NAME[ui.sel]; cv_text(234 - text_w(&FONT_B, n), y0 + 4, &FONT_B, n, pc); }
     int focus = ui.knob_at && plat_ms() - ui.knob_at < 2500u;
     if (focus) {
@@ -2584,8 +2622,9 @@ static void draw_panel_rows(int y0)
         }
         char v[24]; knob_text(pg, k, v);
         const uint16_t vc = hot ? C_WHITE : C_TXT;
-        if (v[0] == 'K' && v[1] == 'E' && v[2] == 'Y' && v[3] == ' ') {   /* (a black key's name, too long for its column: on two lines) */
-            cv_text(cx - text_w(&FONT_XS, "KEY") / 2, y + 13, &FONT_XS, "KEY", C_SUB); cv_text(cx - text_w(&FONT_XS, v + 4) / 2, y + 26, &FONT_XS, v + 4, vc);
+        const int sp = val_two(pg, k, v);
+        if (sp) {
+            v[sp] = 0; cv_text(cx - text_w(&FONT_XS, v) / 2, y + 13, &FONT_XS, v, v[0] == 'K' && sp == 3 ? C_SUB : vc); cv_text(cx - text_w(&FONT_XS, v + sp + 1) / 2, y + 26, &FONT_XS, v + sp + 1, vc);
         } else {
             int vx; const felucca_font_t *f = val_fit(pg, k, v, &vx);
             if (knob_of(pg, k)->kind == K_BTDEV) vx = cx - 26;
@@ -2700,8 +2739,10 @@ void app_frame(void)
      * MIDI notes to have been still 8 s (a note during its fade calls it off, as After Images'). A DRONE sounds on while
      * stopped: then it waits 20 s of nothing touched and dips slowly (~1 s down, ~1 s back): a breath, never a cut */
     static int auto_fading; static uint32_t key_seen, key_at, slow_until;
-    if (key_events != key_seen) { key_seen = key_events; key_at = now; if (auto_fading) { auto_fading = 0; save_hold = 0; } }
-    if (auto_fading && set.playing) { auto_fading = 0; save_hold = 0; }
+    if (key_events != key_seen) { key_seen = key_events; key_at = now; if (auto_fading) { auto_fading = 0; save_hold = save_pending != 0; } }
+    /* (v3.4: and a knob turned or SAVE pressed just as it fades calls it off too: it stayed faded, a drone gone for eight seconds or till the
+     * next key) */
+    if (auto_fading && (set.playing || !autosave_at || (int32_t)(now - autosave_at) < 0)) { auto_fading = 0; save_hold = save_pending != 0; }
     if (save_slow && !auto_fading && (int32_t)(now - slow_until) >= 0) save_slow = 0;
     int droning = set.cur.vca == V_DRONE && out_lvl >= 0.002f;
     if (autosave_at && (int32_t)(now - autosave_at) >= 0 && !set.playing && now - stopped_at >= 2500u && !save_pending
@@ -2716,9 +2757,8 @@ void app_frame(void)
     if (now - ui.last_head >= 100u && !full_now()) { ui.last_head = now; draw_header(); }
     else beat_box();
 }
-static uint32_t mark_seed_v; static Patch mark_p;   /* (the tests': a seed noted, to see that it stays) */
-
 #ifdef PLAT_HOST
+static uint32_t mark_seed_v; static Patch mark_p, mark_s[2];   /* (the tests': a seed noted, to see that it stays) */
 /* (the host's only: __builtin_printf, the device never builds this) (the tests': every page's text measured as draw_panel lays it out, every knob turned through its values (on a copy of
  * the settings, put back), each name and value against its own room, the header, the hints and the focus line against
  * the screen's edge; each overlap printed, their count returned) */
@@ -2734,7 +2774,7 @@ static int text_check(void)
         else if (hw > 238) { __builtin_printf("OVERLAP %s: the page name past the edge\n", PAGE_NAME[pg]); n++; }
         for (int c = 0; c < NCLIP; c++) {        /* (v2.8: a clip's key held, its name at the right: clear of the page's) */
             char t[20]; clip_label(t, c);
-            if (6 + text_w(&FONT_B, PAGE_NAME[pg]) + 4 > (page_has_osc(pg) ? 218 : 234) - text_w(&FONT_B, t) - 5) { __builtin_printf("OVERLAP %s: clip %s over the page's name\n", PAGE_NAME[pg], t); n++; }
+            if (6 + text_w(&FONT_B, PAGE_NAME[pg]) + 4 > (page_has_osc(pg) ? 212 : 234) - text_w(&FONT_B, t) - 5) { __builtin_printf("OVERLAP %s: clip %s over the page's name\n", PAGE_NAME[pg], t); n++; }
         }
         for (int k = 0; k < 4; k++) {
             const Knob *kn = knob_of(pg, k);
@@ -2760,8 +2800,11 @@ static int text_check(void)
                 for (int g = 0; g < 400; g++) knob_turn(k, -1);
                 for (int g = 0; g < 400; g++) {
                     char v[24]; knob_text(pg, k, v);
+                    if (val_two(pg, k, v)) { knob_turn(k, 1); continue; }
+                    char full[24]; strcpy(full, v); val_cut = 0;
                     int x0; const felucca_font_t *ft = val_fit(pg, k, v, &x0);
-                    int w = text_w(ft, v), over = x0 + w - (60 * k + (room > 56 ? 118 : 58));
+                    if (val_cut) { __builtin_printf("CUT SHORT %s K%d: \"%s\" shown as \"%s\"\n", PAGE_NAME[pg], k + 1, full, v); n++; }   /* (v3.4: letters dropped count too) */
+                    int w = text_w(ft, v) - (ft == &FONT_XS), over = x0 + w - (60 * k + (room > 56 ? 118 : 58));
                     if (k > 0 && 60 * k + 2 - x0 > over) over = 60 * k + 2 - x0;
                     if (x0 + w > 238 && x0 + w - 238 > over) over = x0 + w - 238;
                     if (over > worst) { worst = over; { int j = 0; do wv[j] = v[j]; while (v[j++]); } }
@@ -2923,6 +2966,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "webraw")) *got = set.cur.q[0].gen >= WEB_SHORT;
     else if (!strcmp(what, "webchance")) *got = set.cur.q[0].density;
     else if (!strcmp(what, "webforget")) *got = set.cur.q[1].slide;
+    else if (!strcmp(what, "notes")) { static uint32_t was; *got = (int)(eng.ntrig - was); was = eng.ntrig; }   /* (since last asked) */
     else if (!strcmp(what, "played")) { static uint32_t was; *got = eng.ntrig - was > 3u; was = eng.ntrig; }   /* (more than three notes since last asked) */
     else if (!strcmp(what, "cab0amt")) *got = set.cur.c[0].amt;
     else if (!strcmp(what, "lfo0depth")) *got = set.cur.l[0].depth;
@@ -2935,6 +2979,25 @@ int app_expect(const char *what, int *got)
     else if (!strncmp(what, "mute", 4)) *got = eng.mute[atoi(what + 4) & 3];
     else if (!strncmp(what, "rnd", 3)) *got = eng.rnd_bits[atoi(what + 3) & 3];
     else if (!strcmp(what, "pu")) *got = eng.pu;
+    else if (!strcmp(what, "spoil")) { set.saved[1].s[0].type = 250; set.sync = 9; *got = 1; }   /* (the second saved patch and a setting made nonsense) */
+    else if (!strncmp(what, "sseed", 5)) *got = (int)(set.saved[atoi(what + 5) % NSAVED].seed & 0xFFFFFFu);
+    else if (!strcmp(what, "marksaved")) { mark_s[0] = set.saved[0]; mark_s[1] = set.saved[2]; *got = 0; }
+    else if (!strcmp(what, "samesaved")) *got = !memcmp(&mark_s[0], &set.saved[0], sizeof(Patch)) && !memcmp(&mark_s[1], &set.saved[2], sizeof(Patch));   /* (the first and the third) */
+    else if (!strcmp(what, "markpend")) { mark_s[0] = eng.pend; *got = eng.pend_on; }
+    else if (!strcmp(what, "pendslots")) {      /* (how many of the waiting roll's cables and LFOs have changed since) */
+        *got = 0; for (int i = 0; i < NCAB; i++) *got += memcmp(pcab(&eng.pend, i), pcab(&mark_s[0], i), sizeof(Cable)) != 0;
+        for (int i = 0; i < NLFO; i++) *got += memcmp(&eng.pend.l[i], &mark_s[0].l[i], sizeof eng.pend.l[i]) != 0; }
+    else if (!strcmp(what, "gain")) *got = (int)(gain_now * 1000.0f);   /* (what the output's turned by: 0 a save's fade, or the MASTER down) */
+    else if (!strcmp(what, "holds")) *got = (save_hold != 0) | (save_pending != 0) << 1 | (muted != 0) << 2;
+    else if (!strcmp(what, "bad")) {            /* (the sweep's: what must always hold: 1 the patch sound, 2 the saved ones, 4 a waiting one, 8 a black
+                                                  * key's effect only with a key down or latched, 16 the clip's locks sound, 32 one that loads as it's kept) */
+        int b = !patch_ok(&set.cur); for (int i = 0; i < set.nsaved; i++) if (!patch_ok(&set.saved[i])) b |= 2;
+        if (eng.pend_on && !patch_ok(&eng.pend)) b |= 4;
+        if (eng.pu && !ui.lat1) { static const uint8_t BKL[11] = PLAT_BLACK_KEYS; int any = 0; for (int k = 0; k < 11; k++) any |= ui.keys >> BKL[k] & 1u; if (!any) b |= 8; }
+        for (int i = 0; i < NLOCK; i++) if (lk.l[i].clip != 255 && (lk.l[i].clip & 15) >= NCLIP) b |= 16;
+        static Patch t; for (int i = -1; i < set.nsaved; i++) { const Patch *p = i < 0 ? &set.cur : &set.saved[i]; t = *p; pers_pack(&t); if (!patch_ok(&t)) b |= 32; pers_unpack(&t); if (memcmp(&t, p, sizeof t)) b |= 32; }
+        *got = b;
+    }
     else if (!strcmp(what, "keyrec")) *got = patch_keys;
     else if (!strcmp(what, "keypatched")) { *got = 0; for (int i = 0; i < NLFO; i++) *got += set.cur.l[i].to >= DST_KEY && set.cur.l[i].depth; for (int i = 0; i < NCAB; i++) *got += pcab(&set.cur, i)->on && pcab(&set.cur, i)->to >= DST_KEY; }
     else if (!strcmp(what, "mxseen")) { *got = (int)mx_seen; mx_seen = 0; }   /* (a bit a key, left to right) */

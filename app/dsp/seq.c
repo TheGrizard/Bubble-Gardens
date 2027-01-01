@@ -185,6 +185,7 @@ static void sys_step(Sys *s)              /* the step types: one call a sixteent
     }
 }
 
+static float whole(float v) { return v == v ? clampf(v, -1e6f, 1e6f) : 0.0f; }   /* (LORENZ's: below) */
 static void sys_run(Sys *s, float b)       /* `b` beats a call: the continuous systems run, the step ones step on 16ths */
 {
     Rng *r = &s->rng;
@@ -195,8 +196,10 @@ static void sys_run(Sys *s, float b)       /* `b` beats a call: the continuous s
         for (int k = 0; k < 2; k++) {
             float h = dt * 0.5f, dx = 10.0f * (s->y - s->x), dy = s->x * (s->rho - s->z) - s->y, dz = s->x * s->y - 2.6667f * s->z, px = s->x;
             s->x += dx * h; s->y += dy * h; s->z += dz * h;
-            s->mod = clamp01((s->y + 25.0f) / 50.0f);
-            if (s->dz > 0 && dz <= 0) emit(s, (int)((s->x + 20.0f) / 40.0f * (float)s->range), clamp01(s->z / 45.0f), 0.5f);
+            /* (v3.4: at a high DENSITY its steps are too long for it and it flies off, one or two notes at the edges of the range and then none: kept
+             * to what a whole number holds, so the browser and the FM-1 write the same) */
+            s->mod = clamp01((whole(s->y) + 25.0f) / 50.0f);
+            if (s->dz > 0 && dz <= 0) emit(s, (int)((whole(s->x) + 20.0f) / 40.0f * (float)s->range), clamp01(whole(s->z) / 45.0f), 0.5f);
             if ((px < 0) != (s->x < 0) && rng_chance(r, 0.5f)) emit(s, s->x < 0 ? 0 : s->range / 2, 0.9f, 0.75f);
             s->dz = dz;
         }

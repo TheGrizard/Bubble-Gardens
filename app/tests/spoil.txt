@@ -1,0 +1,25 @@
+# v3.4: one saved patch, or one setting, that isn't right never costs the others: it alone is put right (all of them were thrown away before)
+wait 2500
+tap SAVE
+wait 1500
+tap REC
+wait 6000
+tap SAVE
+wait 1500
+tap REC
+wait 6000
+tap SAVE
+wait 1500
+expect nsaved 3
+expect marksaved 0
+tap PLAY
+wait 9000
+expect spoil 1
+tap REC
+wait 20000
+reboot
+wait 3000
+expect nsaved 3
+expect bad 0
+expect sync 0
+expect samesaved 1

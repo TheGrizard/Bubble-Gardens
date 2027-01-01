@@ -38,9 +38,9 @@ expect page 7
 tap SEQ
 wait 100
 expect page 31
-expect played 1
-wait 6000
-expect played 1
+expect notes >0
+wait 12000
+expect notes >0
 # a clip picked, another patching of it; its own FORGET
 key w3 down 100
 tap SEQ
@@ -56,9 +56,9 @@ wait 9000
 expect clip 4
 expect live.webforget 70
 expect webforget 30
-expect played 1
-wait 4000
-expect played 1
+expect notes >0
+wait 12000
+expect notes >0
 # ENTITY: no scale
 tap GLO
 tap GLO

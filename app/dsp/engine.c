@@ -155,7 +155,7 @@ void engine_init(Engine *e, Patch *p)
         Src *S = &e->S[s];
         S->noise = 0x1234567u * (uint32_t)(s + 1) | 1u; S->ent_r = 0x9E3779B9u * (uint32_t)(s + 1); S->note = S->note_t = 60; S->glide_k = 1;
         S->kr[0] = 1.0f; S->kr[1] = 1.189f; S->kr[2] = 1.498f; S->kr[3] = 1.782f;
-        S->mute_g = 1; S->ty_g = 1; S->ks_len = 100; S->ks_gl = 1; S->l_lvl = 1;
+        S->ty_on = p->s[s].type; S->mute_g = 1; S->ty_g = 1; S->ks_len = 100; S->ks_gl = 1; S->l_lvl = 1;
         S->dp.len = 2.5f + 1.3f * (float)s; S->dt.len = 4.0f + 2.1f * (float)s;
         S->dl.len = 7.0f + 2.3f * (float)s; S->dn.len = 5.0f + 1.9f * (float)s;   /* (each its own pace: they never move together) */
         S->ev_g = S->ev_t = 1.0f; S->dcap = s ? 0.95f : 0.5f;
@@ -412,6 +412,17 @@ static const uint8_t CLIP_ORD[] = { 0, 1, 2, 4, 5, 8, 6, 7, 9, 5, 3, 12, 11, 10,
 /* (jump: a new patch's, all at once. Else what would click if it leapt, a clip's lock coming or going: some settings move as a
  * knob spun quickly does, a few at most a block (all the way in about 70 ms, COMP 200); an oscillator's TYPE, or the ALGO, waits
  * a block while what it changes is faded out, and then back in: a dip of ~10 ms) */
+/* (v3.4) an oscillator's new TYPE starts from rest: the types share these numbers, each its own use of them. Left from the one before, a FREEZE's
+ * place in its sound was a WIND's gust, some thousands of times too strong (five seconds of noise at the limiter), a WIND's wait for its next
+ * gust a GLASS's ticking (a faint drone at 459 Hz for a minute), a held sample a PING's first strike */
+static void type_fresh(Engine *e)
+{
+    for (int s = 0; s < NSRC; s++) {
+        Src *S = &e->S[s]; const uint8_t t = e->live.s[s].type; if (t == S->ty_on) continue;
+        S->ty_on = t; S->fb = S->sw = S->hold = S->hcnt = S->exc = 0.0f; S->r1lp = S->r1bp = S->r2lp = S->r2bp = 0.0f;
+        for (int k = 0; k < 4; k++) S->md_lp[k] = S->md_bp[k] = 0.0f;
+    }
+}
 static SMALL void live_make(Engine *e, int jump)
 {
 #define SL_(f, n) { (uint8_t)__builtin_offsetof(Patch, f), n }
@@ -422,7 +433,7 @@ static SMALL void live_make(Engine *e, int jump)
     for (int s = 0; s < NSRC; s++) ty[s] = e->live.s[s].type;
     e->live = *e->base; if (e->locks) locks_over(&e->live, e->locks, e->clip & 15);
     if (e->W.sig) for (int s = 0; s < NSRC; s++) if (e->W.ty[s]) e->live.s[s].type = (uint8_t)(e->W.ty[s] - 1);   /* (RIPPED's, swapped by itself) */
-    if (jump) { for (int s = 0; s < NSRC; s++) e->S[s].ty_w = 0; return; }
+    if (jump) { for (int s = 0; s < NSRC; s++) e->S[s].ty_w = 0; type_fresh(e); return; }
     if (e->live.vmode != vm0) { if (dr.dry > 0.0f) { dr.mute = 1; e->live.vmode = vm0; } else dr.mute = 0; }   /* (VOICES: the envelopes change hands, a click
                                                   * mid-note, v3.1: the voices out first, ~15 ms, and back in, the effects' tails ringing on) */
     else dr.mute = 0;
@@ -433,6 +444,7 @@ static SMALL void live_make(Engine *e, int jump)
         const int h = e->live.s[s].type != ty[s] && e->S[s].ty_g > 0.05f; if (h) e->live.s[s].type = ty[s];
         e->S[s].ty_w = (uint8_t)(h || hold);
     }
+    type_fresh(e);
 }
 static int clip_arr_on(const Engine *e) { const Patch *p = e->p; return (p->ext[0] & EXT_CLIPS) && ((p->arr && p->arr < NUM_ARR) || e->arr_latch); }
 static int clip_rnd(const Engine *e);

@@ -64,6 +64,7 @@ typedef struct {
     float rnd_shp, rnd_f; int rnd_deg;   /* the black keys': held till the next note */
     float vshp;                          /* DYNAMICS: its note's velocity in its SHAPE (harder: brighter, more complex) */
     float mute_g;                        /* muted: faded */
+    uint8_t ty_on;                       /* (v3.4: the TYPE its numbers belong to: type_fresh) */
     float ty_g; uint8_t ty_w;            /* (v2.8: faded out while its TYPE, or the ALGO, waits to change: live_make) */
     float vn, rs, es, l_rvs, l_ecs;      /* SPACE: its last note's velocity; its sends now, and the wiring's on them */
     float l_semi, l_shp, l_amp, l_pan, l_lvl, l_ent; int l_deg;   /* the LFOs' and lanes' sum this control step */
@@ -225,7 +226,7 @@ struct Engine {
     Svf lc[4]; float lc_hz;              /* LOW CUT: the garden kept off the kick's floor (24 dB: two stages a side) */
     float top[2];                        /* the top's gentle slope */
     float duck, duck_g;                  /* Expectation Reality's kick: its dip */
-    float lev_ss, lev_g, lev_pk, lev_gc; /* the leveller: the loudness, its gain (and as last applied), the recent peak */
+    float lev_ss, lev_g, lev_pk, lev_gc, lev_thin; /* the leveller: the loudness, its gain (and as last applied), the recent peak */
     float la[2][BLK], la_pk;             /* (the leveller's look ahead: the block before, waiting, and its peak) */
     /* the voice: one filter, one envelope */
     float att_k, dec_k, fatt_k, fdec_k;  /* the envelopes' rates (ENVELOPE's and FILTER ENV's, MOOD's), shared */

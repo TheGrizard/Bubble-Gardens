@@ -474,3 +474,13 @@ effects) shared by all four oscillators: one voice.
   trail (MX_*): at full FIZZ came out 5 dB up, 9 in bursts. FREEZE measured on every personality: within a few dB of the bars before, but a voice with a still or
   very slow wave under it (BOWED) came in 8 dB up (its loudness counted what LOW CUT takes out): not counted now (drone.h).
   In AUM he had only left the MIDI cable unplugged ("My bad"); Input mode and Pre-roll are in the manual now (section 13).
+  THE BUG SWEEP ("a full bug sweep and check for things like overlapping text on the menus", 1 January 2027, before v3.4 went out). Every page, knob and
+  value, with a clip held and not, every MATRIX slot, and random button runs, on a copy of the host whose text and boxes report what they run over: values no
+  longer lose letters (`val_two`, two lines; `val_fit`'s small font 57 px; text_check counts letters dropped), the MATRIX picture's letters boxed when small,
+  its effects' boxes spaced, STOPPED between the oscillators, HOME's padlock off MUTE. With the sanitizers, random runs and `expect bad 0` (the patch, the saved
+  ones, the waiting one, the keys, the locks all sound): a MATRIX cable turned while a roll waited wrote over another of its slots (`slot_turn`; tests/
+  waitturn.txt); LORENZ flying off at a high DENSITY (`whole`). By ear-levels: a TYPE changed kept the last one's numbers (FREEZE to WIND: 15 dB too loud for
+  six seconds; WIND to GLASS: a faint drone for a minute): `type_fresh`; the sparsest, quietest FIZZ rolls were taken for silence by the leveller and never
+  turned up (`lev_thin`). One bad number in the settings threw every saved patch away: put right by itself (`settings_ok`; tests/spoil.txt). The autosave's
+  dip, called off by a knob or SAVE, left a drone silent (tests/fadeoff.txt). FIZZ's loud moments are still 5-6 dB under the others' (its peaks already at
+  -2 dB): asked, not changed.

@@ -1,0 +1,24 @@
+# v3.4: stopped with a DRONE sounding, the settings keep themselves in a slow dip; a knob turned or SAVE pressed in the dip calls it off (it
+# stayed silent, for eight seconds or for good)
+wait 2500
+tap ENV
+wait 100
+expect page 9
+turn K1 -5
+turn K1 2
+wait 500
+expect vca 2
+tap PLAY
+wait 20700
+expect holds 1
+turn K3 1
+wait 400
+expect holds 0
+wait 1500
+expect gain >200
+wait 18500
+expect holds 1
+tap SAVE
+wait 1500
+expect holds 0
+expect gain >200

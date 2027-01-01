@@ -10,7 +10,7 @@ clean-render:
 # the bug sweep: every setting scrambled, played hard, under the sanitizers (./fuzz ROUNDS SECONDS SEED; ONLY=n tells
 # what round n did)
 fuzz: ../dsp/*.c ../dsp/*.h fuzz.c
-	$(CC) $(CFLAGS) -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -o fuzz fuzz.c $(SRC) -lm
+	$(CC) $(CFLAGS) -O1 -g -fsanitize=address,undefined,float-cast-overflow -fno-sanitize=shift-base -o fuzz fuzz.c $(SRC) -lm
 .PHONY: clean-render
 denorm: ../dsp/*.c ../dsp/*.h denorm.c
 	$(CC) $(CFLAGS) -o denorm denorm.c $(SRC) -lm

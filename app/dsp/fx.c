@@ -456,7 +456,10 @@ void engine_block_mix(Engine *e, float *outL, float *outR)
         }
     }
     float rms = fm_sqrtf(e->lev_ss + 1e-9f), want = clampf(LEV_RMS / (rms + 1e-4f), 0.3f, 3.0f);
-    if (rms < 0.004f) want = e->lh.back > 0.0f ? e->lh.g : e->lev_g;   /* (silence: left as it is) */
+    /* (silence: left as it is. v3.4: but a few short quiet notes a bar, FIZZ at its sparsest, were taken for it and never turned up, 20 dB under the
+     * rest: four seconds of that, with peaks in it, isn't silence) */
+    if (rms >= 0.004f || e->lev_pk < 0.03f) e->lev_thin = 0.0f; else e->lev_thin = fm_minf(e->lev_thin + (float)n / SR, 10.0f);
+    if (rms < 0.004f && e->lev_thin < 4.0f) want = e->lh.back > 0.0f ? e->lh.g : e->lev_g;
     want = fm_minf(want, 0.7f / (e->lev_pk + 1e-4f));   /* (a sparse patch's quiet stretches never pull its notes up past -3 dB) */
     if (engine_raw) want = e->lev_g = 1.0f;
     e->lev_g += (want - e->lev_g) * (want < e->lev_g ? 0.05f : e->lh.back > 0.0f ? 0.03f : 0.004f);   /* (down quicker than up: up over ~1.5 s) */
